@@ -9,7 +9,6 @@ import type { ContentType, OpenAPIRef, Referenced } from '../types/common.js';
 import type { OpenAPIMediaType, OpenAPIExample } from '../types/openapi.js';
 
 import { contentType } from '../types/common.js';
-import { getDefinitionName } from './openapi/utils/helpers.js';
 import { readRbacScope, rbacProp } from './rbac.js';
 import { isRecord } from '../utils/is-record.js';
 import { localRefPath } from '../utils/refPointer.js';
@@ -70,36 +69,32 @@ export function stableStringify(data: unknown, seen?: Set<unknown>): string {
   );
 }
 
+// Per `hashIndex`: schema object → its id there.
+const indexedIds = new WeakMap<Record<string, string>, WeakMap<object, string>>();
+
 export function registerSchema(
   schemaStore: Record<string, SchemaEntry>,
   hashIndex: Record<string, string>,
   entry: Omit<SchemaEntry, 'id'> & { id?: string },
 ): string {
-  const storedEntry = hoistSchemaRbac(entry);
-
   if (entry.id && schemaStore[entry.id]) {
     return entry.id;
   }
 
-  if (!entry.id) {
-    const hash = stableStringify(entry.data);
-    const existing = hashIndex[hash];
-    if (existing) {
-      return existing;
-    }
-
-    const id = nextStoreId(schemaStore, 'schema');
-    schemaStore[id] = { ...storedEntry, id };
-    hashIndex[hash] = id;
-    return id;
+  let ids = indexedIds.get(hashIndex);
+  if (!ids) indexedIds.set(hashIndex, (ids = new WeakMap()));
+  // AsyncAPI schema data can be a boolean or a string, which a WeakMap cannot key.
+  const data: unknown = entry.data;
+  const isObject = typeof data === 'object' && data !== null;
+  let indexedId = isObject ? ids.get(data) : undefined;
+  if (indexedId === undefined) {
+    indexedId = hashIndex[stableStringify(data)] ||= entry.id ?? nextStoreId(schemaStore, 'schema');
+    if (isObject) ids.set(data, indexedId);
   }
 
-  schemaStore[entry.id] = { ...storedEntry, id: entry.id };
-  const hash = stableStringify(entry.data);
-  if (!hashIndex[hash]) {
-    hashIndex[hash] = entry.id;
-  }
-  return entry.id;
+  const id = entry.id ?? indexedId;
+  schemaStore[id] ??= { ...hoistSchemaRbac(entry), id };
+  return id;
 }
 
 /** Registers a boolean component schema under `entry.id` with `data: {}`. It never enters `hashIndex`, so no inline `{}` schema is deduplicated onto it. */
@@ -164,21 +159,16 @@ export function toRecord(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {};
 }
 
-export function resolveRef<T>(
-  spec: Record<string, unknown>,
-  value: Referenced<T>,
-  ignoreNamedSchemas?: Set<string>,
-): T | undefined {
+export function resolveRef<T>(spec: Record<string, unknown>, value: Referenced<T>): T | undefined {
   if (!isRecord(value)) return undefined;
   if (typeof value['$ref'] === 'string') {
-    const ref = value['$ref'];
-    const schemaName = getDefinitionName(ref);
-    if (schemaName && ignoreNamedSchemas?.has(schemaName)) {
-      return { type: 'object', title: schemaName } as T;
-    }
-    return resolveJsonPointer(spec, ref) as T | undefined;
+    return resolveJsonPointer(spec, value['$ref']) as T | undefined;
   }
   return value as T;
+}
+
+export function resolveRefOrValue<T>(spec: Record<string, unknown>, value: Referenced<T>): T {
+  return resolveRef<T>(spec, value) ?? (value as T);
 }
 
 export type MediaTypesMap = { [mime: string]: OpenAPIMediaType };

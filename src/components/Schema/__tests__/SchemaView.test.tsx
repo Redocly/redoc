@@ -260,6 +260,169 @@ describe('SchemaView root description', () => {
   });
 });
 
+describe('SchemaView root external docs', () => {
+  const externalDocs = {
+    description: 'RFC 7807 (Problem Details for HTTP APIs)',
+    url: 'https://tools.ietf.org/html/rfc7807',
+  };
+
+  it.each<[string, OpenAPISchema]>([
+    ['object', { type: 'object', externalDocs, properties: { title: { type: 'string' } } }],
+    ['array', { type: 'array', externalDocs, items: { type: 'string' } }],
+    ['primitive', { type: 'string', externalDocs }],
+  ])('renders the external docs link of a(n) %s root exactly once', (_, schema) => {
+    renderSchemaView(schema);
+
+    const links = screen.getAllByRole('link', { name: externalDocs.description });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', externalDocs.url);
+  });
+
+  it.each<[string, OpenAPISchema, string]>([
+    [
+      'object',
+      {
+        type: 'object',
+        description: 'Root description',
+        externalDocs,
+        properties: { title: { type: 'string' } },
+      },
+      'title',
+    ],
+    [
+      'primitive',
+      { type: 'string', description: 'Root description', externalDocs, enum: ['e1', 'e2'] },
+      '"e1"',
+    ],
+  ])(
+    'renders the external docs link of a(n) %s root between its description and its content',
+    (_, schema, content) => {
+      renderSchemaView(schema);
+
+      const link = screen.getByRole('link', { name: externalDocs.description });
+      const follows = (first: Element, second: Element): boolean =>
+        Boolean(first.compareDocumentPosition(second) & first.DOCUMENT_POSITION_FOLLOWING);
+      expect(follows(screen.getByText('Root description'), link)).toBe(true);
+      expect(follows(link, screen.getByText(content))).toBe(true);
+    },
+  );
+});
+
+describe('SchemaView external docs of composed schemas and array items', () => {
+  const externalDocs = { description: 'Schema docs', url: 'https://example.com/docs' };
+  const object: OpenAPISchema = { type: 'object', properties: { id: { type: 'string' } } };
+  const variants: OpenAPISchema[] = [{ type: 'string' }, object];
+  const discriminated: OpenAPISchema = {
+    type: 'object',
+    externalDocs,
+    discriminator: { propertyName: 'kind' },
+    oneOf: [
+      { title: 'Cat', type: 'object', properties: { kind: { type: 'string' } } },
+      { title: 'Dog', type: 'object', properties: { kind: { type: 'string' } } },
+    ],
+  };
+  const field = (schema: OpenAPISchema): OpenAPISchema => ({
+    type: 'object',
+    properties: { field: schema },
+  });
+
+  it.each<[string, OpenAPISchema]>([
+    ['oneOf root', { externalDocs, oneOf: variants }],
+    ['anyOf root', { externalDocs, anyOf: variants }],
+    ['discriminator root', discriminated],
+    ['oneOf field', field({ externalDocs, oneOf: variants })],
+    ['anyOf field', field({ externalDocs, anyOf: variants })],
+    ['discriminator field', field(discriminated)],
+    ['oneOf nested in a oneOf variant', { externalDocs, oneOf: [{ oneOf: variants }, object] }],
+    ['object items of a root array', { type: 'array', items: { ...object, externalDocs } }],
+    [
+      'object items of an array field',
+      field({ type: 'array', items: { ...object, externalDocs } }),
+    ],
+    ['oneOf items', { type: 'array', items: { externalDocs, oneOf: variants } }],
+    [
+      'oneOf items of an array field',
+      field({ type: 'array', items: { externalDocs, oneOf: variants } }),
+    ],
+    ['discriminator items', { type: 'array', items: discriminated }],
+    ['array items', { type: 'array', items: { type: 'array', externalDocs, items: object } }],
+    [
+      'discriminator property',
+      {
+        type: 'object',
+        discriminator: { propertyName: 'kind' },
+        properties: { kind: { type: 'string', externalDocs } },
+        oneOf: [
+          { title: 'Cat', type: 'object', properties: { name: { type: 'string' } } },
+          { title: 'Dog', type: 'object', properties: { name: { type: 'string' } } },
+        ],
+      },
+    ],
+  ])('renders the external docs link of %s exactly once', (_, schema) => {
+    renderSchemaView(schema, 'all');
+
+    const links = screen.getAllByText(externalDocs.description);
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', externalDocs.url);
+  });
+});
+
+describe('SchemaView oneOf variant external docs', () => {
+  const hostDocs = { description: 'Host docs', url: 'https://example.com/host' };
+  const variantDocs = { description: 'Variant docs', url: 'https://example.com/variant' };
+  const object: OpenAPISchema = { type: 'object', properties: { id: { type: 'string' } } };
+  const linkTexts = (): (string | null)[] =>
+    screen.getAllByText(/ docs$/).map((link) => link.textContent);
+
+  it.each<[string, OpenAPISchema, string[]]>([
+    [
+      'the selected primitive variant',
+      { oneOf: [{ type: 'string', externalDocs: variantDocs }, object] },
+      ['Variant docs'],
+    ],
+    [
+      'the selected object variant',
+      { anyOf: [{ ...object, externalDocs: variantDocs }, { type: 'string' }] },
+      ['Variant docs'],
+    ],
+    [
+      'the schema, then the selected variant',
+      { externalDocs: hostDocs, oneOf: [{ ...object, externalDocs: variantDocs }] },
+      ['Host docs', 'Variant docs'],
+    ],
+    [
+      'the schema once when the variant repeats its link',
+      { externalDocs: hostDocs, oneOf: [{ ...object, externalDocs: hostDocs }] },
+      ['Host docs'],
+    ],
+    [
+      'a variant that is itself a oneOf once',
+      { oneOf: [{ externalDocs: variantDocs, oneOf: [object, { type: 'string' }] }, object] },
+      ['Variant docs'],
+    ],
+    [
+      'the schema once for if / then / else branches',
+      {
+        type: 'object',
+        externalDocs: hostDocs,
+        if: { properties: { id: { const: 'a' } } },
+        then: { properties: { a: { type: 'string' } } },
+        else: { properties: { b: { type: 'string' } } },
+      },
+      ['Host docs'],
+    ],
+    [
+      'no link of a variant that is not selected',
+      { oneOf: [object, { type: 'string', externalDocs: variantDocs }] },
+      [],
+    ],
+  ])('renders the external docs link of %s', (_, schema, expected) => {
+    renderSchemaView({ type: 'object', properties: { field: schema } }, 'all');
+
+    expect(expected.length ? linkTexts() : screen.queryAllByText(/ docs$/)).toEqual(expected);
+  });
+});
+
 describe('SchemaView array item description', () => {
   const ITEM = 'array-item-description';
   const object = { type: 'object', description: ITEM, properties: { id: { type: 'string' } } };

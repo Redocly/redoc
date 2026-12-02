@@ -75,7 +75,7 @@ const document = {
 
 describe('operation servers: [] falls through to document servers', () => {
   it('resolves document servers for both the operation panel and code samples', async () => {
-    const { items } = await processOpenApiDocument({
+    const { items, store } = await processOpenApiDocument({
       type: 'openapi',
       document,
       basePath: '/api',
@@ -84,8 +84,8 @@ describe('operation servers: [] falls through to document servers', () => {
     const node = codeSampleNodeForPath(items, '/museum-hours');
     expect(node).toBeDefined();
 
-    // content.ts — operation panel servers
-    expect(node?.servers?.map((s) => s.url)).toEqual([DOCUMENT_SERVER]);
+    expect(node?.servers).toBeUndefined();
+    expect(store.servers?.map((s) => s.url)).toEqual([DOCUMENT_SERVER]);
   });
 });
 
@@ -156,9 +156,9 @@ describe('servers without a url', () => {
       expect(node).toBeDefined();
       return node?.servers?.map((s) => s.url);
     };
-    expect(urlsFor('/operation-level')).toEqual([DOCUMENT_SERVER]);
+    expect(urlsFor('/operation-level')).toBeUndefined();
     expect(urlsFor('/path-level')).toEqual([PATH_SERVER]);
-    expect(urlsFor('/path-level-invalid')).toEqual([DOCUMENT_SERVER]);
+    expect(urlsFor('/path-level-invalid')).toBeUndefined();
     expect(urlsFor('/path-level-empty-operation')).toEqual([PATH_SERVER]);
   });
 

@@ -193,6 +193,27 @@ function pluralizeType(displayType: string): string {
     .join(' or ');
 }
 
+function joinTypes(type: string | string[]): string {
+  return Array.isArray(type) ? type.map((t) => (t === null ? 'null' : t)).join(' or ') : type;
+}
+
+function withNullable(label: string, schema: SchemaNode, type: string | string[]): string {
+  if (!schema.nullable && !schema['x-nullable']) return label;
+  const types = Array.isArray(type) ? type : [type];
+  return types.includes('null') || types.some((t) => t === null) ? label : `${label} or null`;
+}
+
+/** `label` in parentheses, unless the whole label already is one parenthesized group. */
+function inParentheses(label: string): string {
+  let depth = 0;
+  for (let i = 0; i < label.length; i++) {
+    if (label[i] === '(') depth++;
+    else if (label[i] === ')') depth--;
+    if (depth === 0) return label[0] === '(' && i === label.length - 1 ? label : `(${label})`;
+  }
+  return `(${label})`;
+}
+
 function getCompositionVariants(schema: SchemaNode): SchemaNode[] | undefined {
   if (getDiscriminatorObject(schema)?.propertyName) return undefined;
   return schema.oneOf ?? schema.anyOf;
@@ -207,7 +228,8 @@ function composeVariantsDisplayType(variants: SchemaNode[]): string {
         const { typePrefix, displayType } = buildDisplayType(variant, variantType);
         const refBasename = variant['x-original-ref']?.split('/').pop();
         const variantName = variant.title || refBasename;
-        let name = typePrefix + (variantName ? `${variantName} (${displayType})` : displayType);
+        let name =
+          typePrefix + (variantName ? `${variantName} ${inParentheses(displayType)}` : displayType);
         if (name.indexOf(' or ') > -1) {
           name = `(${name})`;
         }
@@ -235,9 +257,7 @@ export function buildDisplayType(
   }
 
   let typePrefix = '';
-  let displayType = Array.isArray(type)
-    ? type.map((t) => (t === null ? 'null' : t)).join(' or ')
-    : type;
+  let displayType = joinTypes(type);
   let displayFormat = schema.format || '';
 
   if (schemaHasType(type, 'array')) {
@@ -252,7 +272,8 @@ export function buildDisplayType(
         displayType = 'items';
       } else {
         const itemType = schemaType(items);
-        displayType = pluralizeType(Array.isArray(itemType) ? itemType.join(' or ') : itemType);
+        const itemLabel = withNullable(pluralizeType(joinTypes(itemType)), items, itemType);
+        displayType = itemLabel.includes(' or ') ? `(${itemLabel})` : itemLabel;
         // documented primitive items show their format on the nested items row
         displayFormat = getDocumentedPrimitiveArrayItems(schema, type) ? '' : items.format || '';
       }
@@ -271,18 +292,11 @@ export function buildDisplayType(
     }
     if (Array.isArray(type)) {
       const rest = type.filter((t) => t !== 'array');
-      if (rest.length) displayType += ` or ${rest.join(' or ')}`;
+      if (rest.length) displayType += ` or ${joinTypes(rest)}`;
     }
   }
 
-  if (schema.nullable || schema['x-nullable']) {
-    const types = Array.isArray(type) ? type : [type];
-    if (!types.includes('null') && !types.some((t) => t === null)) {
-      displayType += ' or null';
-    }
-  }
-
-  return { typePrefix, displayType, displayFormat };
+  return { typePrefix, displayType: withNullable(displayType, schema, type), displayFormat };
 }
 
 function getPrimitiveArrayItemsSchema(
@@ -404,6 +418,14 @@ export function getEnum(schema: SchemaNode): PropertyType['enum'] {
   return schema['x-enumDescriptions'] ?? (schema.enum?.length ? schema.enum : undefined);
 }
 
+export function getExternalDocs(schema: SchemaNode): ExternalDocsType | undefined {
+  if (!schema.externalDocs) return undefined;
+  return {
+    description: schema.externalDocs.description || '',
+    url: schema.externalDocs.url || '',
+  };
+}
+
 export function getDiscriminatorObject(schema: SchemaNode): DiscriminatorObject | undefined {
   return schema.discriminator ?? schema['x-discriminator'];
 }
@@ -456,7 +478,9 @@ export function buildPropertyShell(
   if (example !== undefined) {
     property.example = toPropertyExample(example, exampleSerializer);
   }
-  if (schema.default !== undefined) property.default = JSON.stringify(schema.default);
+  if (schema.default !== undefined) {
+    property.default = JSON.stringify(schema.default);
+  }
 
   const namedExamples = extractNamedExamples(schema, exampleSerializer);
   if (namedExamples) property.examples = namedExamples;
@@ -472,12 +496,8 @@ export function buildPropertyShell(
   const extensions = extractExtensions(schema);
   if (extensions) property.extensions = extensions;
 
-  if (schema.externalDocs) {
-    property.externalDocs = {
-      description: schema.externalDocs.description || '',
-      url: schema.externalDocs.url || '',
-    } satisfies ExternalDocsType;
-  }
+  const externalDocs = getExternalDocs(schema);
+  if (externalDocs) property.externalDocs = externalDocs;
 
   if (schema.const !== undefined) property.const = JSON.stringify(schema.const);
 
@@ -496,5 +516,9 @@ export function promotePrimitiveArrayMetadata(
   if (!property.enum) property.enum = getEnum(items);
   if (property.example === undefined && items.example !== undefined) {
     property.example = toPropertyExample([items.example], exampleSerializer);
+  }
+  const itemExtensions = extractExtensions(items);
+  if (itemExtensions) {
+    property.extensions = { ...property.extensions, ...itemExtensions, ...property.extensions };
   }
 }

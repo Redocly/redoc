@@ -4,7 +4,6 @@ import type { LayoutVariant } from '@redocly/config';
 
 import type { ApiItem, ApiStore } from './types/store.js';
 import type { RawApiDocsOptions } from './types/options.js';
-import type { RouteIndex } from './utils/routing.js';
 import {
   type MarkdownAdapter,
   MarkdownAdapterProvider,
@@ -23,7 +22,7 @@ import {
 import { LinkIconSymbol } from '@redocly/theme/icons/LinkIcon/LinkIconSymbol';
 
 import { storeAtom } from './jotai/store.js';
-import { useApiDocsRoutes } from './hooks/useApiDocsRoutes.js';
+import { routeIndexAtom } from './jotai/routes.js';
 import { useVisitedChannelsTracker } from './hooks/useVisitedChannelsTracker.js';
 import { useRouterHashBridge } from './hooks/useRouterHashBridge.js';
 import { useScrollSpyUrlSync } from './hooks/useScrollSpyUrlSync.js';
@@ -37,7 +36,6 @@ import { withRouter } from './hoc/withRouter.js';
 import { withStoreProvider } from './hoc/withStoreProvider.js';
 
 type RedoclyApiDocsInnerProps = {
-  items: ApiItem[];
   basePath: string;
   markdownAdapter: MarkdownAdapter;
   options?: RawApiDocsOptions;
@@ -46,14 +44,14 @@ type RedoclyApiDocsInnerProps = {
 };
 
 type RedoclyApiDocsProps = RedoclyApiDocsInnerProps & {
+  items: ApiItem[];
   store: ApiStore;
   options: RawApiDocsOptions;
   layout?: LayoutVariant;
 };
 
 const RedoclyApiDocsComponent = (props: RedoclyApiDocsInnerProps): ReactElement => {
-  const { items = [], basePath, markdownAdapter, telemetryConfig, initialTelemetry } = props;
-  const { routeIndex } = useApiDocsRoutes(items, basePath);
+  const { basePath, markdownAdapter, telemetryConfig, initialTelemetry } = props;
   const disableTelemetry = isTelemetryDisabled(props.options?.disableTelemetry);
   const telemetry = useRedocTelemetryInstance({
     ...telemetryConfig,
@@ -68,8 +66,8 @@ const RedoclyApiDocsComponent = (props: RedoclyApiDocsInnerProps): ReactElement 
   return (
     <MarkdownAdapterProvider value={markdownAdapter}>
       <TelemetryContext.Provider value={telemetry}>
-        <RouterSubscribers routeIndex={routeIndex} initialTelemetry={initialTelemetry} />
-        <RedoclyApiDocsBody routeIndex={routeIndex} basePath={basePath} />
+        <RouterSubscribers initialTelemetry={initialTelemetry} />
+        <RedoclyApiDocsBody basePath={basePath} />
       </TelemetryContext.Provider>
     </MarkdownAdapterProvider>
   );
@@ -78,12 +76,11 @@ const RedoclyApiDocsComponent = (props: RedoclyApiDocsInnerProps): ReactElement 
 /** Mounts the root-level singleton `useLocation()` subscribers so per-item
  *  components never subscribe to the router directly. */
 function RouterSubscribers({
-  routeIndex,
   initialTelemetry,
 }: {
-  routeIndex: RouteIndex;
   initialTelemetry?: InitialTelemetryContext;
 }): null {
+  const routeIndex = useAtomValue(routeIndexAtom);
   useVisitedChannelsTracker();
   useRouterHashBridge();
   useScrollSpyUrlSync();
@@ -91,13 +88,7 @@ function RouterSubscribers({
   return null;
 }
 
-const RedoclyApiDocsBody = ({
-  routeIndex,
-  basePath,
-}: {
-  routeIndex: RouteIndex;
-  basePath: string;
-}): ReactElement => {
+const RedoclyApiDocsBody = ({ basePath }: { basePath: string }): ReactElement => {
   return (
     <>
       {/* Outside the boundary: a page crash must not unmount the global styles
@@ -107,7 +98,7 @@ const RedoclyApiDocsBody = ({
       <LinkIconSymbol />
       <ErrorBoundary>
         <MarkdownAdapterCheck />
-        <EntryPage routeIndex={routeIndex} basePath={basePath} />
+        <EntryPage basePath={basePath} />
       </ErrorBoundary>
     </>
   );

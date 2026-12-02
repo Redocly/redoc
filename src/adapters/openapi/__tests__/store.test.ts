@@ -8,7 +8,8 @@ type SecuritySchemeData = Partial<OpenAPISecurityScheme> & { type: OpenAPISecuri
 import { populateOpenApiStore } from '../store.js';
 import { normalizeOptions } from '../../../options/normalizeOptions.js';
 import { markdocParser } from '../../../components/markdoc/markdocParser.js';
-import { createStoreContext, registerSchema, toRecord } from '../../helpers.js';
+import { registerSchema, toRecord } from '../../helpers.js';
+import { createOpenApiStoreContext } from '../resolver.js';
 
 const defaultOptions = {
   ...normalizeOptions({
@@ -30,7 +31,7 @@ function makeDoc(overrides: Partial<OpenAPIDefinition> = {}): OpenAPIDefinition 
 }
 
 function populate(doc: OpenAPIDefinition, options = defaultOptions) {
-  const storeCtx = createStoreContext(toRecord(doc));
+  const storeCtx = createOpenApiStoreContext(toRecord(doc), options.ignoreNamedSchemas);
   return populateOpenApiStore(doc, storeCtx, options);
 }
 
@@ -119,7 +120,7 @@ describe('populateOpenApiStore', () => {
         schemas: { NoValue: false, AnyValue: true } as unknown as Record<string, { type: string }>,
       },
     });
-    const storeCtx = createStoreContext(toRecord(doc));
+    const storeCtx = createOpenApiStoreContext(toRecord(doc));
     const result = populateOpenApiStore(doc, storeCtx, defaultOptions);
 
     expect(result.schemaStore['components/schemas/NoValue']).toMatchObject({
@@ -134,6 +135,21 @@ describe('populateOpenApiStore', () => {
         data: {},
       }),
     ).not.toMatch(/^components\/schemas\//);
+  });
+
+  it('stores a component that is a $ref to a boolean schema as the ref, which names the boolean entry', () => {
+    const result = populate(
+      makeDoc({
+        components: {
+          schemas: { Alias: { $ref: '#/components/schemas/AnyValue' }, AnyValue: true },
+        } as unknown as OpenAPIDefinition['components'],
+      }),
+    );
+
+    expect(result.schemaStore['components/schemas/Alias'].data).toEqual({
+      $ref: '#/components/schemas/AnyValue',
+    });
+    expect(result.schemaStore['components/schemas/AnyValue'].booleanSchema).toBe(true);
   });
 
   it('registers examples with value, summary, description, and externalValue', () => {

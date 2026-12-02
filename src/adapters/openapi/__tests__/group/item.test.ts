@@ -13,19 +13,21 @@ import { buildGroupContent } from '../../group/content.js';
 import { addTagItems, processTagGroups, processRootTags } from '../../group/item.js';
 import { openApiContext } from '../../buildContext.js';
 import { createBuildContext } from '../../build/context.js';
+import { indexSchemaNamesByTag } from '../../utils/schema-tags.js';
 import { normalizeOptions } from '../../../../options/normalizeOptions.js';
-import { createStoreContext, toRecord } from '../../../helpers.js';
+import { toRecord } from '../../../helpers.js';
+import { createOpenApiStoreContext } from '../../resolver.js';
 
 const mockedGroupContent = { contentType: 'group' as const, children: [] };
 const mockedItemContent = { contentType: 'item' as const, children: [] };
 
 vi.mock('../../group/content.js', async (importOriginal) => ({
-  ...((await importOriginal()) as Record<string, unknown>),
+  ...(await importOriginal<Record<string, unknown>>()),
   buildGroupContent: vi.fn(() => mockedGroupContent),
 }));
 
 vi.mock('../../items/operation/content.js', async (importOriginal) => ({
-  ...((await importOriginal()) as Record<string, unknown>),
+  ...(await importOriginal<Record<string, unknown>>()),
   buildItemContent: vi.fn(() => mockedItemContent),
 }));
 
@@ -57,7 +59,7 @@ const mockOptions = normalizeOptions({
 
 function makeContext(tags: Record<string, TagData>, tagOrder?: string[]): BuildContext {
   return {
-    storeCtx: createStoreContext(toRecord(mockDocument)),
+    storeCtx: createOpenApiStoreContext(toRecord(mockDocument)),
     document: mockDocument,
     options: mockOptions,
     basePath: '/api',
@@ -65,6 +67,7 @@ function makeContext(tags: Record<string, TagData>, tagOrder?: string[]): BuildC
     languages: [],
     tagsMap: new Map(Object.entries(tags)),
     collectedTagOrder: tagOrder ?? Object.keys(tags),
+    schemaNamesByTag: indexSchemaNamesByTag(mockDocument, mockOptions.schemaDefinitionsTagName),
     badgeTags: [],
     processContent: true,
   };
@@ -370,7 +373,7 @@ describe('processTagGroups', () => {
       document,
       options: mockOptions,
       basePath: '/api',
-      storeCtx: createStoreContext(toRecord(document)),
+      storeCtx: createOpenApiStoreContext(toRecord(document)),
     });
     const items: ApiItem[] = [];
 

@@ -39,18 +39,24 @@ function SchemaEnumValuesComponent({ label, values }: SchemaEnumValuesProps): Re
     ? `+${values.length - limit} ${translate('actions.more', 'more')}`
     : translate('actions.hide', 'Hide');
 
+  const valueText = (value: unknown): string | undefined => {
+    return JSON.stringify(value);
+  };
+
+  let Values = EnumRow;
+
   return (
-    <EnumRow data-testid="schema-enum-values">
+    <Values data-testid="schema-enum-values">
       <FieldDetailLabel>{label}</FieldDetailLabel>
       {displayed.map((value, index) => (
-        <EnumValue key={`${JSON.stringify(value)}-${index}`}>{JSON.stringify(value)}</EnumValue>
+        <EnumValue key={`${JSON.stringify(value)}-${index}`}>{valueText(value)}</EnumValue>
       ))}
       {showToggle && (
         <EnumExpandToggle type="button" onClick={toggle}>
           {toggleLabel}
         </EnumExpandToggle>
       )}
-    </EnumRow>
+    </Values>
   );
 }
 

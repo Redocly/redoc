@@ -1,13 +1,12 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
 import { MemoryRouter } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 
 import type { ReactNode } from 'react';
-import type { ApiItemContent } from '../../types/store.js';
+import type { ApiItem, ApiItemContent } from '../../types/store.js';
 import type { ApiDocsOptions } from '../../types/options.js';
-import type { RouteItem, RouteIndex, TagWithItems } from '../../utils/routing.js';
 
 import { contentType } from '../../types/common.js';
 import { globalStoreAtom } from '../../jotai/store.js';
@@ -69,63 +68,49 @@ vi.mock('../NotFoundPage.js', () => ({
   NotFoundPage: () => <div data-testid="not-found-page" />,
 }));
 
-function makeRoute(path: string, overrides: Partial<RouteItem> = {}): RouteItem {
+function makeRoute(
+  path: string,
+  { content, previousPath }: { content?: ApiItemContent | null; previousPath?: string } = {},
+): ApiItem {
   return {
-    path,
+    type: 'link',
+    link: path,
+    routeSlug: path,
+    previousRouteSlug: previousPath,
     label: path,
-    content: {
-      contentType: contentType.GROUP,
-      children: [],
-    },
-    ...overrides,
+    content: content === undefined ? { contentType: contentType.GROUP, children: [] } : content,
   };
 }
 
-function makeFlatRouteIndex(routes: RouteItem[]): RouteIndex {
-  return {
-    allRoutes: routes,
-    tagByPath: new Map(),
-    itemToParentTag: new Map(),
-    routeIndexByPath: new Map(routes.map((r, i) => [r.path, i])),
-    rootPage: routes[0],
-    tags: [],
-  };
+function asGroup(route: ApiItem, items: ApiItem[]): ApiItem {
+  return { ...route, type: 'group', items };
 }
 
-function makeTagRouteIndex(
-  rootPage: RouteItem,
-  tagRoute: RouteItem,
-  opRoutes: RouteItem[],
-): RouteIndex {
-  const tagData: TagWithItems = { tag: tagRoute, items: opRoutes };
-  const allRoutes = [rootPage, tagRoute, ...opRoutes];
-  return {
-    allRoutes,
-    tagByPath: new Map([[tagRoute.path, tagData]]),
-    itemToParentTag: new Map(opRoutes.map((op) => [op.path, tagData])),
-    routeIndexByPath: new Map(allRoutes.map((r, i) => [r.path, i])),
-    rootPage,
-    tags: [tagRoute],
-  };
+function makeFlatRouteIndex(routes: ApiItem[]): ApiItem[] {
+  return routes;
+}
+
+function makeTagRouteIndex(rootPage: ApiItem, tagRoute: ApiItem, opRoutes: ApiItem[]): ApiItem[] {
+  return [rootPage, asGroup(tagRoute, opRoutes)];
 }
 
 function renderEntry(
-  routeIndex: RouteIndex,
+  items: ApiItem[],
   initialPath: string,
   basePath = '/',
   options?: Partial<ApiDocsOptions>,
 ) {
   const store = createStore();
-  if (options) {
-    store.set(globalStoreAtom, {
-      ...store.get(globalStoreAtom),
-      options: options as ApiDocsOptions,
-    });
-  }
+  const current = store.get(globalStoreAtom);
+  store.set(globalStoreAtom, {
+    ...current,
+    items,
+    options: options ? (options as ApiDocsOptions) : current.options,
+  });
   return render(
     <JotaiProvider store={store}>
       <MemoryRouter initialEntries={[initialPath]}>
-        <EntryPage routeIndex={routeIndex} basePath={basePath} />
+        <EntryPage basePath={basePath} />
       </MemoryRouter>
     </JotaiProvider>,
   );
@@ -375,20 +360,7 @@ describe('EntryPage', () => {
       const sectionPointer = makeRoute('/section/intro', {
         content: null as unknown as ApiItemContent,
       });
-      const allRoutes = [root, sectionPointer];
-      const routeIndex: RouteIndex = {
-        allRoutes,
-        tagByPath: new Map(),
-        itemToParentTag: new Map(),
-        routeIndexByPath: new Map([
-          ['/', 0],
-          ['/section/intro', 1],
-        ]),
-        rootPage: root,
-        tags: [],
-      };
-
-      renderEntry(routeIndex, '/section/intro');
+      renderEntry([root, sectionPointer], '/section/intro');
 
       const slugs = lazySectionsBySlug();
       expect(slugs['/']?.getAttribute('data-eager')).toBe('true');
@@ -399,35 +371,15 @@ describe('EntryPage', () => {
 
   describe('nested groups: a collapsed sub-group hides its descendants', () => {
     // topGroup ▸ subGroup ▸ op.
-    function makeNestedRouteIndex(): {
-      routeIndex: RouteIndex;
-      paths: { root: string; topGroup: string; subGroup: string; op: string };
-    } {
-      const root = makeRoute('/');
-      const topGroup = makeRoute('/g');
-      const subGroup = makeRoute('/g/sub');
+    function makeNestedRouteIndex(): { routeIndex: ApiItem[] } {
       const op = makeRoute('/g/sub/op', {
         content: { contentType: contentType.ITEM, children: [] },
       });
-      const topData: TagWithItems = { tag: topGroup, items: [subGroup] };
-      const subData: TagWithItems = { tag: subGroup, items: [op] };
-      const allRoutes = [root, topGroup, subGroup, op];
       return {
-        routeIndex: {
-          allRoutes,
-          tagByPath: new Map([
-            [topGroup.path, topData],
-            [subGroup.path, subData],
-          ]),
-          itemToParentTag: new Map([
-            [subGroup.path, topData],
-            [op.path, subData],
-          ]),
-          routeIndexByPath: new Map(allRoutes.map((r, i) => [r.path, i])),
-          rootPage: root,
-          tags: [topGroup],
-        },
-        paths: { root: '/', topGroup: '/g', subGroup: '/g/sub', op: '/g/sub/op' },
+        routeIndex: [
+          makeRoute('/'),
+          asGroup(makeRoute('/g'), [asGroup(makeRoute('/g/sub'), [op])]),
+        ],
       };
     }
 
@@ -451,7 +403,7 @@ describe('EntryPage', () => {
   });
 
   describe('channels nested inside a group keep their operations mounted (asyncapi)', () => {
-    function makeGroupedChannelsRouteIndex(): RouteIndex {
+    function makeGroupedChannelsRouteIndex(): ApiItem[] {
       const root = makeRoute('/');
       const group = makeRoute('/rides');
       const channelContent = { contentType: contentType.ITEM, children: [] } as ApiItemContent;
@@ -469,39 +421,13 @@ describe('EntryPage', () => {
         content: channelContent,
       });
 
-      const groupData: TagWithItems = { tag: group, items: [requestsChannel, matchesChannel] };
-      const requestsData: TagWithItems = {
-        tag: requestsChannel,
-        items: [requestsOp1, requestsOp2],
-      };
-      const matchesData: TagWithItems = { tag: matchesChannel, items: [matchesOp] };
-      const allRoutes = [
+      return [
         root,
-        group,
-        requestsChannel,
-        requestsOp1,
-        requestsOp2,
-        matchesChannel,
-        matchesOp,
+        asGroup(group, [
+          asGroup(requestsChannel, [requestsOp1, requestsOp2]),
+          asGroup(matchesChannel, [matchesOp]),
+        ]),
       ];
-      return {
-        allRoutes,
-        tagByPath: new Map([
-          [group.path, groupData],
-          [requestsChannel.path, requestsData],
-          [matchesChannel.path, matchesData],
-        ]),
-        itemToParentTag: new Map([
-          [requestsChannel.path, groupData],
-          [matchesChannel.path, groupData],
-          [requestsOp1.path, requestsData],
-          [requestsOp2.path, requestsData],
-          [matchesOp.path, matchesData],
-        ]),
-        routeIndexByPath: new Map(allRoutes.map((r, i) => [r.path, i])),
-        rootPage: root,
-        tags: [group],
-      };
     }
 
     it('a SIBLING channel’s operations stay mounted as placeholders when another channel in the group is active (scroll-up reveals them, not just the channel header)', () => {
@@ -553,6 +479,18 @@ describe('EntryPage', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('renders the 404 page for a hash-only redirect until hydrated, as the server does', () => {
+    const routeIndex = makeFlatRouteIndex([makeRoute('/accounts/accounts_getaccount')]);
+    useIsHydratedMock.mockReturnValue(false);
+    renderEntry(routeIndex, '/accounts/accounts#getaccount');
+    expect(screen.getByTestId('not-found-page')).toBeInTheDocument();
+
+    cleanup();
+    useIsHydratedMock.mockReturnValue(true);
+    const { container } = renderEntry(routeIndex, '/accounts/accounts#getaccount');
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('matches the route case-insensitively (index keys are lowercase, the typed URL may not be)', () => {
     const routes = [makeRoute('/'), makeRoute('/pets/list-pet')];
     const routeIndex = makeFlatRouteIndex(routes);
@@ -560,7 +498,7 @@ describe('EntryPage', () => {
     renderEntry(routeIndex, '/Pets/List-Pet');
 
     expect(useApiDocsScrollSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ activeRoute: routes[1] }),
+      expect.objectContaining({ activeRoute: expect.objectContaining({ path: '/pets/list-pet' }) }),
     );
   });
 
@@ -572,7 +510,7 @@ describe('EntryPage', () => {
 
     expect(useApiDocsScrollSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        activeRoute: routes[1],
+        activeRoute: expect.objectContaining({ path: '/pets' }),
       }),
     );
   });

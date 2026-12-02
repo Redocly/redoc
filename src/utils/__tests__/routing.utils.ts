@@ -1,7 +1,5 @@
 import type { ApiItem, ApiItemContent } from '../../types/store.js';
-import type { RouteItem, TagWithItems } from '../routing.js';
-
-import { collectRoutesRecursively } from '../routing.js';
+import type { RouteItem } from '../routing.js';
 
 export const makeContent = (): ApiItemContent => ({
   contentType: 'item',
@@ -44,26 +42,4 @@ export function makeRouteItem(path: string, label: string = path): RouteItem {
     label,
     content: makeContent(),
   };
-}
-
-export function makeTagWithItems(path: string, items: RouteItem[] = []): TagWithItems {
-  return { tag: makeRouteItem(path), items };
-}
-
-export function runCollect(items: ApiItem[]): {
-  allRoutes: RouteItem[];
-  tagsWithItems: TagWithItems[];
-  allTagsWithItems: TagWithItems[];
-} {
-  const allRoutes: RouteItem[] = [];
-  const tagsWithItems: TagWithItems[] = [];
-  const allTagsWithItems: TagWithItems[] = [];
-  collectRoutesRecursively({
-    apiItems: items,
-    allRoutes,
-    tagsWithItems,
-    parentTag: null,
-    allTagsWithItems,
-  });
-  return { allRoutes, tagsWithItems, allTagsWithItems };
 }

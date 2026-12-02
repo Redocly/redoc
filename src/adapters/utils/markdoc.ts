@@ -1,4 +1,4 @@
-import type { Node, RenderableTreeNode } from '@redocly/markdoc';
+import type { Node, RenderableTreeNode, Tag } from '@redocly/markdoc';
 import type { ContentNode, OverviewSectionWrapperNode } from '../../types/content.js';
 import type { ApiItem } from '../../types/store.js';
 import type { ApiDocsOptions } from '../../types/options.js';
@@ -7,10 +7,10 @@ import type { MarkdownHeading } from '../../types/openapi.js';
 import { isForAgentsOnly } from '@redocly/theme/markdoc/tags/visibility';
 
 import { contentType, itemVariant, nodeTypes } from '../../types/common.js';
-import { safeSlugify } from '../../utils/string.js';
+import { safeSlugify, slugifyHeading } from '../../utils/string.js';
 import type { ParseMarkdownOptions } from './parseMarkdown.js';
 import { parseMarkdown } from './parseMarkdown.js';
-import { isPlainText } from './isPlainText.js';
+import { hasStrippedSyntax, isPlainText } from './isPlainText.js';
 import { joinWithSeparator, normalizePath } from '../../utils/url.js';
 import { buildDeepLinkUrl } from '../../utils/deep-link.js';
 import { getDOMPurify } from './dompurify.js';
@@ -209,7 +209,7 @@ export function resolveMarkdocHeadingIds(
       // taking only the first text node truncates `## Mixed \`code\` and **bold**` to `mixed`.
       const relativeId = node.attributes.id
         ? stripBasePrefixes(node.attributes.id, operationId, deepLinkSuffix)
-        : safeSlugify(collectTextContent(node).trim()).toLowerCase();
+        : slugifyHeading(collectTextContent(node)).toLowerCase();
       // Nothing to slug (a heading holding only an image): an empty relative id would
       // resolve to the section suffix itself and collide with that section's own anchor.
       if (relativeId) {
@@ -253,7 +253,12 @@ export function extractMarkdownSections(
   const items: MarkdownHeading[] = [];
   let currentTopHeading: MarkdownHeading | undefined;
 
-  const headingId = (name: string, authoredId: string | undefined, parentId?: string): string => {
+  const headingId = (
+    name: string,
+    authoredId: string | undefined,
+    parentId: string | undefined,
+    slugifyName: (value: string) => string,
+  ): string => {
     const hasParent = parentId !== undefined;
 
     const base = hasParent ? parentId : operationId;
@@ -262,9 +267,9 @@ export function extractMarkdownSections(
     if (authoredId) {
       relativeFragment = stripBasePrefixes(authoredId, base);
     } else if (hasParent || isTagContext) {
-      relativeFragment = safeSlugify(name);
+      relativeFragment = slugifyName(name);
     } else {
-      relativeFragment = `section/${safeSlugify(name)}`;
+      relativeFragment = `section/${slugifyName(name)}`;
     }
 
     return joinWithSeparator(base, relativeFragment).toLowerCase();
@@ -274,11 +279,12 @@ export function extractMarkdownSections(
     if (!authoredHeadingIds.has(node)) authoredHeadingIds.set(node, node.attributes.id);
     const authoredId = authoredHeadingIds.get(node);
     const name = unescapeHTMLChars(collectTextContent(node).trim());
-    const id = headingId(name, authoredId, parent?.id);
+    const id = headingId(name, authoredId, parent?.id, slugifyHeading);
     const previousId = headingId(
       unescapeHTMLChars(getMarkdownContent(node) || ''),
       authoredId,
       parent?.previousId,
+      safeSlugify,
     );
 
     node.attributes.id = id;
@@ -462,6 +468,7 @@ const HTML_TAG =
   /<\/?(a|b|i|em|strong|code|pre|br|hr|p|span|div|small|sup|sub|img|ul|ol|li|dl|dt|dd|table|thead|tbody|tr|td|th|blockquote|h[1-6])(?:\s[^>]*)?\/?>/gi;
 
 function stripMarkdown(text: string): string {
+  if (!hasStrippedSyntax(text)) return text.replace(/\s+/g, ' ').trim();
   return text
     .replace(/```[^\n]*(?:\n([\s\S]*?))?```/g, '$1')
     .replace(HTML_TAG, (_tag, name: string) =>
@@ -524,11 +531,24 @@ function isMarkdocNode(value: unknown): value is Node {
   return !!value && typeof value === 'object' && '$$mdtype' in value;
 }
 
+function isMarkdocTag(value: unknown): value is Tag {
+  return (value as { $$mdtype?: unknown } | null)?.$$mdtype === 'Tag';
+}
+
 /** One Markdoc node, or a non-empty list of them. */
 export function isMarkdocAst(value: unknown): value is Node | Node[] {
   return Array.isArray(value)
     ? value.length > 0 && value.every(isMarkdocNode)
     : isMarkdocNode(value);
+}
+
+/** A tree transformed for rendering: a list of tags and text with at least one tag. */
+export function isRenderableTree(value: unknown): value is RenderableTreeNode[] {
+  return (
+    Array.isArray(value) &&
+    value.some(isMarkdocTag) &&
+    value.every((item) => typeof item === 'string' || isMarkdocTag(item))
+  );
 }
 
 function isRawHtmlCode(node: Node): boolean {
@@ -575,10 +595,9 @@ export function collectInnerText(nodes: RenderableTreeNode[], { spaced = false }
   const text = nodes
     .map((child) => {
       if (typeof child === 'string') return child;
-      if ((child as { $$mdtype?: unknown } | null)?.$$mdtype !== 'Tag') return '';
-      const tag = child as { name: string; children: RenderableTreeNode[] };
-      const inner = collectInnerText(tag.children, { spaced });
-      return spaced && LINE_BREAKING_TAG_NAMES.has(tag.name) ? ` ${inner} ` : inner;
+      if (!isMarkdocTag(child)) return '';
+      const inner = collectInnerText(child.children, { spaced });
+      return spaced && LINE_BREAKING_TAG_NAMES.has(child.name) ? ` ${inner} ` : inner;
     })
     .join('');
   return spaced ? text.replace(/\s+/g, ' ').trim() : text;

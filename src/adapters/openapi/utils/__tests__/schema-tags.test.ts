@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 
 import type { OpenAPIDefinition } from '../../../../types/openapi.js';
 
-import { getSchemaNamesForTags } from '../schema-tags.js';
+import { indexSchemaNamesByTag } from '../schema-tags.js';
 
 function documentWithSchemas(schemas: Record<string, unknown>): OpenAPIDefinition {
   return {
@@ -12,7 +12,7 @@ function documentWithSchemas(schemas: Record<string, unknown>): OpenAPIDefinitio
   } as unknown as OpenAPIDefinition;
 }
 
-describe('getSchemaNamesForTags', () => {
+describe('indexSchemaNamesByTag', () => {
   const doc = documentWithSchemas({
     Alpha: { type: 'string' },
     Beta: { type: 'object', 'x-tags': ['Other'] },
@@ -20,23 +20,22 @@ describe('getSchemaNamesForTags', () => {
   });
 
   it('puts untagged schemas into schemaDefinitionsTagName and lists x-tagged schemas under matching tags', () => {
-    expect(getSchemaNamesForTags(new Set(['Schemas']), doc, 'Schemas')).toEqual(['Alpha', 'Gamma']);
-  });
-
-  it('respects x-tags for other tags', () => {
-    expect(getSchemaNamesForTags(new Set(['Other']), doc, 'Schemas')).toEqual(['Beta', 'Gamma']);
+    expect(indexSchemaNamesByTag(doc, 'Schemas')).toEqual(
+      new Map([
+        ['Schemas', ['Alpha', 'Gamma']],
+        ['Other', ['Beta', 'Gamma']],
+      ]),
+    );
   });
 
   it('when schemaDefinitionsTagName is unset, only explicit x-tags assign schemas to tags', () => {
-    expect(getSchemaNamesForTags(new Set(['Schemas']), doc, undefined)).toEqual(['Gamma']);
+    expect(indexSchemaNamesByTag(doc, undefined).get('Schemas')).toEqual(['Gamma']);
   });
 
-  it('lists a schema once, in document order, when it matches several of the tags', () => {
-    expect(getSchemaNamesForTags(new Set(['Other', 'Schemas']), doc, 'Schemas')).toEqual([
-      'Alpha',
-      'Beta',
-      'Gamma',
-    ]);
+  it('lists a schema once under a tag that its x-tags repeats', () => {
+    const document = documentWithSchemas({ Twice: { 'x-tags': ['Pets', 'Pets'] } });
+
+    expect(indexSchemaNamesByTag(document, undefined)).toEqual(new Map([['Pets', ['Twice']]]));
   });
 
   it('puts a schema with an empty x-tags into schemaDefinitionsTagName', () => {
@@ -45,16 +44,17 @@ describe('getSchemaNamesForTags', () => {
       Tagged: { type: 'object', 'x-tags': ['Other'] },
     });
 
-    expect(getSchemaNamesForTags(new Set(['Schemas']), document, 'Schemas')).toEqual(['Empty']);
+    expect(indexSchemaNamesByTag(document, 'Schemas').get('Schemas')).toEqual(['Empty']);
   });
 
-  it('skips schemas that are not objects and treats an x-tags that is not a list as absent', () => {
+  it('skips schemas that are not objects, non-string tags, and treats an x-tags that is not a list as absent', () => {
     const document = documentWithSchemas({
       Missing: null,
       Text: 'not a schema',
       Loose: { type: 'object', 'x-tags': 'Other' },
+      Numbered: { type: 'object', 'x-tags': [42] },
     });
 
-    expect(getSchemaNamesForTags(new Set(['Schemas']), document, 'Schemas')).toEqual(['Loose']);
+    expect(indexSchemaNamesByTag(document, 'Schemas')).toEqual(new Map([['Schemas', ['Loose']]]));
   });
 });

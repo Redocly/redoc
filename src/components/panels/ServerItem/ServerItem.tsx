@@ -15,8 +15,8 @@ import {
 import { Tag } from '../../common/Tag.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { Markdown } from '../../common/Markdown.js';
-import { ViewNested } from '../../common/ViewNested.js';
 import { ServerDescriptionTooltip } from './ServerDescriptionTooltip.js';
+import { ServerVariablesToggle } from './ServerVariablesToggle.js';
 import { resolveServerUrl } from '../../../services/code-samples/normalize-servers.js';
 
 export function ServerItem({ server }: { server: ServerData }): ReactElement {
@@ -43,12 +43,9 @@ export function ServerItem({ server }: { server: ServerData }): ReactElement {
       </TitleWrap>
 
       {server.variables && (
-        <ViewNested
-          expandText={`${translate('actions.show', 'Show')} ${pluralOrSingular}`}
+        <ServerVariablesToggle
+          showText={`${translate('actions.show', 'Show')} ${pluralOrSingular}`}
           hideText={`${translate('actions.hide', 'Hide')} ${pluralOrSingular}`}
-          expandByDefault={false}
-          expandable
-          hideDivider
         >
           <ServerVariablesContainer>
             {Object.entries(server.variables || {}).map(([varName, varValue]) => (
@@ -80,7 +77,7 @@ export function ServerItem({ server }: { server: ServerData }): ReactElement {
               </ServerVariableContainer>
             ))}
           </ServerVariablesContainer>
-        </ViewNested>
+        </ServerVariablesToggle>
       )}
     </PanelItem>
   );

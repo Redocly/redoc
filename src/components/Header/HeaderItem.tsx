@@ -64,7 +64,6 @@ function HeaderItemComponent({ node, path, parentNode }: HeaderItemProps): React
   const normalizeUrl = useNavigationUrlNormalizer();
   const itemId = useContext(ItemIdContext);
   const responseCodes = useResponseCodes(parentNode, deepLinkSuffix);
-  const firstCode = responseCodes?.[0] || '';
   const title = resolveText(translate, node.labelTranslationKey, node.label);
   const relativePathForLink = useMemo(
     () => (path ? toRelativePath(path, routingBasePath) : ''),
@@ -187,11 +186,7 @@ function HeaderItemComponent({ node, path, parentNode }: HeaderItemProps): React
             renderHeader
           )}
           {responseCodes && responseCodes.length > 0 && (
-            <HeaderResponseCodeTabs
-              codes={responseCodes}
-              itemId={itemId ?? ''}
-              firstCode={firstCode}
-            />
+            <HeaderResponseCodeTabs codes={responseCodes} itemId={itemId ?? ''} />
           )}
           {expandableKeys.length > 0 && hasRenderedCollapsibles && itemId && (
             <ExpandAllButton itemId={itemId} deepLinkKeys={expandableKeys} />

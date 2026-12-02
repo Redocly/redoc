@@ -3,36 +3,24 @@ import { renderHook } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import type { ReactNode, MouseEvent } from 'react';
-import type { ApiItemContent } from '../../types/store.js';
-import type { RouteItem } from '../../utils/routing.js';
-
-import { contentType } from '../../types/common.js';
-import { buildRouteIndex } from '../../utils/routing.js';
+import { buildApiDocsRouteIndex } from '../../utils/routing.js';
+import { makeLinkItem } from '../../utils/__tests__/routing.utils.js';
 import { useHashLinkRedirect } from '../useHashLinkRedirect.js';
 
 const { navigateSpy } = vi.hoisted(() => ({ navigateSpy: vi.fn() }));
 vi.mock('react-router', async (importOriginal) => {
-  const actual = (await importOriginal()) as Record<string, unknown>;
+  const actual = await importOriginal<Record<string, unknown>>();
   return { ...actual, useNavigate: () => navigateSpy };
 });
 
-function makeRoute(overrides: Partial<RouteItem> = {}): RouteItem {
-  return {
-    path: '/docs/pets',
-    label: 'Pets',
-    content: { contentType: contentType.GROUP, children: [] } as ApiItemContent,
-    ...overrides,
-  };
-}
-
-const ROUTES = [
-  makeRoute({ path: '/docs/pets' }),
-  makeRoute({ path: '/docs/section/pagination', content: null as unknown as ApiItemContent }),
-  makeRoute({ path: '/docs/customers/getcustomer' }),
+const ITEMS = [
+  makeLinkItem('/docs/pets', 'Pets'),
+  makeLinkItem('/docs/section/pagination', 'Pagination', null),
+  makeLinkItem('/docs/customers/getcustomer', 'Get customer'),
 ];
 
 function renderHandler() {
-  const routeIndex = buildRouteIndex(ROUTES, [], '/docs');
+  const routeIndex = buildApiDocsRouteIndex(ITEMS);
   const { result } = renderHook(() => useHashLinkRedirect('/docs', routeIndex), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <MemoryRouter initialEntries={['/docs/pets']}>{children}</MemoryRouter>

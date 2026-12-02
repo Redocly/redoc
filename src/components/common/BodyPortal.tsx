@@ -34,6 +34,11 @@ export function NestedPortalScope({ children }: PropsWithChildren): ReactElement
   );
 }
 
+/** Puts the content of a menu that a theme `Dropdown` portals to `<body>` in a box-less Redoc root. */
+export function MenuScope({ children }: PropsWithChildren): ReactElement {
+  return <MenuRoot className={useRedocRootClassName()}>{children}</MenuRoot>;
+}
+
 export function PortalScope({ children }: PropsWithChildren): ReactElement {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const className = useRedocRootClassName();
@@ -45,6 +50,10 @@ export function PortalScope({ children }: PropsWithChildren): ReactElement {
     </PortalContainerContext.Provider>
   );
 }
+
+const MenuRoot = styled.div`
+  display: contents;
+`;
 
 const Layer = styled.div`
   display: contents;

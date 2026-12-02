@@ -24,6 +24,22 @@ describe('getOperationData', () => {
     expect(data.slug).toBe('/docs/openapi/getpets');
   });
 
+  it('replaces # in the operationId with _ in the slug', () => {
+    const data = getOperationData(
+      makeOperation({ operationId: 'Accounts#DeleteAccountData', tags: ['Accounts'] }),
+      '/docs/openapi',
+    );
+    expect(data.slug).toBe('/docs/openapi/accounts_deleteaccountdata');
+  });
+
+  it('replaces # in the operationId with _ in the slug of an untagged operation', () => {
+    const data = getOperationData(
+      makeOperation({ operationId: 'Accounts#DeleteAccountData', tags: [''] }),
+      '/docs/openapi',
+    );
+    expect(data.slug).toBe('/docs/openapi/other/accounts_deleteaccountdata');
+  });
+
   it('derives the slug from the JSON pointer when the operation has no operationId (legacy behavior)', () => {
     const data = getOperationData(
       makeOperation({ operationId: undefined, pointer: '/paths/~1pets/get' }),

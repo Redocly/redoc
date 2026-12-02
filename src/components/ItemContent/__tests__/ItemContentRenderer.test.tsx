@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { createThemeHooksStub } from '@redocly/theme/testing';
 
 import type { ItemContentNode } from '../../../types/content.js';
 import type { OpenAPIDefinition } from '../../../types/openapi.js';
@@ -17,7 +18,7 @@ import { ItemContentRenderer } from '../ItemContentRenderer.js';
 
 vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  ...(await import('../../__tests__/themeHooksMock.js')).themeHooksMock(),
+  useThemeHooks: () => createThemeHooksStub(),
 }));
 
 const document = {

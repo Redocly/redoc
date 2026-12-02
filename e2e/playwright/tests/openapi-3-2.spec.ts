@@ -16,8 +16,8 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
     await page.goto('/openapi-3-2');
   });
 
-  test.describe('Request Body Examples', () => {
-    test('should render JSON example with value field', async ({ page }) => {
+  test('Request Body Examples', async ({ page }) => {
+    await test.step('should render JSON example with value field', async () => {
       await apiDocs.clickThroughMenu('Request Body Examples', 'JSON with value field');
 
       await expectTextPresent(page, 'user-value-123');
@@ -25,7 +25,7 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
       await expectTextPresent(page, 'alice@example.com');
     });
 
-    test('should render JSON example with dataValue field', async ({ page }) => {
+    await test.step('should render JSON example with dataValue field', async () => {
       await apiDocs.clickThroughMenu('Request Body Examples', 'JSON with dataValue field');
 
       await expectTextPresent(page, 'user-datavalue-456');
@@ -33,7 +33,7 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
       await expectTextPresent(page, 'bob@example.com');
     });
 
-    test('should render JSON example with serializedValue field', async ({ page }) => {
+    await test.step('should render JSON example with serializedValue field', async () => {
       await apiDocs.clickThroughMenu('Request Body Examples', 'JSON with serializedValue field');
 
       await expectTextPresent(page, 'user-serialized-789');
@@ -41,7 +41,7 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
       await expectTextPresent(page, 'charlie@example.com');
     });
 
-    test('should render XML example with dataValue field', async ({ page }) => {
+    await test.step('should render XML example with dataValue field', async () => {
       await apiDocs.clickThroughMenu('Request Body Examples', 'XML with dataValue field');
 
       await expectTextPresent(page, 'user-xml-123');
@@ -49,7 +49,7 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
       await expectTextPresent(page, 'david@example.com');
     });
 
-    test('should render XML example with serializedValue field', async ({ page }) => {
+    await test.step('should render XML example with serializedValue field', async () => {
       await apiDocs.clickThroughMenu('Request Body Examples', 'XML with serializedValue field');
 
       await expectTextPresent(page, 'user-xml-serialized-456');
@@ -57,14 +57,14 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
       await expectTextPresent(page, 'eve@example.com');
     });
 
-    test('should render form-urlencoded example with dataValue field', async ({ page }) => {
+    await test.step('should render form-urlencoded example with dataValue field', async () => {
       await apiDocs.clickThroughMenu('Request Body Examples', 'URL-encoded with dataValue field');
 
       await expectTextPresent(page, 'user-form-789');
       await expectTextPresent(page, 'Frank');
     });
 
-    test('should render form-urlencoded example with serializedValue field', async ({ page }) => {
+    await test.step('should render form-urlencoded example with serializedValue field', async () => {
       await apiDocs.clickThroughMenu(
         'Request Body Examples',
         'URL-encoded with serializedValue field',
@@ -75,10 +75,8 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
     });
   });
 
-  test.describe('Parameter Examples', () => {
-    test('should render path parameter examples with dataValue and serializedValue', async ({
-      page,
-    }) => {
+  test('Parameter, Response Header, and Spec Examples', async ({ page }) => {
+    await test.step('should render path parameter examples with dataValue and serializedValue', async () => {
       await apiDocs.clickThroughMenu(
         'Parameter Examples',
         'Path parameter with dataValue and serializedValue',
@@ -88,9 +86,7 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
       await expectTextPresent(page, 'userId');
     });
 
-    test('should render query parameter examples with dataValue and serializedValue', async ({
-      page,
-    }) => {
+    await test.step('should render query parameter examples with dataValue and serializedValue', async () => {
       await apiDocs.clickThroughMenu(
         'Parameter Examples',
         'Query parameter with dataValue and serializedValue',
@@ -100,9 +96,7 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
       await expectTextPresent(page, 'premium');
     });
 
-    test('should render header parameter examples with dataValue and serializedValue', async ({
-      page,
-    }) => {
+    await test.step('should render header parameter examples with dataValue and serializedValue', async () => {
       await apiDocs.clickThroughMenu(
         'Parameter Examples',
         'Header parameter with dataValue and serializedValue',
@@ -112,9 +106,7 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
       await expectTextPresent(page, 'sk_live_abcdef123456');
     });
 
-    test('should render cookie parameter examples with dataValue and serializedValue', async ({
-      page,
-    }) => {
+    await test.step('should render cookie parameter examples with dataValue and serializedValue', async () => {
       await apiDocs.clickThroughMenu(
         'Parameter Examples',
         'Cookie parameter with dataValue and serializedValue',
@@ -123,12 +115,8 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
       await expectTextPresent(page, 'sessionId');
       await expectTextPresent(page, 'session_abc123');
     });
-  });
 
-  test.describe('Response Headers Examples', () => {
-    test('should render response header examples with dataValue and serializedValue', async ({
-      page,
-    }) => {
+    await test.step('should render response header examples with dataValue and serializedValue', async () => {
       await apiDocs.clickThroughMenu(
         'Response Headers Examples',
         'Response headers with dataValue and serializedValue',
@@ -139,10 +127,8 @@ test.describe('OpenAPI 3.2 Features - dataValue and serializedValue', () => {
       await expectTextPresent(page, 'X-Request-Id');
       await expectTextPresent(page, 'req-abc123');
     });
-  });
 
-  test.describe('OpenAPI 3.2 Spec Examples', () => {
-    test('should render examples from OpenAPI 3.2 specification', async ({ page }) => {
+    await test.step('should render examples from OpenAPI 3.2 specification', async () => {
       await apiDocs.clickThroughMenu(
         'OpenAPI 3.2 Spec Examples',
         'OpenAPI 3.2 specification examples',

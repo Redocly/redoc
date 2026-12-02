@@ -18,6 +18,7 @@ import {
   getDiscriminatorObject,
   getDocumentedPrimitiveArrayItems,
   getEnum,
+  getExternalDocs,
   getPromotedPrimitiveArrayItems,
   humanizeConstraints,
   isPrimitiveLikeSchema,
@@ -128,6 +129,7 @@ const DEFERRED_KEYS: ReadonlySet<PropertyKey> = new Set([
   'example',
   'accessMode',
   'enum',
+  'extensions',
   'isExpandable',
 ]);
 
@@ -748,7 +750,7 @@ function withHostPropertyDefinitions(
 const DEFAULT_MAPPING_KEY = 'Default mapping';
 
 // Keywords merged apart from the row: those that hold subschemas, plus `required` and `discriminator`.
-const SUBSCHEMA_KEYWORDS = new Set([
+export const SUBSCHEMA_KEYWORDS = new Set([
   'properties',
   'patternProperties',
   'additionalProperties',
@@ -1155,6 +1157,8 @@ function buildSwitcherOption(
     isDefaultMapping,
   };
   if (schema.description) option.description = schema.description;
+  const externalDocs = getExternalDocs(schema);
+  if (externalDocs) option.externalDocs = externalDocs;
 
   const schemaName = (schema['x-original-ref'] ?? optionRef)?.split('/').pop();
   if (schemaName) option.schemaName = schemaName;

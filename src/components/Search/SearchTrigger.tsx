@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 
 import { Button } from '@redocly/theme/components/Button/Button';
 import { SearchIcon } from '@redocly/theme/icons/SearchIcon/SearchIcon';
+import { getUserAgent } from '@redocly/theme/core/utils';
 
 import { useTranslate } from '../../hooks/useTranslate.js';
 
@@ -27,8 +28,7 @@ export function SearchTrigger({
   const [isMac, setIsMac] = useState(false);
 
   useEffect(() => {
-    // Only detect Mac on client-side after hydration
-    setIsMac(typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac'));
+    setIsMac(getUserAgent().includes('Mac'));
   }, []);
 
   return (

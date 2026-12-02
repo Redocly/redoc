@@ -1,5 +1,4 @@
 import { styled } from 'styled-components';
-import { useState, useEffect } from 'react';
 
 import type { ReactElement } from 'react';
 import type { PayloadExamplesPanelItem } from '../../../types/content.js';
@@ -7,12 +6,8 @@ import type { PayloadExamplesPanelItem } from '../../../types/content.js';
 import { PanelHeader } from '@redocly/theme/components/Panel/PanelHeader';
 
 import { CodeBlockPanel } from '../styled.js';
-import { useResolvedExamples, useExampleEntries } from '../../ItemContent/hooks.js';
-import {
-  useBodySamplingSchemaId,
-  useSchemaVariantSelection,
-  useMediaTypeContent,
-} from './hooks.js';
+import { useResolvedExamples } from '../../ItemContent/hooks.js';
+import { useExamplePanel } from './hooks.js';
 import {
   VariantPicker,
   ExampleDescription,
@@ -23,40 +18,25 @@ import {
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 
 export function PayloadExampleItem({ node }: { node: PayloadExamplesPanelItem }): ReactElement {
-  const {
-    mediaTypes,
-    activeMediaType,
-    effectiveSchemaId,
-    effectiveExampleIds,
-    encoding,
-    isMessageWithoutPayload,
-    onMediaTypeChange,
-  } = useMediaTypeContent(node);
+  const panel = useExamplePanel(node);
+  const { activeMediaType, content, exampleIds, selectedExample } = panel;
   const translate = useSpecTranslate();
 
-  const discriminatorSelection = useSchemaVariantSelection(
-    effectiveExampleIds?.length ? undefined : effectiveSchemaId,
-  );
-  const sampleSchemaId = useBodySamplingSchemaId(effectiveSchemaId, activeMediaType);
-  const resolved = useResolvedExamples(
-    sampleSchemaId,
-    effectiveExampleIds,
+  const generated = useResolvedExamples(
+    panel.samplingSchemaId,
+    undefined,
     undefined,
     activeMediaType,
+    undefined,
+    content?.prefixEncoding,
+    content?.itemEncoding,
+    content?.isItemSchema,
   );
-  const generated = useResolvedExamples(sampleSchemaId, undefined, undefined, activeMediaType);
-  const exampleEntries = useExampleEntries(effectiveExampleIds);
-  const [selectedExampleIdx, setSelectedExampleIdx] = useState(0);
+  // A headers-only example has no payload of its own: show the schema sample.
+  const payload = panel.samples[panel.selectedIdx] ?? generated[0];
+  const activeExampleHeaders = selectedExample?.headers;
 
-  useEffect(() => setSelectedExampleIdx(0), [effectiveExampleIds, activeMediaType]);
-
-  const selected =
-    selectedExampleIdx < resolved.length ? resolved[selectedExampleIdx] : resolved[0];
-  const payload = selected ?? generated[0];
-  const activeExampleDescription = exampleEntries[selectedExampleIdx]?.description;
-  const activeExampleHeaders = exampleEntries[selectedExampleIdx]?.headers;
-
-  if (resolved.length === 0 && !isMessageWithoutPayload) {
+  if (panel.samples.length === 0 && !panel.isMessageWithoutPayload) {
     return <></>;
   }
 
@@ -71,18 +51,18 @@ export function PayloadExampleItem({ node }: { node: PayloadExamplesPanelItem })
       isExpandable={false}
     >
       <MediaTypeSelector
-        mediaTypes={mediaTypes}
+        mediaTypes={panel.mediaTypes}
         value={activeMediaType}
-        onChange={onMediaTypeChange}
+        onChange={panel.selectMediaType}
         label={translate('contentType', 'Payload media type')}
       />
-      {!effectiveExampleIds?.length && <VariantPicker selection={discriminatorSelection} />}
+      {!exampleIds?.length && <VariantPicker selection={panel.variantSelection} />}
       <ExampleSelector
-        exampleIds={effectiveExampleIds}
-        selectedIdx={selectedExampleIdx}
-        onSelect={setSelectedExampleIdx}
+        exampleIds={exampleIds}
+        selectedIdx={panel.selectedIdx}
+        onSelect={panel.selectExample}
       />
-      <ExampleDescription description={activeExampleDescription} />
+      <ExampleDescription description={selectedExample?.description} />
       {activeExampleHeaders && (
         <>
           <SampleLabel>{translate('header', 'Headers')}</SampleLabel>
@@ -94,7 +74,10 @@ export function PayloadExampleItem({ node }: { node: PayloadExamplesPanelItem })
         payload={payload}
         emptyMessage="// No payload sample"
         mediaType={activeMediaType}
-        encoding={encoding}
+        encoding={content?.encoding}
+        prefixEncoding={content?.prefixEncoding}
+        itemEncoding={content?.itemEncoding}
+        schemaId={panel.schemaId}
       />
     </CodeBlockPanel>
   );

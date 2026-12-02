@@ -33,6 +33,20 @@ describe('getParameterExampleSerializer', () => {
     ).toBe('imageSize=a,b');
   });
 
+  it('renders a JSON content example as JSON, whatever the style', () => {
+    expect(
+      getParameterExampleSerializer(
+        param({ in: 'query', style: 'form', serializationMime: 'application/json' }),
+      )?.({ a: 1 }),
+    ).toBe('imageSize={"a":1}');
+  });
+
+  it('renders a deepObject example as bracketed pairs', () => {
+    expect(
+      getParameterExampleSerializer(param({ in: 'query', style: 'deepObject' }))?.({ a: 1, b: 2 }),
+    ).toBe('imageSize[a]=1&imageSize[b]=2');
+  });
+
   it('returns undefined when the param has no location', () => {
     expect(getParameterExampleSerializer(param({}))).toBeUndefined();
   });

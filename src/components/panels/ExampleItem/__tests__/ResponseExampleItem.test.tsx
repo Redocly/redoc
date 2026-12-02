@@ -4,15 +4,13 @@ import { createStore, Provider } from 'jotai';
 import '@testing-library/jest-dom/vitest';
 
 import type { ReactNode } from 'react';
-import type * as ExampleItemHooks from '../hooks.js';
-import type { GlobalStoreAtom } from '../../../../jotai/store.js';
+import type * as ItemContentHooks from '../../../ItemContent/hooks.js';
 import type { ResponseExamplesPanelItem } from '../../../../types/content.js';
 
 import { globalStoreAtom } from '../../../../jotai/store.js';
 import { itemStoreAtom } from '../../../../jotai/itemStore.js';
 import { normalizeOptions } from '../../../../options/normalizeOptions.js';
 import { ResponseExampleItem } from '../ResponseExampleItem.js';
-import { useSchemaVariantSelection } from '../hooks.js';
 
 vi.mock('../../styled.js', () => ({
   CodeBlockPanel: ({ header, children }: { header: () => ReactNode; children: ReactNode }) => (
@@ -61,13 +59,6 @@ vi.mock('../selectors.js', () => ({
   PanelDropdownSelect: () => null,
 }));
 
-// Passthrough wrap so tests can assert which schema id (or undefined) reaches
-// the variant-selection hook without changing its behavior.
-vi.mock('../hooks.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof ExampleItemHooks>();
-  return { ...actual, useSchemaVariantSelection: vi.fn(actual.useSchemaVariantSelection) };
-});
-
 // Resolves only when a schemaId is passed, so cross-code schema leakage is detectable.
 const { useResolvedExamplesMock } = vi.hoisted(() => ({
   useResolvedExamplesMock: vi.fn((...args: unknown[]) => {
@@ -75,7 +66,8 @@ const { useResolvedExamplesMock } = vi.hoisted(() => ({
     return schemaId ? [`sample-of:${schemaId}`] : [];
   }),
 }));
-vi.mock('../../../ItemContent/hooks.js', () => ({
+vi.mock('../../../ItemContent/hooks.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof ItemContentHooks>()),
   useExampleKeyFromHash: vi.fn(),
   useResolvedExamples: useResolvedExamplesMock,
   useExampleEntries: (ids?: string[]) =>
@@ -89,14 +81,18 @@ function renderResponseExampleItem(
   const jotaiStore = createStore();
   jotaiStore.set(globalStoreAtom, {
     items: [],
-    store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
+    store: {
+      schemaStore: {},
+      exampleStore: Object.fromEntries(['w', 'l', 'm'].map((id) => [id, { id, value: {} }])),
+      securitySchemeStore: {},
+    },
     options: normalizeOptions({
       specType: 'openapi',
       downloadUrls: [],
       metadata: {},
       basePath: '',
     }),
-  } as GlobalStoreAtom);
+  });
   if (activeResponseCode) {
     jotaiStore.set(itemStoreAtom(''), { activeResponseCode });
   }
@@ -287,7 +283,7 @@ describe('ResponseExampleItem header', () => {
 
 describe('ResponseExampleItem example selection scope', () => {
   const node = {
-    kind: 'response-examples',
+    kind: 'response',
     responseCodes: [
       {
         code: '200',
@@ -311,53 +307,11 @@ describe('ResponseExampleItem example selection scope', () => {
     fireEvent.click(screen.getByTestId('select-example-1'));
     expect(activeDescription()).toBe('l-description');
 
-    fireEvent.click(screen.getByRole('button', { name: '404' }));
+    fireEvent.click(screen.getByRole('tab', { name: '404' }));
     expect(activeDescription()).toBe('m-description');
 
-    fireEvent.click(screen.getByRole('button', { name: '200' }));
+    fireEvent.click(screen.getByRole('tab', { name: '200' }));
     expect(activeDescription()).toBe('l-description');
-  });
-});
-
-describe('ResponseExampleItem variant picker gating', () => {
-  it('skips the variant selection when the active code has authored examples', () => {
-    renderResponseExampleItem({
-      kind: 'response',
-      examples: [],
-      responseCodes: [
-        {
-          code: '200',
-          mediaTypeContent: {
-            'application/json': { schemaId: 'schema-200', exampleIds: ['w', 'l'] },
-          },
-        },
-      ],
-    });
-
-    expect(vi.mocked(useSchemaVariantSelection)).toHaveBeenLastCalledWith(undefined, {
-      t: 'response',
-      c: '200',
-      schemaId: 'schema-200',
-    });
-  });
-
-  it('resolves the variant selection for a schema-only response', () => {
-    renderResponseExampleItem({
-      kind: 'response',
-      examples: [],
-      responseCodes: [
-        {
-          code: '200',
-          mediaTypeContent: { 'application/json': { schemaId: 'schema-200' } },
-        },
-      ],
-    });
-
-    expect(vi.mocked(useSchemaVariantSelection)).toHaveBeenLastCalledWith('schema-200', {
-      t: 'response',
-      c: '200',
-      schemaId: 'schema-200',
-    });
   });
 });
 
@@ -384,6 +338,9 @@ describe('ResponseExampleItem sample direction', () => {
       'response',
       'application/json',
       { t: 'response', c: '200', schemaId: 'schema-200' },
+      undefined,
+      undefined,
+      undefined,
     );
   });
 
@@ -396,6 +353,9 @@ describe('ResponseExampleItem sample direction', () => {
       'request',
       'application/json',
       { t: 'response', c: '200', schemaId: 'schema-200' },
+      undefined,
+      undefined,
+      undefined,
     );
   });
 });

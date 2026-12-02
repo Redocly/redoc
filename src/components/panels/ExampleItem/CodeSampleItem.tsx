@@ -1,24 +1,13 @@
-import { useState, useMemo, useCallback, useContext, type ReactElement } from 'react';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useMemo, useCallback, type ReactElement } from 'react';
 
 import type { CodeSamplePanelItem } from '../../../types/content.js';
 
-import { findExampleIdByKey } from '../../../services/code-samples/example-key.js';
-import { itemStoreAtom, itemStoreFieldAtom } from '../../../jotai/itemStore.js';
-import { ItemIdContext } from '../../../hooks/useDeepLinkSection.js';
+import { exampleName } from '../../../services/code-samples/example-key.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { CodeBlockPanel, StyledCodeBlock } from '../styled.js';
-import { useResolvedExamples, useExampleKeyFromHash } from '../../ItemContent/hooks.js';
 import { getLangKey, getSyntaxHighlightLang } from '../../../utils/languages.js';
 
-import { exampleStoreAtom } from '../../../jotai/examples.js';
-import {
-  useActiveVariantSchemaId,
-  useSchemaVariantSelection,
-  useMediaTypeContent,
-} from './hooks.js';
-import { isSequentialMediaType } from '../../../utils/media-type.js';
-import { useCopyCodeTelemetry } from '../../../hooks/useCopyCodeTelemetry.js';
+import { useExamplePanel } from './hooks.js';
 import {
   VariantPicker,
   ExampleDescription,
@@ -29,87 +18,35 @@ import {
 import { LanguageDropdown } from '../LanguageItem/LanguageDropdown.js';
 import { StyledPanelHeader } from './styled.js';
 import { ServerDropdown } from './ServerDropdown.js';
-import { globalOptionsAtom } from '../../../jotai/store.js';
-import { createLanguageSwitchEvent } from '../../../events/languageSwitch.js';
-import { createCodeSampleCopyEvent } from '../../../events/codeSampleCopy.js';
+import { useOperationEvents } from '../../../events/useOperationEvents.js';
 import { useCodeSampleLanguages, WEBHOOK_LANGUAGE_SAMPLES } from './useCodeSampleLanguages.js';
+import { usePanelWithDocumentServers } from './usePanelWithDocumentServers.js';
 
 export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }): ReactElement {
   // oxlint-disable-next-line prefer-const -- CE strips the reassignment below.
-  let node = specNode;
-  const options = useAtomValue(globalOptionsAtom);
+  let node = usePanelWithDocumentServers(specNode);
   const translate = useSpecTranslate();
   const source = node.source;
-  const exampleStore = useAtomValue(exampleStoreAtom);
+  const panel = useExamplePanel(node);
   const {
     mediaTypes,
     activeMediaType,
-    effectiveSchemaId,
-    effectiveExampleIds,
-    encoding,
-    onMediaTypeChange,
-  } = useMediaTypeContent(node);
+    schemaId: effectiveSchemaId,
+    exampleIds: effectiveExampleIds,
+    selectedExample,
+    payload,
+    variantSelection: discriminatorSelection,
+  } = panel;
+  const encoding = panel.content?.encoding;
+  const prefixEncoding = panel.content?.prefixEncoding;
+  const itemEncoding = panel.content?.itemEncoding;
 
-  const exampleContext = node.isWebhook ? 'response' : 'request';
-  const variantSection = { t: 'request', schemaId: effectiveSchemaId };
-  const discriminatorSelection = useSchemaVariantSelection(
-    effectiveExampleIds?.length ? undefined : effectiveSchemaId,
-    variantSection,
-  );
-  const discAwareSchemaId = useActiveVariantSchemaId(effectiveSchemaId, variantSection);
-  const sampleSchemaId = isSequentialMediaType(activeMediaType)
-    ? effectiveSchemaId
-    : discAwareSchemaId;
-  const resolved = useResolvedExamples(
-    sampleSchemaId,
-    effectiveExampleIds,
-    exampleContext,
-    activeMediaType,
-    variantSection,
-  );
-  const itemId = useContext(ItemIdContext) ?? '';
-  const setItemState = useSetAtom(itemStoreAtom(itemId));
-  const activeExampleKey = useAtomValue(itemStoreFieldAtom({ itemId, key: 'activeExampleKey' }));
-  useExampleKeyFromHash(itemId, effectiveExampleIds);
-
-  const contentKey = `${activeMediaType}|${effectiveExampleIds?.join(',')}`;
-  const keyedId = findExampleIdByKey(
-    effectiveExampleIds,
-    activeExampleKey || undefined,
-    (id) => exampleStore[id],
-  );
-  const keyedIdx = keyedId ? (effectiveExampleIds?.indexOf(keyedId) ?? -1) : -1;
-  // A key this panel doesn't have leaves the selection alone; only a change of
-  // the panel's own example list resets it.
-  const [lastSelection, setLastSelection] = useState({ contentKey, idx: 0 });
-  const selectedExampleIdx =
-    keyedIdx >= 0 ? keyedIdx : lastSelection.contentKey === contentKey ? lastSelection.idx : 0;
-  if (lastSelection.idx !== selectedExampleIdx || lastSelection.contentKey !== contentKey) {
-    setLastSelection({ contentKey, idx: selectedExampleIdx });
-  }
-
-  const onExampleSelect = useCallback(
-    (idx: number) => {
-      setLastSelection({ contentKey, idx });
-      const id = effectiveExampleIds?.[idx];
-      const key = id ? exampleStore[id]?.key : undefined;
-      // A keyless (generated) example clears the shared key — there is nothing
-      // another panel could match it by.
-      setItemState({ activeExampleKey: key ?? '' });
-    },
-    [contentKey, effectiveExampleIds, exampleStore, setItemState],
-  );
-
-  const payload = resolved[selectedExampleIdx] ?? resolved[0];
   const hasPayloadData = (effectiveExampleIds?.length ?? 0) > 0 || !!effectiveSchemaId;
 
   const { languages, filteredDefinitionSamples, activeLanguage, setLanguage } =
     useCodeSampleLanguages(node, hasPayloadData);
 
-  const selectedExampleId = effectiveExampleIds?.[selectedExampleIdx];
-  const activeExampleName = selectedExampleId
-    ? (exampleStore[selectedExampleId]?.key ?? selectedExampleId)
-    : undefined;
+  const activeExampleName = selectedExample && exampleName(selectedExample);
 
   const payloadForDisplay = useMemo(() => {
     return payload;
@@ -133,36 +70,15 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
   const defSampleForLang = node.definitionSamples?.find((ds) => getLangKey(ds) === activeLanguage);
   const activeSampleLang = defSampleForLang?.lang ?? activeLang?.lang;
   const highlightLang = activeSampleLang && getSyntaxHighlightLang(activeSampleLang);
-  const onCopyTelemetry = useCopyCodeTelemetry('request');
-  const onCopy = useCallback(
-    (lang?: string) => () => {
-      onCopyTelemetry(lang)();
-      options.events?.codeSamplesCopy?.(
-        createCodeSampleCopyEvent({
-          operation: {
-            id: `${source.method}:${source.path}`,
-            path: source.path,
-            httpVerb: source.method,
-            name: `${source.method.toUpperCase()} ${source.path}`,
-          },
-          type: 'request',
-          lang: lang ?? '',
-          label: activeLang?.title ?? '',
-          activeMimeName: activeMediaType ?? '',
-          activeExampleName,
-        }),
-      );
-    },
-    [
-      onCopyTelemetry,
-      options.events,
-      source.method,
-      source.path,
-      activeLang,
-      activeMediaType,
-      activeExampleName,
-    ],
-  );
+  const events = useOperationEvents(source);
+  const onCopy = () =>
+    events.sampleCopied({
+      type: 'request',
+      lang: activeSampleLang,
+      label: activeLang?.title,
+      mediaType: activeMediaType,
+      exampleId: activeExampleName,
+    });
 
   const onLanguageSelect = useCallback(
     (key: string) => {
@@ -170,21 +86,9 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
       const selected = (node.isWebhook ? WEBHOOK_LANGUAGE_SAMPLES : languages).find(
         (l) => l.key === key,
       );
-      if (options.events?.codeSamplesLanguageSwitch && selected) {
-        options.events.codeSamplesLanguageSwitch(
-          createLanguageSwitchEvent({
-            operation: {
-              id: `${source.method}:${source.path}`,
-              path: source.path,
-              httpVerb: source.method,
-              name: `${source.method.toUpperCase()} ${source.path}`,
-            },
-            sample: { lang: selected.lang, label: selected.title },
-          }),
-        );
-      }
+      if (selected) events.languageSwitched({ lang: selected.lang, label: selected.title });
     },
-    [setLanguage, languages, node.isWebhook, options.events, source.method, source.path],
+    [setLanguage, languages, node.isWebhook, events],
   );
 
   const method = source.method;
@@ -202,7 +106,12 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
         className="panel-request-samples"
         header={() => (
           <StyledPanelHeader isExpandable={false}>
-            <ServerDropdown servers={node.servers ?? []} method={method} path={path} />
+            <ServerDropdown
+              servers={node.servers ?? []}
+              method={method}
+              path={path}
+              operation={source}
+            />
             <LanguageDropdown
               activeTab={activeLanguage}
               samples={node.isWebhook ? WEBHOOK_LANGUAGE_SAMPLES : languages}
@@ -216,7 +125,7 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
           <MediaTypeSelector
             mediaTypes={mediaTypes}
             value={activeMediaType}
-            onChange={onMediaTypeChange}
+            onChange={panel.selectMediaType}
             label={
               isPayloadView
                 ? translate('contentType', 'Payload media type')
@@ -229,20 +138,22 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
         )}
         <ExampleSelector
           exampleIds={effectiveExampleIds}
-          selectedIdx={selectedExampleIdx}
-          onSelect={onExampleSelect}
+          selectedIdx={panel.selectedIdx}
+          onSelect={panel.selectExample}
         />
-        <ExampleDescription
-          key={selectedExampleId}
-          description={exampleStore[selectedExampleId ?? '']?.description}
-        />
+        <ExampleDescription key={selectedExample?.id} description={selectedExample?.description} />
         {isPayloadView ? (
           <PayloadDisplay
             payload={payloadForDisplay}
             emptyMessage={`// ${translate('noRequestPayload', 'No request payload')}`}
             mediaType={activeMediaType}
             encoding={encoding}
+            prefixEncoding={prefixEncoding}
+            itemEncoding={itemEncoding}
+            schemaId={effectiveSchemaId}
             snippetType="request"
+            operation={source}
+            exampleId={activeExampleName}
           />
         ) : (
           <StyledCodeBlock
@@ -250,7 +161,7 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
             source={code}
             header={{
               className: 'code-block-header',
-              controls: { copy: { onClick: onCopy(activeSampleLang) } },
+              controls: { copy: { onClick: onCopy } },
             }}
           />
         )}

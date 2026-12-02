@@ -18,12 +18,10 @@ import type {
 } from '../../../../types/asyncapi.js';
 import type { ParseMarkdownOptions } from '../../../utils/parseMarkdown.js';
 
-import { combineUrls } from '@redocly/theme/core/utils/urls';
-
 import { asString } from '../../../../utils/string.js';
 import type { UniqueSlugger } from '../../../../utils/unique-slugger.js';
 import { normalizeBadges } from '../../../../utils/normalize-badges.js';
-import { normalizePath } from '../../../../utils/url.js';
+import { channelLink, relativeLink } from '../../routes.js';
 import { JsonPointer } from '../../../openapi/utils/JsonPointer.js';
 import {
   contentType,
@@ -65,19 +63,18 @@ export function buildMessageReferencesGroups(
     if (!refChannel?.messages?.[messageKey]) continue;
 
     const refLabels = itemLabelsByProtocol(protocol ?? null, refChannel.bindings);
-    const protocolSlug = `${refLabels.channel}s`;
     const tagName = refChannel.tags?.map((tag) => asString(tag?.name)).find(Boolean);
-    const tagSlug = tagName ? tagSlugger(tagName) : undefined;
-    const link = normalizePath(
-      tagSlug
-        ? combineUrls(tagSlug, protocolSlug, channelKey).toLowerCase()
-        : combineUrls(protocolSlug, channelKey).toLowerCase(),
-    );
+    const link = channelLink({
+      basePath: '',
+      tagSlug: tagName ? tagSlugger(tagName) : undefined,
+      protocolSlug: `${refLabels.channel}s`,
+      channelId: channelKey,
+    });
 
     const reference: MessageChannelReference = {
       key: channelKey,
       label: getChannelLabel(refChannel, channelKey),
-      link,
+      link: relativeLink(link, ''),
     };
 
     if (refChannel.bindings?.amqp?.is === 'routingKey') {

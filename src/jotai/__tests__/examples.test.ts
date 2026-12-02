@@ -410,6 +410,88 @@ describe('generatedExampleAtom (streaming media types)', () => {
     expect(lines).toHaveLength(3);
     expect(lines.every((line) => line === lines[0])).toBe(true);
   });
+
+  it('repeats a generated item of an item schema as one record, also when the item is an array', () => {
+    const pairId = 'components/schemas/Pair';
+    const store = setupStore({
+      schemaStore: {
+        [pairId]: {
+          id: pairId,
+          kind: schemaKind.JSON_SCHEMA,
+          data: { type: 'array', items: { type: 'integer', example: 7 } },
+        },
+      },
+      itemId: ITEM_ID,
+    });
+    const key = buildExampleAtomKey(
+      pairId,
+      'response',
+      'application/jsonl',
+      ITEM_ID,
+      undefined,
+      undefined,
+      true,
+    );
+
+    expect(store.get(generatedExampleAtom(key))).toBe('[7]\n[7]\n[7]');
+  });
+
+  it('converts a positional sample under the media type key as written', () => {
+    const recordId = 'components/schemas/Record';
+    const store = setupStore({
+      schemaStore: {
+        [recordId]: {
+          id: recordId,
+          kind: schemaKind.JSON_SCHEMA,
+          data: {
+            type: 'array',
+            prefixItems: [{ type: 'object', properties: { id: { type: 'integer' } } }, {}],
+          },
+        },
+      },
+      itemId: ITEM_ID,
+    });
+    const sample = (mediaType: string) =>
+      String(
+        store.get(
+          generatedExampleAtom(buildExampleAtomKey(recordId, 'request', mediaType, ITEM_ID)),
+        ),
+      );
+
+    expect(sample('multipart/mixed; boundary=Frame42')).toMatch(/^--Frame42\r\n/);
+    expect(
+      sample('multipart/related; type="application/xop+xml"').match(/^--boundary-separator\r$/gm),
+    ).toHaveLength(2);
+  });
+
+  it('streams the null sample of an item schema without keywords as binary parts', () => {
+    const imageStreamId = 'components/schemas/ImageStream';
+    const store = setupStore({
+      schemaStore: {
+        [imageStreamId]: {
+          id: imageStreamId,
+          kind: schemaKind.JSON_SCHEMA,
+          data: { $comment: 'A single data image from the device' },
+        },
+      },
+      itemId: ITEM_ID,
+    });
+    const key = buildExampleAtomKey(
+      imageStreamId,
+      'request',
+      'multipart/mixed',
+      ITEM_ID,
+      undefined,
+      {
+        contentType: 'image/jpg',
+      },
+    );
+    const sample = store.get(generatedExampleAtom(key));
+
+    expect(String(sample).match(/Content-Type: image\/jpg\r\n\r\n\[Binary data\]/g)).toHaveLength(
+      3,
+    );
+  });
 });
 
 describe('generatedExampleAtom (onlyRequiredInSamples)', () => {
@@ -779,6 +861,52 @@ describe('generatedExampleAtom discriminator host keywords', () => {
         curls: 0,
       });
     });
+  });
+});
+
+describe('generatedExampleAtom (positional multipart encoding)', () => {
+  const mediaId = 'components/schemas/MediaUpload';
+  const photoId = 'components/schemas/Photo';
+  const schemaStore: Record<string, SchemaEntry> = {
+    [mediaId]: {
+      id: mediaId,
+      kind: schemaKind.JSON_SCHEMA,
+      data: {
+        type: 'array',
+        prefixItems: [
+          { type: 'object', properties: { author: { type: 'string', example: 'Ann' } } },
+          { $ref: `#/${photoId}` },
+        ],
+      },
+    },
+    [photoId]: {
+      id: photoId,
+      kind: schemaKind.JSON_SCHEMA,
+      data: { type: 'string', format: 'binary' },
+    },
+  };
+
+  it('types the parts of a multipart/mixed sample by the keyed prefixEncoding, once', () => {
+    const store = setupStore({ schemaStore, itemId: ITEM_ID });
+    const key = buildExampleAtomKey(mediaId, 'request', 'multipart/mixed', ITEM_ID, [
+      {},
+      { contentType: 'image/png', headers: { 'Content-Location': 'https://a.test/ann.png' } },
+    ]);
+
+    expect(store.get(generatedExampleAtom(key))).toBe(
+      [
+        '--boundary-separator',
+        'Content-Type: application/json',
+        '',
+        '{\n  "author": "Ann"\n}',
+        '--boundary-separator',
+        'Content-Type: image/png',
+        'Content-Location: https://a.test/ann.png',
+        '',
+        '[Binary data]',
+        '--boundary-separator--',
+      ].join('\r\n'),
+    );
   });
 });
 

@@ -2,6 +2,8 @@ import { Telemetry } from '@redocly/redoc-opentelemetry';
 
 import type { EventType, EventPayload } from '@redocly/redoc-opentelemetry';
 
+import type { ApiSpecType } from '../types/common.js';
+
 import pkg from '../../package.json' with { type: 'json' };
 
 import {
@@ -11,7 +13,7 @@ import {
 } from './defaults.js';
 import { withPageItem } from './page.js';
 
-export type SpecType = 'openapi' | 'asyncapi' | 'graphql';
+export type SpecType = ApiSpecType;
 
 export type TypeOfUsage = 'html' | 'cli' | 'react' | 'init' | 'docker' | 'vs-code';
 
@@ -109,6 +111,6 @@ export class RedocTelemetry extends Telemetry {
   }
 
   forceFlush(): Promise<void> {
-    return this.sdkClient.forceFlush();
+    return this.sdkClient.forceFlush().catch(() => undefined);
   }
 }

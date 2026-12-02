@@ -9,7 +9,7 @@ import type {
 
 import { createStoreContext } from '../../../../helpers.js';
 import { asyncApiContext } from '../../../buildContext.js';
-import { buildTaggedChannelItem, buildUntaggedChannelItem } from '../item.js';
+import { buildChannelItem } from '../item.js';
 import { createUniqueSlugger } from '../../../../../utils/unique-slugger.js';
 import { createBuildContext } from '../../../build/context.js';
 
@@ -38,11 +38,11 @@ function withBuildContext<T>(document: AsyncApiDefinition, fn: () => T): T {
   return asyncApiContext.run(ctx, fn);
 }
 
-describe('buildUntaggedChannelItem — label fallback', () => {
+describe('buildChannelItem without a tag — label fallback', () => {
   it('falls back the label to summary, not the raw channelId, when there is no title', () => {
     const channel: AsyncApiChannel = { summary: 'Ride requests channel' };
     const item = withBuildContext(baseDoc, () =>
-      buildUntaggedChannelItem({ channelId: 'rideRequests', channel, operationIds: [] }),
+      buildChannelItem({ channelId: 'rideRequests', channel, operationIds: [] }),
     );
 
     expect(item.label).toBe('Ride requests channel');
@@ -56,7 +56,7 @@ describe('buildUntaggedChannelItem — label fallback', () => {
       description: 'A longer explanation of the channel.',
     };
     const item = withBuildContext(baseDoc, () =>
-      buildUntaggedChannelItem({ channelId: 'rideRequests', channel, operationIds: [] }),
+      buildChannelItem({ channelId: 'rideRequests', channel, operationIds: [] }),
     );
 
     expect(item.label).toBe('Ride Requests');
@@ -65,7 +65,7 @@ describe('buildUntaggedChannelItem — label fallback', () => {
   it('falls back to address, then the raw channelId, only when there is no title or summary', () => {
     const channelWithAddress: AsyncApiChannel = { address: 'rides/requests' };
     const itemWithAddress = withBuildContext(baseDoc, () =>
-      buildUntaggedChannelItem({
+      buildChannelItem({
         channelId: 'rideRequests',
         channel: channelWithAddress,
         operationIds: [],
@@ -75,7 +75,7 @@ describe('buildUntaggedChannelItem — label fallback', () => {
 
     const bareChannel: AsyncApiChannel = {};
     const bareItem = withBuildContext(baseDoc, () =>
-      buildUntaggedChannelItem({
+      buildChannelItem({
         channelId: 'rideRequests',
         channel: bareChannel,
         operationIds: [],
@@ -91,18 +91,18 @@ describe('buildUntaggedChannelItem — label fallback', () => {
       description: { en: 'A longer explanation.' },
     } as unknown as AsyncApiChannel;
     const item = withBuildContext(baseDoc, () =>
-      buildUntaggedChannelItem({ channelId: 'rideRequests', channel, operationIds: [] }),
+      buildChannelItem({ channelId: 'rideRequests', channel, operationIds: [] }),
     );
 
     expect(item.label).toBe('rideRequests');
   });
 });
 
-describe('buildTaggedChannelItem — label fallback', () => {
-  it('falls back the label to summary, matching buildUntaggedChannelItem', () => {
+describe('buildChannelItem with a tag — label fallback', () => {
+  it('falls back the label to summary like an untagged channel', () => {
     const channel: AsyncApiChannel = { summary: 'Ride requests channel' };
     const item = withBuildContext(baseDoc, () =>
-      buildTaggedChannelItem({
+      buildChannelItem({
         channelId: 'rideRequests',
         channel,
         operationIds: [],
@@ -114,7 +114,7 @@ describe('buildTaggedChannelItem — label fallback', () => {
   });
 });
 
-describe('buildTaggedChannelItem — tag slug collisions', () => {
+describe('buildChannelItem — tag slug collisions', () => {
   it('keeps a tag whose name already ends in a suffix on its own slug', () => {
     const document: AsyncApiDefinition = {
       ...baseDoc,
@@ -135,7 +135,7 @@ describe('buildTaggedChannelItem — tag slug collisions', () => {
     const links = asyncApiContext.run(ctx, () =>
       Object.entries(document.channels ?? {}).map(
         ([channelId, channel]) =>
-          buildTaggedChannelItem({
+          buildChannelItem({
             channelId,
             channel,
             operationIds: [],

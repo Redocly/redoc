@@ -3,11 +3,12 @@ import { useAtomValue } from 'jotai';
 import { useLocation } from 'react-router';
 
 import type { ReactElement } from 'react';
-import type { RouteItem, RouteIndex, TopLevelEntry } from '../utils/routing.js';
+import type { RouteItem, TopLevelEntry } from '../utils/routing.js';
 
 import { ThreePanelLayout } from '@redocly/theme/layouts/ThreePanelLayout';
 
 import { layoutAtom, collapsedSidebarAtom } from '../jotai/app.js';
+import { routeIndexAtom } from '../jotai/routes.js';
 import { contentType } from '../types/common.js';
 import { markSectionRendered } from '../components/common/LazySection.js';
 import { NotFoundPage } from './NotFoundPage.js';
@@ -15,11 +16,10 @@ import { TopLevelEntryView } from './TopLevelEntryView.js';
 import { buildTopLevelEntries, buildEagerSlugs, resolveRouteByPathname } from '../utils/routing.js';
 import { useApiDocsScroll } from '../hooks/useApiDocsScroll.js';
 import { useHashLinkRedirect } from '../hooks/useHashLinkRedirect.js';
-import { resolveUnmatchedUrl } from '../utils/deep-link.js';
+import { isNotFoundUrl } from '../utils/deep-link.js';
 import { useIsHydrated } from '../hooks/useIsHydrated.js';
 
 type EntryPageProps = {
-  routeIndex: RouteIndex;
   basePath: string;
 };
 
@@ -39,7 +39,8 @@ type EntryPageProps = {
  * Section pointer routes (`route.content === null`) live inside the root
  * page's overview body — when one is active, the root page is eager.
  */
-function EntryPageComponent({ routeIndex, basePath }: EntryPageProps): ReactElement | null {
+function EntryPageComponent({ basePath }: EntryPageProps): ReactElement | null {
+  const routeIndex = useAtomValue(routeIndexAtom);
   const layout = useAtomValue(layoutAtom);
   const collapsedSidebar = useAtomValue(collapsedSidebarAtom);
   const location = useLocation();
@@ -84,8 +85,10 @@ function EntryPageComponent({ routeIndex, basePath }: EntryPageProps): ReactElem
   }, [topLevelEntries, activePath, isHydrated]);
 
   if (!activeRoute && routeIndex.allRoutes.length > 0) {
-    // `useApiDocsScroll` redirects this URL after the commit.
-    if (resolveUnmatchedUrl(location.pathname, location.hash, basePath, routeIndex)) return null;
+    // `useApiDocsScroll` redirects this URL after the commit. The server never sees the hash, so
+    // the hydration render decides without it.
+    const hash = isHydrated ? location.hash : '';
+    if (!isNotFoundUrl(location.pathname, hash, basePath, routeIndex)) return null;
     return <NotFoundPage routingBasePath={basePath} />;
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { createStore, Provider as JotaiProvider } from 'jotai';
+import { createStore, Provider as JotaiProvider, useAtomValue } from 'jotai';
 import '@testing-library/jest-dom/vitest';
 import { schemaKind } from '../../../../types/common.js';
 
@@ -12,18 +12,20 @@ import { globalStoreAtom } from '../../../../jotai/store.js';
 import { itemStoreAtom } from '../../../../jotai/itemStore.js';
 import { ItemIdContext } from '../../../../hooks/useDeepLinkSection.js';
 import { normalizeOptions } from '../../../../options/normalizeOptions.js';
-import { buildExampleAtomKey, generatedExampleAtom } from '../../../../jotai/examples.js';
+import {
+  buildExampleAtomKey,
+  exampleStoreAtom,
+  generatedExampleAtom,
+} from '../../../../jotai/examples.js';
 import { populateOpenApiStore } from '../../../../adapters/openapi/store.js';
-import { createStoreContext, toRecord } from '../../../../adapters/helpers.js';
+import { toRecord } from '../../../../adapters/helpers.js';
+import { createOpenApiStoreContext } from '../../../../adapters/openapi/resolver.js';
 import { markdocParser } from '../../../../components/markdoc/markdocParser.js';
 import type { PayloadExamplesPanelItem } from '../../../../types/content.js';
 import { discriminatorVariantsDefinition } from './__mocks__/discriminator-variants.js';
+import { channelItem } from '../../../__tests__/channelItem.js';
 
-import {
-  useActiveVariantSchemaId,
-  useMediaTypeContent,
-  useSchemaVariantSelection,
-} from '../hooks.js';
+import { useActiveVariantSchemaId, useExamplePanel, useSchemaVariantSelection } from '../hooks.js';
 
 const TEST_ITEM_ID = 'test-item';
 
@@ -57,6 +59,7 @@ function makeOneOfSchemaStore(): Record<string, SchemaEntry> {
 function makeWrapper(
   schemaStore: GlobalStoreAtom['store']['schemaStore'],
   itemId: string | undefined = TEST_ITEM_ID,
+  channelMessages: string[] = [],
 ) {
   const jotaiStore = createStore();
   const options = normalizeOptions({
@@ -69,7 +72,7 @@ function makeWrapper(
     ['cancel-ex', 'fallback-ex', 'media-ex', 'req-ex'].map((id) => [id, { id, value: {} }]),
   );
   jotaiStore.set(globalStoreAtom, {
-    items: [],
+    items: channelMessages.length > 0 ? [channelItem(itemId ?? '', channelMessages)] : [],
     store: { schemaStore, exampleStore, securitySchemeStore: {} },
     options,
   });
@@ -256,18 +259,18 @@ function makePayloadNode(
   };
 }
 
-describe('useMediaTypeContent active-message fallback', () => {
+describe('useExamplePanel active-message fallback', () => {
   it('drops example ids whose store entry is missing', () => {
     const { Wrapper } = makeWrapper({});
     const node = makePayloadNode({ exampleIds: ['fallback-ex', 'restricted-ex'] });
 
-    const { result } = renderHook(() => useMediaTypeContent(node), { wrapper: Wrapper });
+    const { result } = renderHook(() => useExamplePanel(node), { wrapper: Wrapper });
 
-    expect(result.current.effectiveExampleIds).toEqual(['fallback-ex']);
+    expect(result.current.exampleIds).toEqual(['fallback-ex']);
   });
 
   it('resolves the first message when none is active, not the channel-wide example aggregate', () => {
-    const { Wrapper } = makeWrapper({});
+    const { Wrapper } = makeWrapper({}, TEST_ITEM_ID, ['requestRide', 'cancelRide']);
 
     const node = makePayloadNode({
       schemaId: 'request-ride-schema',
@@ -278,14 +281,14 @@ describe('useMediaTypeContent active-message fallback', () => {
       },
     });
 
-    const { result } = renderHook(() => useMediaTypeContent(node), { wrapper: Wrapper });
+    const { result } = renderHook(() => useExamplePanel(node), { wrapper: Wrapper });
 
-    expect(result.current.effectiveSchemaId).toBe('request-ride-schema');
-    expect(result.current.effectiveExampleIds).toEqual(['req-ex']);
+    expect(result.current.schemaId).toBe('request-ride-schema');
+    expect(result.current.exampleIds).toEqual(['req-ex']);
   });
 
   it('resolves messagesByKey[activeMessageKey] and reacts to runtime switches', () => {
-    const { jotaiStore, Wrapper } = makeWrapper({});
+    const { jotaiStore, Wrapper } = makeWrapper({}, TEST_ITEM_ID, ['requestRide', 'cancelRide']);
     jotaiStore.set(itemStoreAtom(TEST_ITEM_ID), {
       activeMessageKey: 'requestRide',
     });
@@ -298,8 +301,8 @@ describe('useMediaTypeContent active-message fallback', () => {
       },
     });
 
-    const { result } = renderHook(() => useMediaTypeContent(node), { wrapper: Wrapper });
-    expect(result.current.effectiveSchemaId).toBe('request-ride-schema');
+    const { result } = renderHook(() => useExamplePanel(node), { wrapper: Wrapper });
+    expect(result.current.schemaId).toBe('request-ride-schema');
 
     act(() =>
       jotaiStore.set(itemStoreAtom(TEST_ITEM_ID), {
@@ -307,13 +310,13 @@ describe('useMediaTypeContent active-message fallback', () => {
       }),
     );
 
-    expect(result.current.effectiveSchemaId).toBe('cancel-ride-schema');
-    expect(result.current.effectiveExampleIds).toEqual(['cancel-ex']);
+    expect(result.current.schemaId).toBe('cancel-ride-schema');
+    expect(result.current.exampleIds).toEqual(['cancel-ex']);
     expect(result.current.isMessageWithoutPayload).toBe(false);
   });
 
   it('resolves no sample when the active message has no payload instead of keeping another message sample', () => {
-    const { jotaiStore, Wrapper } = makeWrapper({});
+    const { jotaiStore, Wrapper } = makeWrapper({}, TEST_ITEM_ID, ['orderReady', 'ping']);
     jotaiStore.set(itemStoreAtom(TEST_ITEM_ID), {
       activeMessageKey: 'ping',
     });
@@ -326,18 +329,15 @@ describe('useMediaTypeContent active-message fallback', () => {
       },
     });
 
-    const { result } = renderHook(() => useMediaTypeContent(node), { wrapper: Wrapper });
+    const { result } = renderHook(() => useExamplePanel(node), { wrapper: Wrapper });
 
-    expect(result.current.effectiveSchemaId).toBeUndefined();
-    expect(result.current.effectiveExampleIds).toBeUndefined();
+    expect(result.current.schemaId).toBeUndefined();
+    expect(result.current.exampleIds).toBeUndefined();
     expect(result.current.isMessageWithoutPayload).toBe(true);
   });
 
-  it('falls back to node.schemaId when activeMessageKey is set but not present in messagesByKey', () => {
-    const { jotaiStore, Wrapper } = makeWrapper({});
-    jotaiStore.set(itemStoreAtom(TEST_ITEM_ID), {
-      activeMessageKey: 'unknownMessage',
-    });
+  it('falls back to node.schemaId when the item lists no message that messagesByKey has', () => {
+    const { Wrapper } = makeWrapper({}, TEST_ITEM_ID, ['unknownMessage']);
 
     const node = makePayloadNode({
       schemaId: 'fallback-schema',
@@ -347,24 +347,39 @@ describe('useMediaTypeContent active-message fallback', () => {
       },
     });
 
-    const { result } = renderHook(() => useMediaTypeContent(node), { wrapper: Wrapper });
+    const { result } = renderHook(() => useExamplePanel(node), { wrapper: Wrapper });
 
-    expect(result.current.effectiveSchemaId).toBe('fallback-schema');
-    expect(result.current.effectiveExampleIds).toEqual(['fallback-ex']);
+    expect(result.current.schemaId).toBe('fallback-schema');
+    expect(result.current.exampleIds).toEqual(['fallback-ex']);
   });
 
-  it('keeps a stable effectiveExampleIds reference across re-renders with unchanged inputs', () => {
-    // Regression: an unstable reference (a fresh `.filter()` array every render) re-fires the
-    // example-index reset effect in CodeSampleItem/PayloadExampleItem, pinning the request
-    // example selector to index 0 so the code sample never switches examples.
+  it('resolves the first messagesByKey entry when no channel item matches the item id', () => {
+    const { Wrapper } = makeWrapper({});
+
+    const node = makePayloadNode({
+      schemaId: 'fallback-schema',
+      exampleIds: ['fallback-ex'],
+      messagesByKey: {
+        requestRide: { schemaId: 'request-ride-schema', exampleIds: ['req-ex'] },
+        cancelRide: { schemaId: 'cancel-ride-schema', exampleIds: ['cancel-ex'] },
+      },
+    });
+
+    const { result } = renderHook(() => useExamplePanel(node), { wrapper: Wrapper });
+
+    expect(result.current.schemaId).toBe('request-ride-schema');
+    expect(result.current.exampleIds).toEqual(['req-ex']);
+  });
+
+  it('keeps a stable exampleIds reference across re-renders with unchanged inputs', () => {
     const { Wrapper } = makeWrapper({});
     const node = makePayloadNode({ exampleIds: ['fallback-ex', 'req-ex'] });
 
-    const { result, rerender } = renderHook(() => useMediaTypeContent(node), { wrapper: Wrapper });
+    const { result, rerender } = renderHook(() => useExamplePanel(node), { wrapper: Wrapper });
 
-    const first = result.current.effectiveExampleIds;
+    const first = result.current.exampleIds;
     rerender();
-    const second = result.current.effectiveExampleIds;
+    const second = result.current.exampleIds;
 
     expect(second).toBe(first);
     expect(second).toEqual(['fallback-ex', 'req-ex']);
@@ -387,10 +402,10 @@ describe('useMediaTypeContent active-message fallback', () => {
       },
     });
 
-    const { result } = renderHook(() => useMediaTypeContent(node), { wrapper: Wrapper });
+    const { result } = renderHook(() => useExamplePanel(node), { wrapper: Wrapper });
 
-    expect(result.current.effectiveSchemaId).toBe('media-schema');
-    expect(result.current.effectiveExampleIds).toEqual(['media-ex']);
+    expect(result.current.schemaId).toBe('media-schema');
+    expect(result.current.exampleIds).toEqual(['media-ex']);
   });
 });
 
@@ -670,7 +685,7 @@ describe('useActiveVariantSchemaId (nested oneOf with inline options)', () => {
 describe('discriminator variants definition', () => {
   const { schemaStore } = populateOpenApiStore(
     discriminatorVariantsDefinition,
-    createStoreContext(toRecord(discriminatorVariantsDefinition)),
+    createOpenApiStoreContext(toRecord(discriminatorVariantsDefinition)),
     normalizeOptions({
       specType: 'openapi',
       downloadUrls: [],
@@ -838,5 +853,124 @@ describe('discriminator variants definition', () => {
       );
       expect(jotaiStore.get(generatedExampleAtom(key))).toEqual(expected);
     }
+  });
+});
+
+describe('useExamplePanel positional encoding', () => {
+  it('returns the positional encodings of the active media type only', () => {
+    const { Wrapper } = makeWrapper({});
+    const node = makePayloadNode({
+      mediaTypeSchemas: {
+        'multipart/mixed': { schemaId: 'media', prefixEncoding: [{}, { contentType: 'image/*' }] },
+        'application/json': { schemaId: 'media' },
+      },
+    });
+
+    const { result } = renderHook(() => useExamplePanel(node), { wrapper: Wrapper });
+
+    expect(result.current.activeMediaType).toBe('multipart/mixed');
+    expect(result.current.content?.prefixEncoding).toEqual([{}, { contentType: 'image/*' }]);
+    expect(result.current.content?.itemEncoding).toBeUndefined();
+    act(() => result.current.selectMediaType('application/json'));
+    expect(result.current.content?.prefixEncoding).toBeUndefined();
+  });
+});
+
+describe('useExamplePanel subscriptions', () => {
+  it('does not re-render a payload panel when the response code or the shared example changes', () => {
+    const { jotaiStore, Wrapper } = makeWrapper({});
+    const node = makePayloadNode({ exampleIds: ['req-ex'] });
+    let renders = 0;
+
+    renderHook(
+      () => {
+        renders += 1;
+        return useExamplePanel(node);
+      },
+      { wrapper: Wrapper },
+    );
+    const settled = renders;
+    act(() => jotaiStore.set(itemStoreAtom(TEST_ITEM_ID), { activeResponseCode: '404' }));
+    act(() => jotaiStore.set(itemStoreAtom(TEST_ITEM_ID), { activeExampleKey: 'other' }));
+
+    expect(renders).toBe(settled);
+  });
+
+  it('mounts on its first example in no more render passes than a plain atom read', () => {
+    const { Wrapper } = makeWrapper({});
+    const node = makePayloadNode({ exampleIds: ['req-ex'] });
+    let panelRenders = 0;
+    let atomReadRenders = 0;
+
+    renderHook(
+      () => {
+        panelRenders += 1;
+        return useExamplePanel(node);
+      },
+      { wrapper: Wrapper },
+    );
+    renderHook(
+      () => {
+        atomReadRenders += 1;
+        return useAtomValue(exampleStoreAtom);
+      },
+      { wrapper: Wrapper },
+    );
+
+    expect(panelRenders).toBe(atomReadRenders);
+  });
+});
+
+describe('useExamplePanel variant selection', () => {
+  it('offers variants for a schema-only payload and none when it has explicit examples', () => {
+    const { Wrapper } = makeWrapper(makeOneOfSchemaStore());
+
+    const schemaOnly = renderHook(() => useExamplePanel(makePayloadNode({ schemaId: 'body' })), {
+      wrapper: Wrapper,
+    });
+    const withExamples = renderHook(
+      () => useExamplePanel(makePayloadNode({ schemaId: 'body', exampleIds: ['req-ex'] })),
+      { wrapper: Wrapper },
+    );
+
+    expect(schemaOnly.result.current.variantSelection?.options).toHaveLength(2);
+    expect(withExamples.result.current.variantSelection).toBeUndefined();
+  });
+
+  it('samples the picked variant, and the whole body for a streaming media type', () => {
+    const entry = (id: string, data: Record<string, unknown>): SchemaEntry => ({
+      id,
+      kind: schemaKind.JSON_SCHEMA,
+      data,
+    });
+    const { jotaiStore, Wrapper } = makeWrapper({
+      'components/schemas/Pet': entry('components/schemas/Pet', {
+        type: 'object',
+        properties: { kind: { type: 'string' } },
+        discriminator: {
+          propertyName: 'kind',
+          mapping: { cat: '#/components/schemas/Cat', dog: '#/components/schemas/Dog' },
+        },
+      }),
+      'components/schemas/Cat': entry('components/schemas/Cat', {
+        allOf: [{ $ref: '#/components/schemas/Pet' }],
+      }),
+      'components/schemas/Dog': entry('components/schemas/Dog', {
+        allOf: [{ $ref: '#/components/schemas/Pet' }],
+      }),
+    });
+    jotaiStore.set(itemStoreAtom(TEST_ITEM_ID), { activeDiscriminator: { kind: 1 } });
+    const node = makePayloadNode({
+      mediaTypeSchemas: {
+        'application/json': { schemaId: 'components/schemas/Cat' },
+        'application/x-ndjson': { schemaId: 'components/schemas/Cat' },
+      },
+    });
+
+    const { result } = renderHook(() => useExamplePanel(node), { wrapper: Wrapper });
+    expect(result.current.samplingSchemaId).toBe('components/schemas/Dog');
+
+    act(() => result.current.selectMediaType('application/x-ndjson'));
+    expect(result.current.samplingSchemaId).toBe('components/schemas/Cat');
   });
 });

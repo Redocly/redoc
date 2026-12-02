@@ -19,7 +19,7 @@ import {
 } from '../../../utils/graphql-samples.js';
 import { ResponsePanelHeader, VariablesContainer, VariablesTitle } from './styled.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
-import { useCopyCodeTelemetry } from '../../../hooks/useCopyCodeTelemetry.js';
+import { useCopySampleTelemetry } from '../../../telemetry/index.js';
 
 const OPERATION_LABEL_KEYS: Record<string, string> = {
   query: 'querySample',
@@ -32,7 +32,7 @@ export function GraphQLQueryItem({ node }: { node: GraphQLQueryPanelItem }): Rea
   const { jsonSamplesDepth, samplesMaxInlineArgs } = useAtomValue(globalOptionsAtom);
   const translate = useSpecTranslate();
   const opData = node.graphqlOperationData;
-  const onCopy = useCopyCodeTelemetry('request');
+  const sendCopyTelemetry = useCopySampleTelemetry();
 
   const operation = useAtomValue(
     graphqlOperationAtom(graphqlOperationKey(opData?.operationType, opData?.operationName)),
@@ -94,7 +94,9 @@ export function GraphQLQueryItem({ node }: { node: GraphQLQueryPanelItem }): Rea
         source={queryString}
         header={{
           className: 'code-block-header',
-          controls: { copy: { onClick: onCopy('graphql') } },
+          controls: {
+            copy: { onClick: () => sendCopyTelemetry({ type: 'request', lang: 'graphql' }) },
+          },
         }}
       />
       {hasVariables && (

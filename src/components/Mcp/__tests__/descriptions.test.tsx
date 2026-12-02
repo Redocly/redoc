@@ -3,9 +3,9 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
 import { MemoryRouter } from 'react-router';
 import '@testing-library/jest-dom/vitest';
+import { createThemeHooksStub } from '@redocly/theme/testing';
 
 import type { ReactElement } from 'react';
-import type { GlobalStoreAtom } from '../../../jotai/store.js';
 import type { McpData } from '../../../types/store.js';
 
 import { globalStoreAtom } from '../../../jotai/store.js';
@@ -19,10 +19,7 @@ import { McpResource } from '../McpResource.js';
 
 vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useThemeHooks: () => ({
-    useTranslate: () => ({ translate: (_key: string, fallback: string) => fallback }),
-    useTranslationKeys: () => [],
-  }),
+  useThemeHooks: () => createThemeHooksStub(),
 }));
 
 const MARKDOWN_DESCRIPTION = 'Echoes **back** the `input`';
@@ -36,7 +33,7 @@ function renderWithStore(mcp: McpData, ui: ReactElement, basePath = ''): void {
       exampleStore: {},
       securitySchemeStore: {},
       mcp,
-    } as GlobalStoreAtom['store'],
+    },
     options: normalizeOptions({
       specType: 'openapi',
       downloadUrls: [],

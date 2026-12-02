@@ -93,6 +93,7 @@ export type ApiDocsOptions = {
   jsonSamplesDepth: number;
   samplesMaxInlineArgs: number;
   fieldExpandLevel: number;
+  navigation: { actions: { hide?: boolean; items?: string[] } };
 } & GraphQLOptions;
 
 export type RawApiDocsOptions = EditionRedocConfig &
@@ -105,6 +106,7 @@ export type RawApiDocsOptions = EditionRedocConfig &
     disableTelemetry?: boolean;
     requiredPropsFirst?: boolean; // alias of `sortRequiredPropsFirst`
     protocol?: ProtocolVariant;
+    navigation?: { actions?: { hide?: boolean; items?: string[] } };
     layout?:
       | EditionRedocConfig['layout']
       | EditionAsyncApiConfig['layout']

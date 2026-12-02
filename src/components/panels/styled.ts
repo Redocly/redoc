@@ -23,6 +23,7 @@ export const StyledCodeBlock = styled(CodeBlock)`
   --code-block-padding: var(--spacing-xs) 0 var(--spacing-xs) 20px;
 
   .code-block-header {
+    position: static;
     border-bottom: 0;
     padding-right: var(--spacing-sm);
     margin-top: 0;

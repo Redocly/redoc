@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 
 import { LayoutVariant } from '@redocly/config';
 
@@ -213,6 +213,76 @@ describe('normalizeOptions', () => {
         expect(normalize(value).showBuiltInScalars).toBe(false);
         expect(normalize(value).showBuiltInDirectives).toBe(false);
       }
+    });
+
+    it('keeps the servers option', () => {
+      const servers = [{ url: 'https://api.example.com/graphql', description: 'Production' }];
+      const raw: RawApiDocsOptions = {
+        specType: 'graphql',
+        downloadUrls: [],
+        metadata: {},
+        servers,
+      };
+
+      const result = normalizeOptions(raw);
+
+      expect(result.servers).toEqual(servers);
+    });
+
+    describe('servers from attributes and invalid servers', () => {
+      let warnSpy: ReturnType<typeof vi.spyOn>;
+
+      beforeEach(() => {
+        warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      });
+
+      afterEach(() => {
+        warnSpy.mockRestore();
+      });
+
+      function normalizeServers(servers: unknown) {
+        return normalizeOptions({
+          specType: 'graphql',
+          downloadUrls: [],
+          metadata: {},
+          servers,
+        } as RawApiDocsOptions).servers;
+      }
+
+      it('keeps the servers with a string url and warns about the others', () => {
+        expect(
+          normalizeServers([
+            { url: 'https://api.example.com/graphql' },
+            { description: 'Sandbox' },
+            null,
+          ]),
+        ).toEqual([{ url: 'https://api.example.com/graphql' }]);
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('reads a URL or a JSON list given as an attribute string', () => {
+        expect(normalizeServers('https://api.example.com/graphql')).toEqual([
+          { url: 'https://api.example.com/graphql' },
+        ]);
+        expect(
+          normalizeServers(
+            '[{"url":"https://api.example.com/graphql","description":"Production"}]',
+          ),
+        ).toEqual([{ url: 'https://api.example.com/graphql', description: 'Production' }]);
+        expect(warnSpy).not.toHaveBeenCalled();
+      });
+
+      it('drops and warns about a value that is not a list of servers', () => {
+        expect(normalizeServers(42)).toBeUndefined();
+        expect(normalizeServers('[not json')).toBeUndefined();
+        expect(warnSpy).toHaveBeenCalledTimes(2);
+      });
+
+      it('returns undefined for an absent or empty list without a warning', () => {
+        expect(normalizeServers(undefined)).toBeUndefined();
+        expect(normalizeServers([])).toBeUndefined();
+        expect(warnSpy).not.toHaveBeenCalled();
+      });
     });
   });
 

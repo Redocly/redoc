@@ -21,7 +21,6 @@ import {
   Title,
   ViewDetailsButton,
 } from './styled.js';
-import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js';
 
 export function SecurityButtonPanel({
   requirements,
@@ -68,8 +67,6 @@ export function SecurityButtonPanel({
     ]);
     setIsModalVisible(false);
   }, [telemetry, securityDetails]);
-
-  useBodyScrollLock(isModalVisible);
 
   const securityHeader = () => (
     <SecurityHeader>

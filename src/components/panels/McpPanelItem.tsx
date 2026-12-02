@@ -88,7 +88,11 @@ const McpPanelRow = memo(function McpPanelRow({
   if (item.kind === panelKind.CONNECT_MCP_BUTTON) {
     return (
       <PageActionsWrapper>
-        <ConnectMcpButton actions={item.actions} mcpUrl={item.mcpUrl} />
+        <ConnectMcpButton
+          actions={item.actions}
+          mcpUrl={item.mcpUrl}
+          mcpServerName={item.mcpServerName}
+        />
       </PageActionsWrapper>
     );
   }

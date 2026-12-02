@@ -18,7 +18,7 @@ describe('buildOperationItem — label fallback', () => {
     const item = buildOperationItem({
       operationId: 'doThing',
       operation: makeOperation({ summary: 'Do the thing' }),
-      linkParts: ['docs', 'x'],
+      channelLink: 'docs/x',
       document: {} as never,
       options: {} as ApiDocsOptions,
       processContent: false,
@@ -35,7 +35,7 @@ describe('buildOperationItem — label fallback', () => {
         summary: 'Do the thing',
         description: 'A longer explanation of doing the thing.',
       }),
-      linkParts: ['docs', 'x'],
+      channelLink: 'docs/x',
       document: {} as never,
       options: {} as ApiDocsOptions,
       processContent: false,
@@ -48,7 +48,7 @@ describe('buildOperationItem — label fallback', () => {
     const item = buildOperationItem({
       operationId: 'doThing',
       operation: makeOperation(),
-      linkParts: ['docs', 'x'],
+      channelLink: 'docs/x',
       document: {} as never,
       options: {} as ApiDocsOptions,
       processContent: false,

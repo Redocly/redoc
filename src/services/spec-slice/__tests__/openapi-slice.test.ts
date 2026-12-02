@@ -487,6 +487,7 @@ describe('extractOpenApiSlice', () => {
           Artwork: { type: 'object' },
           Event: { type: 'object', 'x-tags': ['Events'] },
           Ticket: { type: 'object', 'x-tags': ['Tickets'] },
+          Pass: { type: 'object', 'x-tags': ['Tickets', 'Events'] },
         },
       },
       'x-mcp': {
@@ -503,10 +504,10 @@ describe('extractOpenApiSlice', () => {
 
     it.each([
       {
-        page: 'a parent tag with an operation, and schemas and MCP entities on it and its child',
+        page: 'a parent tag with an operation, and schemas (once each, in declaration order) and MCP entities on it and its child',
         scope: { kind: 'tag', tagName: 'Events' },
         paths: ['/events'],
-        schemas: ['Event', 'Ticket'],
+        schemas: ['Event', 'Ticket', 'Pass'],
         mcp: { tools: ['bookEvent', 'buyTicket'], prompts: ['eventSummary'] },
         tags: ['Events', 'Tickets'],
       },
@@ -514,7 +515,7 @@ describe('extractOpenApiSlice', () => {
         page: 'a nested tag with only a schema and an MCP tool',
         scope: { kind: 'tag', tagName: 'Tickets' },
         paths: [],
-        schemas: ['Ticket'],
+        schemas: ['Ticket', 'Pass'],
         mcp: { tools: ['buyTicket'] },
         tags: ['Events', 'Tickets'],
       },

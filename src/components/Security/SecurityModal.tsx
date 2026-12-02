@@ -8,10 +8,8 @@ import { SecurityIcon } from '@redocly/theme/icons/SecurityIcon/SecurityIcon';
 
 import { SecurityFlowDetail } from './SecurityFlowDetail.js';
 import { Divider } from './Divider.js';
-import { BodyPortal } from '../common/BodyPortal.js';
 import { Modal } from '../common/Modal.js';
 import { useSpecTranslate } from '../../hooks/useTranslate.js';
-import { IS_BROWSER } from '../../utils/environments.js';
 
 export function SecurityModal({
   requirements,
@@ -25,7 +23,7 @@ export function SecurityModal({
 
   const activeRequirement = requirements[selectedIndex] || requirements[0];
 
-  const modal = (
+  return (
     <Modal
       icon={<SecurityIcon size="24px" />}
       title={translate('security', 'Security')}
@@ -51,12 +49,6 @@ export function SecurityModal({
       ))}
     </Modal>
   );
-
-  if (IS_BROWSER) {
-    return <BodyPortal>{modal}</BodyPortal>;
-  }
-
-  return modal;
 }
 
 /** Tab labels; alternatives that name the same schemes are told apart by their scopes. */

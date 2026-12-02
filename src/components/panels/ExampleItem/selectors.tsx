@@ -3,19 +3,26 @@ import { useAtomValue } from 'jotai';
 import type { ReactElement, ReactNode } from 'react';
 import type { ExampleEntry } from '../../../types/store.js';
 import type { MediaTypeContent } from '../../../types/content.js';
+import type { CodeSamplesCopiedEvent } from '../../../types/events.js';
 import type { SchemaVariantSelection } from './hooks.js';
+import type { FormFieldEncoding } from '../../../utils/form-urlencoded.js';
 
 import { exampleStoreAtom } from '../../../jotai/examples.js';
 import { globalOptionsAtom, specTypeAtom } from '../../../jotai/store.js';
+import { useHasRedocTelemetry } from '../../../contexts/telemetry.js';
 import { RESOURCES, useTelemetry } from '../../../telemetry/index.js';
-import { useCopyCodeTelemetry } from '../../../hooks/useCopyCodeTelemetry.js';
+import { useOperationEvents, type EventOperation } from '../../../events/useOperationEvents.js';
 import { MAX_DISPLAYED_STRING_LENGTH } from '../../../constants/rendering.js';
+import { MediaTypes } from '../../../constants/openapi.js';
+import { schemaStoreAtom } from '../../../jotai/schema.js';
+import { formDataText } from '../../../services/code-samples/multipart-params.js';
 import {
   isCsvMediaType,
   isFormUrlEncodedMediaType,
   isJsonLikeMediaType,
   isSequentialMediaType,
   langFromMime,
+  mediaTypeEssence,
 } from '../../../utils/media-type.js';
 import { StyledCodeBlock, StyledJsonViewer } from '../styled.js';
 import { Markdown } from '../../common/Markdown.js';
@@ -31,7 +38,7 @@ import {
   StyledSelectDropdown,
 } from './styled.js';
 import { DefaultMappingOptionLabel } from '../../Schema/views/DefaultMappingOptionLabel.js';
-import { NestedPortalScope } from '../../common/BodyPortal.js';
+import { MenuScope, NestedPortalScope } from '../../common/BodyPortal.js';
 import { jsonToXml } from '../../../utils/xml.js';
 import { formUrlEncodeValue } from '../../../utils/form-urlencoded.js';
 import { jsonToCsv } from '../../../utils/csv.js';
@@ -197,22 +204,24 @@ export function PanelDropdownSelect({
         </SelectDropdownTriggerButton>
       }
     >
-      <NestedPortalScope>
-        <SelectDropdownMenu>
-          {options.map((option) => (
-            <SelectDropdownMenuItem
-              key={option.key ?? option.value}
-              active={option.value === activeOption?.value}
-              onAction={() => onChange(option.value)}
-              suffix={
-                option.value === activeOption?.value ? <SelectDropdownCheckmarkIcon /> : undefined
-              }
-            >
-              <SelectDropdownLabel>{option.labelNode ?? option.label}</SelectDropdownLabel>
-            </SelectDropdownMenuItem>
-          ))}
-        </SelectDropdownMenu>
-      </NestedPortalScope>
+      <MenuScope>
+        <NestedPortalScope>
+          <SelectDropdownMenu>
+            {options.map((option) => (
+              <SelectDropdownMenuItem
+                key={option.key ?? option.value}
+                active={option.value === activeOption?.value}
+                onAction={() => onChange(option.value)}
+                suffix={
+                  option.value === activeOption?.value ? <SelectDropdownCheckmarkIcon /> : undefined
+                }
+              >
+                <SelectDropdownLabel>{option.labelNode ?? option.label}</SelectDropdownLabel>
+              </SelectDropdownMenuItem>
+            ))}
+          </SelectDropdownMenu>
+        </NestedPortalScope>
+      </MenuScope>
     </StyledSelectDropdown>
   );
 }
@@ -235,22 +244,38 @@ export function PayloadDisplay({
   emptyMessage = '// No sample',
   mediaType,
   encoding,
+  prefixEncoding,
+  itemEncoding,
+  schemaId,
   snippetType = 'response',
+  operation,
+  exampleId,
 }: {
   payload: unknown;
   emptyMessage?: string;
   mediaType?: string;
   encoding?: MediaTypeContent['encoding'];
-  snippetType?: 'request' | 'response';
+  prefixEncoding?: FormFieldEncoding[];
+  itemEncoding?: FormFieldEncoding;
+  schemaId?: string;
+  snippetType?: CodeSamplesCopiedEvent['type'];
+  operation?: EventOperation;
+  exampleId?: string;
 }): ReactElement {
   const { jsonSamplesExpandLevel } = useAtomValue(globalOptionsAtom);
-  const onCopy = useCopyCodeTelemetry(snippetType);
+  const schemaStore = useAtomValue(schemaStoreAtom);
+  const events = useOperationEvents(operation);
+  const hasTelemetry = useHasRedocTelemetry();
+  const copyHandler = (lang: string) =>
+    operation || hasTelemetry
+      ? () => events.sampleCopied({ type: snippetType, lang, mediaType, exampleId })
+      : undefined;
 
-  if (payload == null) {
+  const isSequential = isSequentialMediaType(mediaType);
+  if (payload == null || (isSequential && payload === '')) {
     return <StyledCodeBlock lang="text" source={emptyMessage} header={{ controls: false }} />;
   }
 
-  const isSequential = isSequentialMediaType(mediaType);
   const isJsonLike = isJsonLikeMediaType(mediaType);
 
   if (isJsonLike && !isSequential) {
@@ -260,12 +285,13 @@ export function PayloadDisplay({
         data={data}
         expandLevel={jsonSamplesExpandLevel}
         maxStringLength={MAX_DISPLAYED_STRING_LENGTH}
+        onCopyClick={copyHandler('json')}
       />
     );
   }
 
   if (typeof payload === 'object' && payload !== null) {
-    if (mediaType?.includes('xml')) {
+    if (mediaType && mediaTypeEssence(mediaType).includes('xml')) {
       const xmlSource = jsonToXml(payload);
       return (
         <StyledCodeBlock
@@ -274,7 +300,7 @@ export function PayloadDisplay({
           highlightedHtml={escapeHtml(xmlSource)}
           header={{
             className: 'code-block-header',
-            controls: { copy: { onClick: onCopy('xml') } },
+            controls: { copy: { onClick: copyHandler('xml') } },
           }}
         />
       );
@@ -286,10 +312,31 @@ export function PayloadDisplay({
           source={formUrlEncodeValue(payload, encoding)}
           header={{
             className: 'code-block-header',
-            controls: { copy: { onClick: onCopy('text') } },
+            controls: { copy: { onClick: copyHandler('text') } },
           }}
         />
       );
+    }
+    if (mediaType && mediaTypeEssence(mediaType) === MediaTypes.MULTIPART) {
+      const source = formDataText(payload, {
+        encoding,
+        prefixEncoding,
+        itemEncoding,
+        schema: schemaId ? schemaStore[schemaId]?.data : undefined,
+        resolveSchema: (ref) => schemaStore[ref]?.data,
+      });
+      if (source !== undefined) {
+        return (
+          <StyledCodeBlock
+            lang="multipart-mixed"
+            source={source}
+            header={{
+              className: 'code-block-header',
+              controls: { copy: { onClick: copyHandler('multipart-mixed') } },
+            }}
+          />
+        );
+      }
     }
     if (isCsvMediaType(mediaType)) {
       const csvSource = jsonToCsv(payload);
@@ -300,7 +347,7 @@ export function PayloadDisplay({
             source={csvSource}
             header={{
               className: 'code-block-header',
-              controls: { copy: { onClick: onCopy('text') } },
+              controls: { copy: { onClick: copyHandler('text') } },
             }}
           />
         );
@@ -314,7 +361,7 @@ export function PayloadDisplay({
           source={source}
           header={{
             className: 'code-block-header',
-            controls: { copy: { onClick: onCopy(langFromMime(mediaType)) } },
+            controls: { copy: { onClick: copyHandler(langFromMime(mediaType)) } },
           }}
         />
       );
@@ -324,6 +371,7 @@ export function PayloadDisplay({
         data={payload}
         expandLevel={jsonSamplesExpandLevel}
         maxStringLength={MAX_DISPLAYED_STRING_LENGTH}
+        onCopyClick={copyHandler('json')}
       />
     );
   }
@@ -336,7 +384,7 @@ export function PayloadDisplay({
       maxDisplayLength={MAX_DISPLAYED_STRING_LENGTH}
       header={{
         className: 'code-block-header',
-        controls: { copy: { onClick: onCopy(defaultLang) } },
+        controls: { copy: { onClick: copyHandler(defaultLang) } },
       }}
     />
   );

@@ -1,6 +1,6 @@
 import type { ApiItem, GroupItem } from '../../../../types/store.js';
 
-import { encodeBackSlashes, safeSlugify } from '../../../../utils/string.js';
+import { safeSlugify, sanitizeItemId } from '../../../../utils/string.js';
 import { type McpCollectionType } from '../../constants.js';
 import { mcpEntities } from '../../utils/mcp.js';
 import { joinWithSeparator, normalizePath, toRelativePath } from '../../../../utils/url.js';
@@ -30,9 +30,7 @@ export function addMcpItems({
   for (const entity of entities) {
     const mcpType = MCP_ITEM_TYPE[entity.collectionType];
     const displayName = entity.title || entity.name;
-    const segment = encodeBackSlashes(
-      safeSlugify(entity.name).toLowerCase() || entity.name.toLowerCase(),
-    );
+    const segment = sanitizeItemId(safeSlugify(entity.name) || entity.name);
     const slug = normalizePath(joinWithSeparator(tagSlug, segment));
     const id = joinWithSeparator(tagSlug, safeSlugify(entity.name));
 

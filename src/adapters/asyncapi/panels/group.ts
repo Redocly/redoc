@@ -3,8 +3,8 @@ import type { AsyncApiBuildContext } from '../../../types/asyncapi.js';
 import type { ApiItem } from '../../../types/store.js';
 
 import { panelKind } from '../../../types/common.js';
-import { normalizePath, toRelativePath } from '../../../utils/url.js';
 import { componentLabelsByProtocol } from '../utils/get-protocol-labels.js';
+import { relativeLink } from '../routes.js';
 
 export function buildGroupItemsPanel({
   group,
@@ -41,7 +41,7 @@ export function buildGroupItemsPanel({
       return {
         title: item.label ?? item.link,
         summary: channelSummaries.get(item.link),
-        link: normalizePath(toRelativePath(item.link, basePath)).toLowerCase(),
+        link: relativeLink(item.link, basePath),
         prefix: {
           name: channelLabel,
           color: channelLabel.toLowerCase(),

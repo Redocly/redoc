@@ -7,7 +7,6 @@ import type { ReactNode } from 'react';
 import { TelemetryContext } from '../../../contexts/telemetry.js';
 import { RequiresScopesButton } from '../RequiresScopesButton.js';
 
-vi.mock('../../../hooks/useBodyScrollLock.js', () => ({ useBodyScrollLock: vi.fn() }));
 vi.mock('../RequiresScopesModal.js', () => ({
   RequiresScopesModal: () => <div data-testid="requires-scopes-modal" />,
 }));

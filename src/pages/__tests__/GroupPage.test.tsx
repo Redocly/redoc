@@ -57,12 +57,18 @@ vi.mock('@redocly/theme/components/Button/Button', () => ({
     children,
     onClick,
     to,
+    hidden,
   }: {
     children: ReactNode;
     onClick?: () => void;
     to?: string;
+    hidden?: boolean;
   }) => {
-    const inner = <button onClick={onClick}>{children}</button>;
+    const inner = (
+      <button onClick={onClick} hidden={hidden}>
+        {children}
+      </button>
+    );
     return to ? <a href={to}>{inner}</a> : inner;
   },
 }));
@@ -140,6 +146,18 @@ describe('GroupPage', () => {
     expect(navigateSpy).toHaveBeenCalledWith('/normalized/api/pets/list', {
       state: { expandInPlace: true },
     });
+  });
+
+  it('hides the "+ Show" button of an expanded group instead of removing it', () => {
+    const content = {
+      children: [
+        { nodeType: 'container', panels: [{ children: [{ kind: 'group-items', items: [] }] }] },
+      ],
+    } as unknown as ApiItemContent;
+
+    renderGroupPage(content, true);
+
+    expect(screen.getByText('+ Show')).not.toBeVisible();
   });
 
   it('does not show the collapsed CTA for a leaf group with no navigation panel', () => {

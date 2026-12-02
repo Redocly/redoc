@@ -3,6 +3,7 @@ import type { ApiSpecType } from '../types/common.js';
 import { dump } from 'js-yaml';
 
 import { DefinitionLoadError, errorMessage } from './definitionLoadError.js';
+import { definitionRequestUrl, fetchDefinition } from './definitionRequest.js';
 import { loadAndBundleDefinition } from './loadAndBundleSpec.js';
 import {
   convertSwaggerToOpenApi,
@@ -110,7 +111,7 @@ async function resolveGraphqlSdl(sdl: string): Promise<ResolvedSpec> {
 async function fetchText(url: string): Promise<string> {
   let response: Response;
   try {
-    response = await fetch(url);
+    response = await fetchDefinition(definitionRequestUrl(url));
   } catch (error) {
     throw new DefinitionLoadError('fetch', errorMessage(error), 0);
   }

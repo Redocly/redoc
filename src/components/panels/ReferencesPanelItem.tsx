@@ -1,7 +1,6 @@
 import { memo, useCallback, useMemo } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { styled } from 'styled-components';
-import { Link } from 'react-router';
 
 import type { ReactElement } from 'react';
 import type { ReferencesNode } from '../../types/content.js';
@@ -21,6 +20,9 @@ import {
   PanelBody,
   PanelListItem,
   ListIcon,
+  RefText,
+  RefLink,
+  RefFieldSpan,
 } from './shared-panel-styles.js';
 import { useNavigationUrlNormalizer } from '../../hooks/useNormalizeUrl.js';
 
@@ -37,6 +39,10 @@ type ReferenceRowProps = {
 };
 
 export function ReferencesPanelItem({ node }: { node: ReferencesNode }): ReactElement | null {
+  return <TypeReferencesPanelItem node={node} />;
+}
+
+function TypeReferencesPanelItem({ node }: { node: ReferencesNode }): ReactElement | null {
   const referenceItem = node.children[0];
   const translate = useSpecTranslate();
   const referenceMap = useAtomValue(graphqlReferenceMapAtom);
@@ -141,26 +147,4 @@ const ReferenceItem = memo(function ReferenceItem({
 
 const ReferenceRow = styled(PanelListItem)`
   align-items: flex-start;
-`;
-
-const RefText = styled.span`
-  overflow-wrap: anywhere;
-`;
-
-const RefLink = styled(Link)`
-  color: var(--link-color-primary, var(--text-color-secondary));
-  text-decoration: none;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-`;
-
-const RefFieldSpan = styled.span`
-  color: var(--text-color-secondary);
-
-  a {
-    color: var(--text-color-secondary);
-  }
 `;

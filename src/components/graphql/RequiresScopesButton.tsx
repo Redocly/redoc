@@ -8,7 +8,6 @@ import { Button } from '@redocly/theme/components/Button/Button';
 import { SecurityIcon } from '@redocly/theme/icons/SecurityIcon/SecurityIcon';
 
 import { RequiresScopesModal } from './RequiresScopesModal.js';
-import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js';
 import { useSpecTranslate } from '../../hooks/useTranslate.js';
 import { RESOURCES, useTelemetry } from '../../telemetry/index.js';
 
@@ -24,8 +23,6 @@ function RequiresScopesButtonComponent({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const translate = useSpecTranslate();
   const telemetry = useTelemetry();
-
-  useBodyScrollLock(isModalOpen);
 
   const handleOpenModal = (): void => {
     const scopes = directive?.scopes ?? [];

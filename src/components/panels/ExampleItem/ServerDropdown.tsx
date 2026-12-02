@@ -13,9 +13,7 @@ import { useDisplayedEnvironment } from '../../../hooks/useDisplayedEnvironment.
 import { resolveServerUrl } from '../../../services/code-samples/normalize-servers.js';
 import { replaceServerVariables } from '../../../services/code-samples/server-variables.js';
 import { getServerEnvName } from '../../../utils/environments.js';
-import { globalOptionsAtom } from '../../../jotai/store.js';
-import { normalizeProtocol, RESOURCES, useTelemetry } from '../../../telemetry/index.js';
-import { createTargetServerSwitchEvent } from '../../../events/serverSwitch.js';
+import { useOperationEvents, type EventOperation } from '../../../events/useOperationEvents.js';
 import { PanelItem } from '../../common/PanelItem.js';
 import { HttpVerb, PathLabel, PathWrapper, StaticPathWrapper } from './styled.js';
 
@@ -32,6 +30,7 @@ type ServerDropdownProps = {
   servers: ServerEntry[];
   method: string;
   path: string;
+  operation?: EventOperation;
 };
 
 type ResolvedServer = ServerEntry & {
@@ -61,10 +60,14 @@ const StyledCopyButton = styled(CopyButton)`
   }
 `;
 
-export function ServerDropdown({ servers, method, path }: ServerDropdownProps): ReactElement {
+export function ServerDropdown({
+  servers,
+  method,
+  path,
+  operation,
+}: ServerDropdownProps): ReactElement {
   const [environment, setEnvironment] = useAtom(environmentAtom);
-  const { events } = useAtomValue(globalOptionsAtom);
-  const telemetry = useTelemetry();
+  const events = useOperationEvents(operation);
   const activeEnv = environment[0];
   const displayedServer = useDisplayedEnvironment()[0].server;
   const savedEnvName = useAtomValue(savedEnvironmentNameAtom);
@@ -131,33 +134,19 @@ export function ServerDropdown({ servers, method, path }: ServerDropdownProps): 
     (server: ResolvedServer) => () => {
       if (servers.length <= 1) return;
       const envName = server.envName;
-      telemetry.sendSwitchServersClickedMessage([
-        {
-          ...RESOURCES.switchServersButton,
-          index: resolvedServers.indexOf(server),
-          total: servers.length,
-          protocol: normalizeProtocol(server.url),
-        },
-      ]);
       setEnvironment({
         environment: envName,
         environments: {
           [envName]: { server: server.envUrl },
         },
       });
-      events?.targetServerSwitch?.(
-        createTargetServerSwitchEvent({
-          operation: {
-            id: `${method}:${path}`,
-            path,
-            httpVerb: method,
-            name: `${method.toUpperCase()} ${path}`,
-          },
-          serverUrl: server.url,
-        }),
-      );
+      events.serverSwitched({
+        url: server.url,
+        index: resolvedServers.indexOf(server),
+        total: servers.length,
+      });
     },
-    [servers.length, setEnvironment, telemetry, events, method, path, resolvedServers],
+    [servers.length, setEnvironment, events, resolvedServers],
   );
 
   // A callback runtime expression ({$request...}) can't resolve against a

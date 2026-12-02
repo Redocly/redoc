@@ -5,6 +5,8 @@ import { deepLinkHash } from './deepLinkHash.js';
 
 type Options = {
   trackSilentReplaces?: boolean;
+  /** `false` returns `''` and subscribes to nothing. Defaults to `true`. */
+  enabled?: boolean;
 };
 
 function makeSubscribe(events: readonly string[]) {
@@ -37,13 +39,22 @@ function getHashServerSnapshot(): string {
   return '';
 }
 
+function subscribeNothing(): () => void {
+  return () => {};
+}
+
 /** Current URL hash. Under Redoc standalone's hash router (`#/route#deep-link`) only the
  *  trailing deep-link part, or `''` when the fragment holds a route alone. Ignores scroll-spy's
  *  silent hash clears (so hash-driven state survives) unless `trackSilentReplaces` is set. */
 export function useUrlHash(options?: Options): string {
+  const enabled = options?.enabled ?? true;
   return useSyncExternalStore(
-    options?.trackSilentReplaces ? subscribeHashWithSilentReplaces : subscribeHash,
-    getHashSnapshot,
+    !enabled
+      ? subscribeNothing
+      : options?.trackSilentReplaces
+        ? subscribeHashWithSilentReplaces
+        : subscribeHash,
+    enabled ? getHashSnapshot : getHashServerSnapshot,
     getHashServerSnapshot,
   );
 }

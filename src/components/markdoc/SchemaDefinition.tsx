@@ -41,7 +41,7 @@ function SchemaDefinitionComponent({
   const hasSamples = resolved.length > 0;
 
   const panels = useMemo((): PanelNode[] | undefined => {
-    if (!schemaId || !schemaEntry || !hasSamples) return undefined;
+    if (!schemaId || !schemaEntry) return undefined;
     const examplesPanel: ExamplesNode = {
       children: [
         {
@@ -53,7 +53,8 @@ function SchemaDefinitionComponent({
         },
       ],
     };
-    return [examplesPanel];
+    const result: PanelNode[] = hasSamples ? [examplesPanel] : [];
+    return result.length > 0 ? result : undefined;
   }, [schemaId, schemaEntry, hasSamples, exampleIds]);
 
   if (!schemaId || !schemaEntry) {

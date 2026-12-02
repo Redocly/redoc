@@ -3,6 +3,7 @@ import { render, fireEvent, within, screen } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import '@testing-library/jest-dom/vitest';
 
+import type { ReactElement } from 'react';
 import type {
   CodeSamplePanelItem,
   ResponseExamplesPanelItem,
@@ -12,6 +13,7 @@ import type { OpenAPIDefinition } from '../../../../types/openapi.js';
 import type { ApiItem, ApiStore } from '../../../../types/store.js';
 
 import { globalStoreAtom } from '../../../../jotai/store.js';
+import { activeMediaTypeAtom } from '../../../../jotai/app.js';
 import { normalizeOptions } from '../../../../options/normalizeOptions.js';
 import { markdocParser } from '../../../markdoc/markdocParser.js';
 import { processOpenApiDocument } from '../../../../adapters/openapi/index.js';
@@ -20,7 +22,7 @@ import { ItemIdContext } from '../../../../hooks/useDeepLinkSection.js';
 import { CodeSampleItem } from '../CodeSampleItem.js';
 import { ResponseExampleItem } from '../ResponseExampleItem.js';
 
-const syncDocument: OpenAPIDefinition = {
+const syncDocument = {
   openapi: '3.0.3',
   info: { title: 'Dummy Integration API', version: '1.0.0' },
   paths: {
@@ -131,7 +133,11 @@ async function buildFixture(doc: OpenAPIDefinition): Promise<Fixture> {
 }
 
 function pickExample(side: HTMLElement, label: string) {
-  const trigger = within(side).getByRole('button', { name: 'Example' });
+  pick(side, 'Example', label);
+}
+
+function pick(side: HTMLElement, buttonName: string | RegExp, label: string) {
+  const trigger = within(side).getByRole('button', { name: buttonName });
   fireEvent.click(trigger);
   // The dropdown menu is portalled to document.body; only one menu is open at
   // a time, so a document-wide lookup is unambiguous.
@@ -333,5 +339,77 @@ describe('partially overlapping example names', () => {
       .find((el) => el.closest('[role="menuitem"]'));
     expect(markdownOption).toBeDefined();
     expect(document.body.querySelector('b, script')).toBeNull();
+  });
+});
+
+const twoMediaTypes = {
+  'application/json': {
+    schema: { type: 'object', properties: { a: { type: 'string' } } },
+    examples: {
+      jsonFirst: { summary: 'Json first', value: { a: 'json-1' } },
+      jsonSecond: { summary: 'Json second', value: { a: 'json-2' } },
+    },
+  },
+  'application/xml': {
+    schema: { type: 'object', properties: { a: { type: 'string' } } },
+    examples: {
+      xmlFirst: { summary: 'Xml first', value: { a: 'xml-1' } },
+      xmlSecond: { summary: 'Xml second', value: { a: 'xml-2' } },
+    },
+  },
+};
+
+const mediaTypeDocument = {
+  openapi: '3.0.3',
+  info: { title: 'Media types API', version: '1.0.0' },
+  paths: {
+    '/things': {
+      post: {
+        operationId: 'postThing',
+        requestBody: { content: twoMediaTypes },
+        responses: { '200': { description: 'OK', content: twoMediaTypes } },
+      },
+    },
+  },
+} as unknown as OpenAPIDefinition;
+
+describe('example pick across a media type round trip', () => {
+  let fixture: Fixture;
+
+  beforeAll(async () => {
+    fixture = await buildFixture(mediaTypeDocument);
+  });
+
+  function renderPanel(panel: ReactElement) {
+    const jotaiStore = createStore();
+    jotaiStore.set(globalStoreAtom, { items: fixture.items, store: fixture.store, options });
+    jotaiStore.set(activeMediaTypeAtom, 'application/json');
+    render(
+      <Provider store={jotaiStore}>
+        <ItemIdContext.Provider value="test-operation">
+          <div data-testid="panel">{panel}</div>
+        </ItemIdContext.Provider>
+      </Provider>,
+    );
+    return screen.getByTestId('panel');
+  }
+
+  function roundTrip(panel: HTMLElement) {
+    pickExample(panel, 'Json second');
+    pick(panel, /media type/, 'application/xml');
+    pickExample(panel, 'Xml second');
+    pick(panel, /media type/, 'application/json');
+  }
+
+  it('restores the request pick after switching media type and back', () => {
+    const panel = renderPanel(<CodeSampleItem node={{ ...fixture.codeSampleNode }} />);
+    roundTrip(panel);
+    expect(exampleTriggerText(panel)).toBe('Json second');
+  });
+
+  it('restores the response pick after switching media type and back', () => {
+    const panel = renderPanel(<ResponseExampleItem node={fixture.responseNode} />);
+    roundTrip(panel);
+    expect(exampleTriggerText(panel)).toBe('Json second');
   });
 });

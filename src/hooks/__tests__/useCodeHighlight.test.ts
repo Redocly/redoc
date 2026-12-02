@@ -38,6 +38,8 @@ describe('highlight', () => {
     'application/x-ndjson',
     'multipart/mixed',
     'text/event-stream',
+    'application/yaml',
+    'application/x-yaml',
   ])('has a grammar for the %s media type', (mediaType) => {
     expect(languageOf(highlight('x', langFromMime(mediaType)))).not.toBe('plaintext');
     expect(languageOf(highlight('x', mediaType))).not.toBe('plaintext');
@@ -111,6 +113,16 @@ describe('highlight', () => {
     expect(languageOf(highlight('{}', 'ndjson'))).toBe('json');
     expect(languageOf(highlight('x', 'clike'))).toBe('plaintext');
     expect(languageOf(highlight('x', undefined))).toBe('plaintext');
+  });
+
+  it('renders a CRLF line break as one line break, not two', () => {
+    const html = highlight(
+      '--frame\r\nContent-Type: text/plain\r\n\r\nhi\r\n--frame--',
+      'multipart-mixed',
+    );
+
+    expect(html).not.toContain('\r');
+    expect(html.match(/<span class="th-line line"/g)).toHaveLength(5);
   });
 
   it('numbers lines from `startLineNumber` only when asked', () => {

@@ -13,7 +13,7 @@ type Reference = { store: keyof StoreReferences; id: string; where: string };
 
 /**
  * Every store reference an item tree makes, by store: `schemaId` / `*SchemaId` keys, the
- * `schemaRef` pointer of schema definition tags, `exampleIds` arrays and `exampleId` keys, the scheme names of `security` nodes and the
+ * `schemaRef` pointer of schema definition tags, `exampleIds` arrays and `exampleId` keys, the scheme ids of `security-refs` nodes and the
  * `security[].schemes[].id` of code-sample sources. Nested `items` are walked too.
  */
 export function collectStoreReferences(items: ApiItem[]): StoreReferences {
@@ -53,13 +53,13 @@ function walkReferences(items: ApiItem[]): Reference[] {
     if (!isObject(node)) return;
 
     const here = typeof node.label === 'string' ? `${where} "${node.label}"` : where;
-    if (node.nodeType === nodeTypes.SECURITY && Array.isArray(node.requirements)) {
+    if (node.nodeType === nodeTypes.SECURITY_REFS && Array.isArray(node.requirements)) {
       for (const requirement of node.requirements) {
         for (const scheme of isObject(requirement) && Array.isArray(requirement.schemes)
           ? requirement.schemes
           : []) {
-          if (isObject(scheme) && typeof scheme.name === 'string') {
-            found.push({ store: 'securitySchemeIds', id: scheme.name, where: here });
+          if (isObject(scheme) && typeof scheme.id === 'string') {
+            found.push({ store: 'securitySchemeIds', id: scheme.id, where: here });
           }
         }
       }

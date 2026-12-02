@@ -1,21 +1,32 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { createThemeHooksStub } from '@redocly/theme/testing';
 
 import type { PanelItem, PanelNode } from '../../../../types/content.js';
 import type { Fixture } from '../../../__tests__/harness.js';
 
 import { findNodes, graphqlFixture, renderWithFixture } from '../../../__tests__/harness.js';
 import { ContentWrapper } from '../../../common/ContentWrapper.js';
+import { TelemetryContext } from '../../../../contexts/telemetry.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  ...(await import('../../../__tests__/themeHooksMock.js')).themeHooksMock({
+vi.mock('@redocly/theme/core/openapi', async (importOriginal) => {
+  const english: Record<string, string> = {
     querySample: 'Query sample',
     mutationSample: 'Mutation sample',
     subscriptionSample: 'Subscription sample',
-  }),
-}));
+  };
+
+  return {
+    ...(await importOriginal<object>()),
+    useThemeHooks: () =>
+      createThemeHooksStub({
+        useTranslate: () => ({
+          translate: (key: string, fallback: string) => english[key] ?? fallback,
+        }),
+      }),
+  };
+});
 
 const SDL = `
   type Query {
@@ -100,6 +111,24 @@ describe('GraphQL query panel', () => {
     });
 
     expect(screen.getByText('# Operation "x" not found')).toBeInTheDocument();
+  });
+
+  it('sends copy telemetry for the query sample', () => {
+    vi.spyOn(window, 'prompt').mockReturnValue(null);
+    const telemetry = { sendCopyCodeSnippetClickedMessage: vi.fn() };
+    const panel = { children: [realItem('graphql-query', 'ping')] } as unknown as PanelNode;
+    renderWithFixture(
+      <TelemetryContext.Provider value={telemetry as never}>
+        <ContentWrapper panels={[panel]}>x</ContentWrapper>
+      </TelemetryContext.Provider>,
+      fixture,
+    );
+
+    fireEvent.click(within(screen.getByTestId('right-panel')).getAllByTestId('copy-button')[0]);
+
+    expect(telemetry.sendCopyCodeSnippetClickedMessage).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ snippetType: 'request', language: 'graphql' }),
+    ]);
   });
 
   it('reports a missing schema', () => {

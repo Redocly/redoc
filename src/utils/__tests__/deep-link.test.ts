@@ -1,15 +1,16 @@
 import { describe, it, expect } from 'vitest';
 
-import type { RouteItem } from '../routing.js';
+import type { ApiItem } from '../../types/store.js';
 
 import { contentType } from '../../types/common.js';
-import { buildRouteIndex, collectRoutesRecursively } from '../routing.js';
+import { buildApiDocsRouteIndex } from '../routing.js';
 import { collectMarkdownSections } from '../../adapters/utils/markdoc.js';
 import { markdocParser } from '../../components/markdoc/markdocParser.js';
 import {
   appendVariantSuffix,
   serializeFieldParams,
   makeDeepLink,
+  deepLinkBuilder,
   buildDeepLinkUrl,
   deepLinkToId,
   getDeepLinkId,
@@ -22,6 +23,8 @@ import {
   extractDeepLinkParamFromHash,
   getLegacyHash,
   resolveLegacyHashToRoute,
+  resolveUnmatchedUrl,
+  resolveUnsanitizedIdUrl,
   variantMarkersOnly,
   stripVariantMarkers,
   CALLBACKS_SECTION,
@@ -75,6 +78,54 @@ describe('makeDeepLink', () => {
 
   it('handles suffix with leading slash', () => {
     expect(makeDeepLink('op', '/request/query')).toBe('/op#op/request/query');
+  });
+});
+
+describe('deepLinkBuilder', () => {
+  const slugs = [
+    'getUsers',
+    'tag/Op',
+    '/lead',
+    '//two/leads',
+    'trail/',
+    'trail//',
+    '/',
+    '///',
+    'path\\op',
+    'ΟΔΟΣ',
+    'İstanbul/Σ',
+    'a#b',
+    'a#',
+    '#a',
+    'Σ',
+  ];
+  const suffixes = [
+    '',
+    'request',
+    '/request/query',
+    't=request&in=query&path=Limit',
+    'path=ΣΣ.Σ',
+    'messages&m=Order.Created&t=payload',
+    'İ',
+    'Σ',
+    '&d=0/Σ',
+    '/',
+    '//',
+    '/Σ',
+    'aΣ',
+  ];
+
+  it('builds every link of a page the same as makeDeepLink', () => {
+    for (const slug of slugs) {
+      const link = deepLinkBuilder(slug);
+      for (const suffix of suffixes) {
+        expect([slug, suffix, link(suffix)]).toEqual([slug, suffix, makeDeepLink(slug, suffix)]);
+      }
+    }
+  });
+
+  it('builds no link for a page without a slug', () => {
+    expect(suffixes.map(deepLinkBuilder(''))).toEqual(suffixes.map(() => ''));
   });
 });
 
@@ -371,6 +422,12 @@ describe('getLegacyHash', () => {
     expect(getLegacyHash('#section/Authentication')).toBe('/section/authentication');
   });
 
+  it('replaces `#` inside an operation id with `_`', () => {
+    expect(getLegacyHash('#tag/Accounts/operation/Accounts%23GetAccount')).toBe(
+      '/accounts/accounts_getaccount',
+    );
+  });
+
   it('returns empty for non-legacy hash', () => {
     expect(getLegacyHash('#getUsers/request')).toBe('');
   });
@@ -381,21 +438,20 @@ describe('getLegacyHash', () => {
 });
 
 describe('resolveLegacyHashToRoute', () => {
-  const makeRoute = (path: string): RouteItem => ({
-    path,
+  const makeRoute = (path: string, previousRouteSlug?: string): ApiItem => ({
+    type: 'link',
+    link: path,
+    routeSlug: path,
+    previousRouteSlug,
     label: path,
     content: { contentType: contentType.GROUP, children: [] },
   });
 
-  const routeIndex = buildRouteIndex(
-    [
-      makeRoute('/docs/viber-business-messaging'),
-      makeRoute('/docs/viber-business-messaging/sendviber'),
-      makeRoute('/docs/pets'),
-    ],
-    [],
-    '/docs',
-  );
+  const routeIndex = buildApiDocsRouteIndex([
+    makeRoute('/docs/viber-business-messaging'),
+    makeRoute('/docs/viber-business-messaging/sendviber'),
+    makeRoute('/docs/pets'),
+  ]);
 
   it('resolves a suffix-less legacy operation hash to its route', () => {
     expect(resolveLegacyHashToRoute('#operation/sendViber', '/docs', routeIndex)).toBe(
@@ -414,7 +470,7 @@ describe('resolveLegacyHashToRoute', () => {
   });
 
   it('resolves a legacy section hash with a sub-heading tail to the section route', () => {
-    const index = buildRouteIndex([makeRoute('/docs/section/authentication')], [], '/docs');
+    const index = buildApiDocsRouteIndex([makeRoute('/docs/section/authentication')]);
     expect(resolveLegacyHashToRoute('#section/Authentication/api_key', '/docs', index)).toBe(
       '/docs/section/authentication#section/authentication/api_key',
     );
@@ -440,12 +496,12 @@ describe('resolveLegacyHashToRoute', () => {
   });
 
   it('prefers the longest route match over a shorter prefix plus suffix', () => {
-    const index = buildRouteIndex([makeRoute('/docs/x/a'), makeRoute('/docs/a/b')], [], '/docs');
+    const index = buildApiDocsRouteIndex([makeRoute('/docs/x/a'), makeRoute('/docs/a/b')]);
     expect(resolveLegacyHashToRoute('#operation/a/b', '/docs', index)).toBe('/docs/a/b');
   });
 
   it('resolves with an empty base path', () => {
-    const index = buildRouteIndex([makeRoute('/viber/sendviber')], [], '');
+    const index = buildApiDocsRouteIndex([makeRoute('/viber/sendviber')]);
     expect(resolveLegacyHashToRoute('#operation/sendViber/callbacks', '', index)).toBe(
       '/viber/sendviber#viber/sendviber/callbacks',
     );
@@ -456,14 +512,7 @@ describe('resolveLegacyHashToRoute', () => {
       const { sectionItems } = collectMarkdownSections(description, '/docs', {
         markdownParser: markdocParser,
       });
-      const allRoutes: RouteItem[] = [];
-      collectRoutesRecursively({
-        apiItems: sectionItems,
-        allRoutes,
-        tagsWithItems: [],
-        parentTag: null,
-      });
-      return buildRouteIndex(allRoutes, [], '/docs');
+      return buildApiDocsRouteIndex(sectionItems);
     };
 
     it('resolves the old id of a formatted heading and of a child of a formatted H1', () => {
@@ -491,30 +540,19 @@ describe('resolveLegacyHashToRoute', () => {
     });
 
     it('does not let an old id shadow a route that has it as its current path', () => {
-      const index = buildRouteIndex(
-        [
-          { ...makeRoute('/docs/section/item-one'), previousPath: '/docs/section/item' },
-          makeRoute('/docs/section/item'),
-        ],
-        [],
-        '/docs',
-      );
+      const index = buildApiDocsRouteIndex([
+        makeRoute('/docs/section/item-one', '/docs/section/item'),
+        makeRoute('/docs/section/item'),
+      ]);
 
       expect(resolveLegacyHashToRoute('#section/item', '/docs', index)).toBe('/docs/section/item');
     });
 
     it('prefers a current path over an old id in the tail fallback', () => {
-      const index = buildRouteIndex(
-        [
-          {
-            ...makeRoute('/docs/other/section/item-one'),
-            previousPath: '/docs/other/section/item',
-          },
-          makeRoute('/docs/section/item'),
-        ],
-        [],
-        '/docs',
-      );
+      const index = buildApiDocsRouteIndex([
+        makeRoute('/docs/other/section/item-one', '/docs/other/section/item'),
+        makeRoute('/docs/section/item'),
+      ]);
 
       expect(resolveLegacyHashToRoute('#section/item/api_key', '/docs', index)).toBe(
         '/docs/section/item#section/item/api_key',
@@ -530,14 +568,10 @@ describe('resolveLegacyHashToRoute', () => {
     });
 
     it('resolves the old path of a renamed tag-description heading, which has no legacy prefix', () => {
-      const index = buildRouteIndex(
-        [
-          makeRoute('/docs/pets'),
-          { ...makeRoute('/docs/pets/header-with-bold'), previousPath: '/docs/pets/header-with' },
-        ],
-        [],
-        '/docs',
-      );
+      const index = buildApiDocsRouteIndex([
+        makeRoute('/docs/pets'),
+        makeRoute('/docs/pets/header-with-bold', '/docs/pets/header-with'),
+      ]);
 
       expect(resolveLegacyHashToRoute('#pets/header-with', '/docs', index)).toBe(
         '/docs/pets/header-with-bold',
@@ -547,14 +581,10 @@ describe('resolveLegacyHashToRoute', () => {
 
   describe('old paths of pages under a tag that got a suffix', () => {
     it('keeps the section of a link to the old path', () => {
-      const index = buildRouteIndex(
-        [
-          makeRoute('/docs/pets'),
-          { ...makeRoute('/docs/pets-1/getpet'), previousPath: '/docs/pets/getpet' },
-        ],
-        [],
-        '/docs',
-      );
+      const index = buildApiDocsRouteIndex([
+        makeRoute('/docs/pets'),
+        makeRoute('/docs/pets-1/getpet', '/docs/pets/getpet'),
+      ]);
 
       expect(resolveLegacyHashToRoute('#pets/getpet/responses/200', '/docs', index)).toBe(
         '/docs/pets-1/getpet#pets-1/getpet/responses/200',
@@ -562,14 +592,10 @@ describe('resolveLegacyHashToRoute', () => {
     });
 
     it('leaves a section on a page that still has the old path', () => {
-      const index = buildRouteIndex(
-        [
-          makeRoute('/docs/pets/getpet'),
-          { ...makeRoute('/docs/pets-1/getpet'), previousPath: '/docs/pets/getpet' },
-        ],
-        [],
-        '/docs',
-      );
+      const index = buildApiDocsRouteIndex([
+        makeRoute('/docs/pets/getpet'),
+        makeRoute('/docs/pets-1/getpet', '/docs/pets/getpet'),
+      ]);
 
       expect(
         resolveLegacyHashToRoute('#pets/getpet/responses/200', '/docs', index),
@@ -581,6 +607,70 @@ describe('resolveLegacyHashToRoute', () => {
     expect(resolveLegacyHashToRoute('#does/not/exist', '/docs', routeIndex)).toBeUndefined();
     expect(resolveLegacyHashToRoute('#operation/unknownOp', '/docs', routeIndex)).toBeUndefined();
     expect(resolveLegacyHashToRoute('', '/docs', routeIndex)).toBeUndefined();
+  });
+});
+
+describe('links to an id that kept its `#`', () => {
+  const makeRoute = (path: string): ApiItem => ({
+    type: 'link',
+    link: path,
+    routeSlug: path,
+    label: path,
+    content: { contentType: contentType.GROUP, children: [] },
+  });
+
+  const routeIndex = buildApiDocsRouteIndex([
+    makeRoute('/docs'),
+    makeRoute('/docs/accounts'),
+    makeRoute('/docs/accounts/accounts_getaccount'),
+    makeRoute('/docs/accounts/accounts_deleteaccountdata'),
+    makeRoute('/docs/accounts/a_b_c'),
+  ]);
+
+  it.each([
+    ['/docs/accounts/accounts', '#getaccount', '/docs/accounts/accounts_getaccount'],
+    ['/docs/accounts/Accounts', '#DeleteAccountData', '/docs/accounts/accounts_deleteaccountdata'],
+    [
+      '/docs/accounts/accounts',
+      '#deleteaccountdata#accounts/accounts#deleteaccountdata/t=request&path=reason',
+      '/docs/accounts/accounts_deleteaccountdata#accounts/accounts_deleteaccountdata/t=request&path=reason',
+    ],
+    [
+      '/docs/accounts/accounts',
+      '#getaccount#accounts/accounts#getaccount',
+      '/docs/accounts/accounts_getaccount',
+    ],
+    ['/docs/accounts/accounts%23getaccount', '', '/docs/accounts/accounts_getaccount'],
+    ['/docs/accounts/a', '#b#c', '/docs/accounts/a_b_c'],
+  ])('resolves %s%s to %s', (pathname, hash, expected) => {
+    expect(resolveUnsanitizedIdUrl(pathname, hash, '/docs', routeIndex)).toBe(expected);
+    expect(resolveUnmatchedUrl(pathname, hash, '/docs', routeIndex)).toBe(expected);
+  });
+
+  it('keeps a hash that does not name the old id', () => {
+    expect(
+      resolveUnsanitizedIdUrl('/docs/accounts/accounts', '#getaccount#other', '/docs', routeIndex),
+    ).toBe('/docs/accounts/accounts_getaccount#other');
+  });
+
+  it.each([
+    ['/docs/accounts', '#accounts/accounts_getaccount/request'],
+    ['/docs/accounts/accounts', '#missing'],
+    ['/docs/accounts/accounts', ''],
+  ])('leaves %s%s alone', (pathname, hash) => {
+    expect(resolveUnsanitizedIdUrl(pathname, hash, '/docs', routeIndex)).toBeUndefined();
+  });
+
+  it('resolves a single-page hash a hash router cut at the `#` of the id', () => {
+    expect(
+      resolveUnmatchedUrl('/tag/Accounts/operation/Accounts', '#GetAccount', '', routeIndex),
+    ).toBe('/docs/accounts/accounts_getaccount');
+  });
+
+  it('resolves a single-page hash that holds the `#` of the id', () => {
+    expect(
+      resolveLegacyHashToRoute('#tag/Accounts/operation/Accounts#GetAccount', '/docs', routeIndex),
+    ).toBe('/docs/accounts/accounts_getaccount');
   });
 });
 

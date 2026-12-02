@@ -2,6 +2,7 @@ import type { ApiStore, SchemaEntry } from '../types/store.js';
 import type { GraphqlStoreFieldData, GraphqlTypeData } from '../types/graphql-store.js';
 
 import { graphqlTypeEntryId } from '../types/graphql-store.js';
+import { getScalarExample } from './graphql-scalar-example.js';
 
 export const INDENTATION = '  ';
 export const CONNECTION_FIELDS: ReadonlySet<string> = new Set([
@@ -50,23 +51,6 @@ export function parseTypeNotation(display: string): ParsedTypeNotation {
 
 function indent(level: number): string {
   return INDENTATION.repeat(level);
-}
-
-export function getScalarExample(typeName: string): unknown {
-  switch (typeName) {
-    case 'Int':
-      return 40;
-    case 'Float':
-      return 40.0;
-    case 'String':
-      return 'Example String';
-    case 'Boolean':
-      return true;
-    case 'ID':
-      return '9cfb1c81-4c79-452f-b1f5-8ee6571276b4';
-    default:
-      return 'Example Custom Scalar';
-  }
 }
 
 export function getTypeExample(

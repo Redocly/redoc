@@ -9,7 +9,9 @@ import {
 } from '@redocly/theme/core/openapi';
 
 import { activeScrollSectionAtom } from '../jotai/app.js';
+import { routeIndexAtom } from '../jotai/routes.js';
 import { routingBasePathAtom } from '../jotai/store.js';
+import { resolveRouteByPathname } from '../utils/routing.js';
 import { encodeBackSlashes } from '../utils/string.js';
 import { normalizePath } from '../utils/url.js';
 import { currentHistoryKey, useUserScrollIntent } from './useUserScrollIntent.js';
@@ -36,7 +38,9 @@ export function useScrollSpyUrlSync(): void {
     [setAtom],
   );
   const routingBasePath = useAtomValue(routingBasePathAtom);
-  const activeSectionId = useActiveSectionId(location, false, false);
+  const routeIndex = useAtomValue(routeIndexAtom);
+  const navigatedSectionId = resolveRouteByPathname(routeIndex, location.pathname)?.path;
+  const activeSectionId = useActiveSectionId(location, false, false, undefined, navigatedSectionId);
 
   // `#/section` under a hash router, `/section` under a browser router.
   const sectionHref = useHref(normalizePath(encodeBackSlashes(activeSectionId || '/')));

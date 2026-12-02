@@ -5,10 +5,9 @@ import type { ReactElement } from 'react';
 
 import { SecurityIcon } from '@redocly/theme/icons/SecurityIcon/SecurityIcon';
 
-import { BodyPortal } from '../common/BodyPortal.js';
 import { Modal } from '../common/Modal.js';
+import { Divider } from '../Security/Divider.js';
 import { useSpecTranslate } from '../../hooks/useTranslate.js';
-import { IS_BROWSER } from '../../utils/environments.js';
 
 interface RequiresScopesModalProps {
   scopes: string[][];
@@ -29,15 +28,6 @@ function ScopeGroup({ scopeGroup }: { scopeGroup: string[] }): ReactElement {
   );
 }
 
-function Divider({ label }: { label: string }) {
-  return (
-    <DividerWrapper>
-      <DividerLabel>{label}</DividerLabel>
-      <hr />
-    </DividerWrapper>
-  );
-}
-
 function RequiresScopesModalComponent({
   scopes,
   onClose,
@@ -47,7 +37,7 @@ function RequiresScopesModalComponent({
 
   const hasParentScopes = Boolean(parentScopes?.length);
 
-  const modal = (
+  return (
     <Modal
       icon={<SecurityIcon size="24px" />}
       title={translate('requiredScopes', 'Required scopes')}
@@ -75,12 +65,6 @@ function RequiresScopesModalComponent({
       </ItemWrapper>
     </Modal>
   );
-
-  if (IS_BROWSER) {
-    return <BodyPortal>{modal}</BodyPortal>;
-  }
-
-  return modal;
 }
 
 export const RequiresScopesModal = memo(RequiresScopesModalComponent);
@@ -121,28 +105,4 @@ const SeparatorText = styled.p`
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);
   margin: 0;
-`;
-
-const DividerWrapper = styled.div`
-  font-size: var(--font-size-sm);
-  width: 100%;
-  display: flex;
-  align-items: center;
-  margin: var(--spacing-xs) 0;
-  text-transform: none;
-
-  hr {
-    height: 1px;
-    border: none;
-    background: var(--border-color-primary);
-    width: 100%;
-    margin-left: var(--spacing-xs);
-  }
-`;
-
-const DividerLabel = styled.span`
-  background-color: var(--bg-color);
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-base);
-  white-space: nowrap;
 `;

@@ -169,6 +169,7 @@ export type SwitcherOptionType = {
   isDefaultMapping: boolean;
   isCircular?: boolean;
   description?: string | Node | Node[];
+  externalDocs?: ExternalDocsType;
   constraints?: string[];
   properties?: Record<string, PropertyType>;
   items?: PropertyType[];

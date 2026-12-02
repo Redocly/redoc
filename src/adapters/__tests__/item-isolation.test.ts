@@ -469,24 +469,15 @@ describe('OpenAPI: a malformed security requirement list', () => {
     const { items, store } = await load(specWithSecurity([{ api: ['read'] }]));
 
     const [item] = navItems(items, 'First');
-    expect(nodesWith(item?.content, 'nodeType', 'security')).toEqual([
+    expect(nodesWith(item?.content, 'nodeType', 'security-refs')).toEqual([
       {
-        nodeType: 'security',
-        requirements: [
-          {
-            schemes: [
-              expect.objectContaining({
-                name: 'api',
-                scopes: ['read'],
-                type: 'apiKey',
-                paramName: 'X-Key',
-                in: 'header',
-              }),
-            ],
-          },
-        ],
+        nodeType: 'security-refs',
+        requirements: [{ schemes: [{ id: 'api', scopes: ['read'] }] }],
       },
     ]);
+    expect(store.securitySchemeStore.api).toEqual(
+      expect.objectContaining({ type: 'apiKey', paramName: 'X-Key', in: 'header' }),
+    );
     const [codeSample] = nodesWith(item?.content, 'operationType', 'http');
     expect(codeSample?.security).toEqual([
       {

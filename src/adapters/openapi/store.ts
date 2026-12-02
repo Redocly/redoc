@@ -1,9 +1,10 @@
-import type { ApiStore, SecuritySchemeEntry, StoreContext } from '../../types/store.js';
+import type { ApiStore, SecuritySchemeEntry } from '../../types/store.js';
 import type {
   OpenAPIDefinition,
   OpenAPIExample,
   OpenAPISchema,
   OpenAPISecurityScheme,
+  OpenApiStoreContext,
 } from '../../types/openapi.js';
 import type { ApiDocsOptions } from '../../types/options.js';
 
@@ -20,7 +21,6 @@ import {
   isRecord,
 } from '../helpers.js';
 import { readRbacScope, rbacProp, splitRbacSection } from '../rbac.js';
-import { applyIgnoreNamedSchemasDeep } from './utils/applyIgnoreNamedSchemasDeep.js';
 import { parseMarkdown } from '../utils/parseMarkdown.js';
 import { resolveOpenApiExampleValue } from './resolve-openapi-example-value.js';
 
@@ -111,11 +111,11 @@ function qualifyBareMappingNames(document: OpenAPIDefinition): void {
 
 export function populateOpenApiStore(
   document: OpenAPIDefinition,
-  storeCtx: StoreContext,
+  storeCtx: OpenApiStoreContext,
   options: ApiDocsOptions,
 ): ApiStore {
   const { schemaStore, exampleStore, securitySchemeStore, hashIndex } = storeCtx;
-  const { ignoreNamedSchemas } = options;
+  const { resolver } = storeCtx;
   const doc = storeCtx.document;
 
   qualifyBareMappingNames(document);
@@ -130,19 +130,18 @@ export function populateOpenApiStore(
   if (components.schemas) {
     const { sectionRbac, entries } = splitRbacSection(components.schemas);
     for (const [name, rawSchema] of entries) {
-      const resolved = resolveRef(doc, rawSchema, ignoreNamedSchemas) ?? rawSchema;
-      if (typeof resolved === 'boolean') {
+      if (typeof rawSchema === 'boolean') {
         registerBooleanSchema(schemaStore, {
           id: `components/schemas/${name}`,
           kind: schemaKind.JSON_SCHEMA,
           title: name,
-          booleanSchema: resolved,
+          booleanSchema: rawSchema,
           ...rbacProp(sectionRbac),
         });
         continue;
       }
-      const schema = applyIgnoreNamedSchemasDeep(resolved, ignoreNamedSchemas);
-      if (!isRecord(schema)) continue;
+      const schema = resolver.schema(rawSchema);
+      if (!schema) continue;
       registerSchema(schemaStore, hashIndex, {
         id: `components/schemas/${name}`,
         kind: schemaKind.JSON_SCHEMA,
@@ -156,8 +155,7 @@ export function populateOpenApiStore(
   if (components.examples) {
     const { sectionRbac, entries } = splitRbacSection(components.examples);
     for (const [name, rawExample] of entries) {
-      const example = (resolveRef(doc, rawExample, ignoreNamedSchemas) ??
-        rawExample) as OpenAPIExample;
+      const example = (resolveRef(doc, rawExample) ?? rawExample) as OpenAPIExample;
       if (!example || typeof example !== 'object') continue;
       registerExample(exampleStore, {
         id: `components/examples/${name}`,
@@ -175,8 +173,7 @@ export function populateOpenApiStore(
     for (const [name, rawSchema] of entries) {
       if (!rawSchema || typeof rawSchema !== 'object') continue;
       const schema =
-        resolveRef<OpenAPISecurityScheme>(doc, rawSchema, ignoreNamedSchemas) ??
-        (rawSchema as OpenAPISecurityScheme);
+        resolveRef<OpenAPISecurityScheme>(doc, rawSchema) ?? (rawSchema as OpenAPISecurityScheme);
       if (!schema) continue;
 
       const entry: SecuritySchemeEntry = {

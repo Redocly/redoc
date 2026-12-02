@@ -6,7 +6,6 @@ import {
   isAbsoluteUrl,
   removeQueryStringAndHash,
   resolveUrl,
-  sanitizeItemId,
   stripTrailingSlash,
   titleize,
 } from '../helpers.js';
@@ -78,12 +77,6 @@ describe('removeQueryStringAndHash', () => {
 describe('escapeHTMLAttrChars', () => {
   it('escapes quotes and backslashes', () => {
     expect(escapeHTMLAttrChars('say "hi"\\')).toBe('say \\"hi\\"\\\\');
-  });
-});
-
-describe('sanitizeItemId', () => {
-  it('replaces hash symbols and lowercases', () => {
-    expect(sanitizeItemId('Schema#Pet')).toBe('schema_pet');
   });
 });
 

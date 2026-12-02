@@ -110,7 +110,9 @@ export function highlight(
   options?: CodeHighlightOptions,
 ): string {
   const { startLineNumber = 1, withLineNumbers } = options ?? {};
-  const result = highlighter.tokenize(source, { lang: mapLanguage(language) });
+  const result = highlighter.tokenize(source.replace(/\r\n?/g, '\n'), {
+    lang: mapLanguage(language),
+  });
   // Every line gets a `.line` span; the number shows only with `lineNumberOffset`.
   const nodes = renderTokens(result.tokens, { lineNumbers: true });
   const rendered = renderNodes(nodes, {

@@ -1,6 +1,5 @@
 import type { OperationParameter } from '@redocly/theme/core/openapi';
 import type { SchemaEntry } from '../../../../types/store.js';
-import type { SchemaNode } from '../../../../types/schema.js';
 import type { ExtractContext } from './context.js';
 
 import { schemaKind } from '../../../../types/common.js';
@@ -22,10 +21,10 @@ export function extractSchemaPageFields(
 
   const paramsMap: Record<string, OperationParameter> = {};
   ctx.walker.extractSchemaFields(
-    { schemaId, place: SCHEMA_FIELDS_PLACE, paramsMap, slug: ctx.slug },
+    { schemaId, place: SCHEMA_FIELDS_PLACE, paramsMap, link: ctx.link },
     { pathOnly: true },
   );
 
-  const schema = ctx.walker.resolveEffectiveSchema(entry.data as SchemaNode);
+  const schema = ctx.walker.resolveEffectiveSchema(entry.data);
   return { parameters: Object.values(paramsMap), description: describe(ctx, schema.description) };
 }

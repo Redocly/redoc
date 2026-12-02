@@ -1,6 +1,6 @@
 import { memo } from 'react';
 
-import type { ReactElement } from 'react';
+import type { ComponentType, ReactElement } from 'react';
 import type { PanelNode, PanelItem } from '../../types/content.js';
 import type { PanelNodeProps } from './PanelNodeProps.js';
 
@@ -29,13 +29,6 @@ type DirectPanelKind =
   | typeof panelKind.OPERATION_BINDING
   | typeof panelKind.MESSAGE_BINDING
   | typeof panelKind.MESSAGE_REFERENCES
-  | typeof panelKind.PAYLOAD
-  | typeof panelKind.CODE_SAMPLE
-  | typeof panelKind.CALLBACK_PAYLOAD
-  | typeof panelKind.RESPONSE
-  | typeof panelKind.GRAPHQL_QUERY
-  | typeof panelKind.GRAPHQL_RESPONSE
-  | typeof panelKind.GRAPHQL_TYPE_SAMPLE
   | typeof panelKind.REFERENCES
   | typeof panelKind.LOCATIONS
   | typeof panelKind.GROUP_ITEMS
@@ -75,13 +68,6 @@ const PANEL_COMPONENT_BY_KIND: DirectPanelComponentByKind = {
   [panelKind.OPERATION_BINDING]: OperationBindingPanelItem,
   [panelKind.MESSAGE_BINDING]: MessageBindingPanelItem,
   [panelKind.MESSAGE_REFERENCES]: MessageReferencesPanelItem,
-  [panelKind.PAYLOAD]: ExamplesPanelItem,
-  [panelKind.CODE_SAMPLE]: ExamplesPanelItem,
-  [panelKind.CALLBACK_PAYLOAD]: ExamplesPanelItem,
-  [panelKind.RESPONSE]: ExamplesPanelItem,
-  [panelKind.GRAPHQL_QUERY]: ExamplesPanelItem,
-  [panelKind.GRAPHQL_RESPONSE]: ExamplesPanelItem,
-  [panelKind.GRAPHQL_TYPE_SAMPLE]: ExamplesPanelItem,
   [panelKind.REFERENCES]: ReferencesPanelItem,
   [panelKind.LOCATIONS]: LocationsPanelItem,
   [panelKind.GROUP_ITEMS]: GroupPanelItem,
@@ -95,13 +81,17 @@ function hasOnlyKind<K extends DirectPanelKind>(
   return node.children.length > 0 && node.children.every((item) => item.kind === kind);
 }
 
+function isDirectPanelKind(kind: PanelItem['kind']): kind is DirectPanelKind {
+  return kind in PANEL_COMPONENT_BY_KIND;
+}
+
 function renderKind<K extends DirectPanelKind>(node: PanelNode, kind: K): ReactElement | null {
   if (!hasOnlyKind(node, kind)) {
     return null;
   }
 
-  const Component = PANEL_COMPONENT_BY_KIND[kind];
-  return Component({ node });
+  const Component: ComponentType<{ node: PanelNodeByKind<K> }> = PANEL_COMPONENT_BY_KIND[kind];
+  return <Component node={node} />;
 }
 
 function resolvePanelComponent(node: PanelNode): ReactElement | null {
@@ -124,54 +114,10 @@ function resolvePanelComponent(node: PanelNode): ReactElement | null {
     return <ExamplesPanelItem node={node} />;
   }
 
-  if (uniqueKinds.size === 1) {
-    const [kind] = uniqueKinds;
-    switch (kind) {
-      case panelKind.DOWNLOAD:
-        return renderKind(node, panelKind.DOWNLOAD);
-      case panelKind.SERVERS:
-        return renderKind(node, panelKind.SERVERS);
-      case panelKind.BROKERS:
-        return renderKind(node, panelKind.BROKERS);
-      case panelKind.CHANNEL_BINDING:
-        return renderKind(node, panelKind.CHANNEL_BINDING);
-      case panelKind.OPERATION_BINDING:
-        return renderKind(node, panelKind.OPERATION_BINDING);
-      case panelKind.MESSAGE_BINDING:
-        return renderKind(node, panelKind.MESSAGE_BINDING);
-      case panelKind.MESSAGE_REFERENCES:
-        return renderKind(node, panelKind.MESSAGE_REFERENCES);
-      case panelKind.PAYLOAD:
-        return renderKind(node, panelKind.PAYLOAD);
-      case panelKind.CODE_SAMPLE:
-        return renderKind(node, panelKind.CODE_SAMPLE);
-      case panelKind.CALLBACK_PAYLOAD:
-        return renderKind(node, panelKind.CALLBACK_PAYLOAD);
-      case panelKind.RESPONSE:
-        return renderKind(node, panelKind.RESPONSE);
-      case panelKind.GRAPHQL_QUERY:
-        return renderKind(node, panelKind.GRAPHQL_QUERY);
-      case panelKind.GRAPHQL_RESPONSE:
-        return renderKind(node, panelKind.GRAPHQL_RESPONSE);
-      case panelKind.GRAPHQL_TYPE_SAMPLE:
-        return renderKind(node, panelKind.GRAPHQL_TYPE_SAMPLE);
-      case panelKind.REFERENCES:
-        return renderKind(node, panelKind.REFERENCES);
-      case panelKind.LOCATIONS:
-        return renderKind(node, panelKind.LOCATIONS);
-      case panelKind.GROUP_ITEMS:
-        return renderKind(node, panelKind.GROUP_ITEMS);
-      case panelKind.MCP_EXAMPLE:
-        return renderKind(node, panelKind.MCP_EXAMPLE);
-      default:
-        return null;
-    }
-  }
-
-  return null;
+  const [kind] = uniqueKinds;
+  return uniqueKinds.size === 1 && isDirectPanelKind(kind) ? renderKind(node, kind) : null;
 }
 
-// `renderKind` calls panels as functions; this child keeps them inside the boundary.
 function ResolvedPanel({ node }: PanelNodeProps): ReactElement | null {
   return resolvePanelComponent(node);
 }

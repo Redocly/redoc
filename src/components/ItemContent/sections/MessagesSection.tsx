@@ -1,6 +1,6 @@
 import { styled } from 'styled-components';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useSetAtom } from 'jotai';
 
 import type { ReactElement } from 'react';
 import type { SegmentedOption } from '@redocly/theme/core/openapi';
@@ -24,10 +24,10 @@ import {
   useDeepLinkUrl,
 } from '../../../hooks/useDeepLinkSection.js';
 import { isRecord } from '../../../adapters/helpers.js';
-import { itemStoreAtom, itemStoreFieldAtom } from '../../../jotai/itemStore.js';
+import { itemStoreAtom } from '../../../jotai/itemStore.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { RESOURCES, useTelemetry } from '../../../telemetry/index.js';
-import { useKeyFromHash } from '../hooks.js';
+import { useActiveMessageKey, useKeyFromHash } from '../hooks.js';
 import { useUrlHashReassert } from '../../../hooks/useUrlHashReassert.js';
 
 type MessageData = NonNullable<ItemContentNode['messages']>[number];
@@ -46,31 +46,20 @@ export function MessagesSection({ node }: { node: ItemContentNode }): ReactEleme
 function MessagesContent({ messages }: { messages: MessageData[] }): ReactElement {
   const itemId = useContext(ItemIdContext);
   const setItemState = useSetAtom(itemStoreAtom(itemId ?? ''));
-  const storedKey = useAtomValue(
-    useMemo(() => itemStoreFieldAtom({ itemId: itemId ?? '', key: 'activeMessageKey' }), [itemId]),
-  );
 
   const messageKeys = useMemo(() => messages.map((m) => m.name), [messages]);
-  const keyFromHash = useKeyFromHash(itemId ?? undefined, messageKeys, 'm');
-  const reassert = useUrlHashReassert();
-  const prevHashKey = useRef<string | undefined>(undefined);
-  const prevReassert = useRef(reassert);
-  const hashJustChanged =
-    keyFromHash !== undefined &&
-    (keyFromHash !== prevHashKey.current || reassert !== prevReassert.current);
-
-  const activeMessageKey = hashJustChanged ? keyFromHash : storedKey || messages[0].name;
+  const activeMessageKey = useActiveMessageKey(itemId ?? '', messageKeys);
   const selectedMessage = useMemo(
     () => messages.find((m) => m.name === activeMessageKey) ?? messages[0],
     [messages, activeMessageKey],
   );
 
+  const keyFromHash = useKeyFromHash(itemId ?? undefined, messageKeys, 'm');
+  const reassert = useUrlHashReassert();
   useEffect(() => {
     if (keyFromHash) {
       setItemState({ activeMessageKey: keyFromHash });
     }
-    prevHashKey.current = keyFromHash;
-    prevReassert.current = reassert;
   }, [keyFromHash, reassert, setItemState]);
 
   const telemetry = useTelemetry();

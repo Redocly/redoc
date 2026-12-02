@@ -103,4 +103,37 @@ describe('buildOverviewContent', () => {
       container.panels?.some((p) => p.children.some((item) => item.kind === panelKind.DOWNLOAD)),
     ).toBe(false);
   });
+
+  it('lists the configured servers in a Servers panel after the overview panel', () => {
+    const servers = [
+      { url: 'https://api.example.com/graphql', description: 'Production' },
+      { url: 'https://sandbox.example.com/graphql' },
+    ];
+
+    const result = buildOverviewContent({
+      options: { info: { title: 'My API' }, servers } as ApiDocsOptions,
+      sectionChildren: [],
+    });
+
+    const container = result.children[0] as ContainerNode;
+    expect(container.panels?.at(-1)).toEqual({
+      title: 'Servers',
+      titleTranslationKey: 'servers.title',
+      children: [{ kind: panelKind.SERVERS, servers, mode: 'default' }],
+    });
+  });
+
+  it('adds no Servers panel when no servers are configured', () => {
+    for (const servers of [undefined, []]) {
+      const result = buildOverviewContent({
+        options: { info: { title: 'My API' }, servers } as ApiDocsOptions,
+        sectionChildren: [],
+      });
+
+      const container = result.children[0] as ContainerNode;
+      expect(
+        container.panels?.some((p) => p.children.some((item) => item.kind === panelKind.SERVERS)),
+      ).toBe(false);
+    }
+  });
 });
