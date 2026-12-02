@@ -18,7 +18,7 @@ function NestedToggleButtonComponent({
   onClick,
 }: NestedToggleButtonProps) {
   return (
-    <button className={className} onClick={onClick} type="button">
+    <button className={className} aria-expanded={expanded} onClick={onClick} type="button">
       <PlusCircleIcon sign={expanded ? '-' : '+'} color={color} />
       <ButtonText>{label}</ButtonText>
     </button>

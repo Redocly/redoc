@@ -386,6 +386,18 @@ describe('CollapsibleNestedFields component', () => {
     fireEvent.click(toggleButton as HTMLButtonElement);
     expect(screen.queryByTestId('nested-content')).not.toBeInTheDocument();
   });
+
+  it('exposes the expanded state on the toggle button via aria-expanded', () => {
+    const { container } = renderCollapsible('');
+    const toggleButton = container.querySelector('button') as HTMLButtonElement;
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+  });
 });
 
 describe('CollapsibleNestedFields default expansion driven by schemasExpansionLevel', () => {

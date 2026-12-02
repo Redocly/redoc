@@ -181,7 +181,7 @@ export function CollapsibleNestedFields({
 
   return (
     <NestedWrapper data-schema-nested-open={isExpanded ? 'true' : 'false'}>
-      <ShowProperty type="button" onClick={toggleNested}>
+      <ShowProperty type="button" aria-expanded={isExpanded} onClick={toggleNested}>
         <CircleIcon sign={isExpanded ? '−' : '+'} level={level} expanded={isExpanded} />
         {isExpanded ? null : <span>{nestedLabel}</span>}
       </ShowProperty>
