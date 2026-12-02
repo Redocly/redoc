@@ -11,6 +11,8 @@ import type {
 import { SECTION_ATTR } from '../../../constants/openapi.js';
 import {
   PropertyList,
+  ConstraintsRow,
+  ConstraintBadge,
   Row,
   OneOfWrapper,
   SwitcherWrapper,
@@ -179,14 +181,17 @@ function OneOfSwitcher({
 
   const activeOption = optionEntries[activeIdx] ?? optionEntries[0];
   const opt = activeOption?.[1];
+  // Variant state still supplies field anchors and drives example selection.
+  const requiredPropertyConstraint = switcher.requiredPropertyConstraint;
   const mergedProperty: PropertyType | null =
-    opt && (opt.properties || opt.switcher || opt.items)
+    opt && (requiredPropertyConstraint || opt.properties || opt.switcher || opt.items)
       ? {
           ...property,
           type: getMergedVariantType(property, opt),
           description: undefined,
-          switcher: opt.switcher,
-          properties: opt.properties,
+          switcher: requiredPropertyConstraint ? undefined : opt.switcher,
+          properties: requiredPropertyConstraint ? property.properties : opt.properties,
+          requiredPropertyConstraint,
           items: opt.items,
         }
       : null;
@@ -239,15 +244,17 @@ function OneOfSwitcher({
 
   return (
     <OneOfWrapper>
-      <SwitcherWrapper {...{ [SECTION_ATTR]: 'switcher' }}>
-        <SwitcherBadge>{switcher.label}</SwitcherBadge>
-        <SchemaVariantSelector
-          optionEntries={optionEntries}
-          activeIndex={activeIdx}
-          onChange={handleSelect}
-          data-testid="one-of-schema"
-        />
-      </SwitcherWrapper>
+      {!requiredPropertyConstraint && (
+        <SwitcherWrapper {...{ [SECTION_ATTR]: 'switcher' }}>
+          <SwitcherBadge>{switcher.label}</SwitcherBadge>
+          <SchemaVariantSelector
+            optionEntries={optionEntries}
+            activeIndex={activeIdx}
+            onChange={handleSelect}
+            data-testid="one-of-schema"
+          />
+        </SwitcherWrapper>
+      )}
       <SchemaDescription value={property.description} />
       {opt?.description && opt.description !== property.description ? (
         <SchemaDescription value={opt.description} />
@@ -347,6 +354,7 @@ function DiscriminatorSwitcher({
   );
 
   const activeOption = optionEntries[activeIdx] ?? optionEntries[0];
+  const requiredPropertyConstraint = activeOption?.[1]?.switcher?.requiredPropertyConstraint;
   const activeOptionProps = activeOption?.[1]?.properties ?? {};
   const hostProperties = sharedHostProperties(property.properties ?? {}, switcher);
   const optionOrderWins = optionEntries.every(([, option]) =>
@@ -423,6 +431,11 @@ function DiscriminatorSwitcher({
 
   return (
     <PropertyList>
+      {requiredPropertyConstraint && (
+        <ConstraintsRow>
+          <ConstraintBadge>{requiredPropertyConstraint}</ConstraintBadge>
+        </ConstraintsRow>
+      )}
       {entries.flatMap(([name, prop], index) => {
         const rows = discriminatorRows.filter((row) => row.propertyName === name);
         if (rows.length > 0) {
@@ -432,7 +445,7 @@ function DiscriminatorSwitcher({
               fieldName={name}
               fieldParentsName={row.fieldParentsName}
               property={prop}
-              isFirst={index === 0 && rowIdx === 0}
+              isFirst={!requiredPropertyConstraint && index === 0 && rowIdx === 0}
               optionEntries={row.optionEntries}
               activeIdx={row.activeIdx}
               onSelect={row.onSelect}
@@ -447,7 +460,7 @@ function DiscriminatorSwitcher({
             property={prop}
             level={level}
             expandByDefault={expand}
-            isFirst={index === 0}
+            isFirst={!requiredPropertyConstraint && index === 0}
             fieldParentsName={
               Object.hasOwn(activeOptionProps, name)
                 ? rowParentsName

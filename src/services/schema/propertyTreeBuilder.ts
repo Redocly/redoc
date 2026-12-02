@@ -19,6 +19,7 @@ import {
   getDocumentedPrimitiveArrayItems,
   getEnum,
   getPromotedPrimitiveArrayItems,
+  getRequiredPropertyConstraint,
   humanizeConstraints,
   isPrimitiveLikeSchema,
   promotePrimitiveArrayMetadata,
@@ -1102,7 +1103,14 @@ function buildOneOfSwitcher(
     options[optionKey] = option;
   }
 
-  return { type: 'oneOf', label, jsonPointer: parentPointer, options };
+  const requiredPropertyConstraint = getRequiredPropertyConstraint(parentSchema);
+  return {
+    type: 'oneOf',
+    label,
+    jsonPointer: parentPointer,
+    options,
+    ...(requiredPropertyConstraint && { requiredPropertyConstraint }),
+  };
 }
 
 function buildConditionalSwitcher(

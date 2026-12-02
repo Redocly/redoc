@@ -186,6 +186,45 @@ export function humanizeConstraints(schema: SchemaNode): string[] {
   return result;
 }
 
+export function getRequiredPropertyConstraint(schema: SchemaNode): string | undefined {
+  const { properties } = schema;
+  if (
+    schema.type !== 'object' ||
+    !isSchemaNode(properties) ||
+    schema.nullable ||
+    schema['x-nullable'] ||
+    schema.discriminator ||
+    schema['x-discriminator'] ||
+    schema.if ||
+    (schema.oneOf !== undefined && schema.anyOf !== undefined)
+  ) {
+    return undefined;
+  }
+
+  const variants = schema.oneOf ?? schema.anyOf;
+  if (!Array.isArray(variants) || variants.length < 2) return undefined;
+
+  const groups: string[] = [];
+  for (const variant of variants) {
+    if (
+      !isSchemaNode(variant) ||
+      (variant.type !== undefined && variant.type !== 'object') ||
+      Object.keys(variant).some((key) => key !== 'required' && key !== 'type') ||
+      !Array.isArray(variant.required) ||
+      variant.required.length === 0 ||
+      !variant.required.every((name) => typeof name === 'string' && Object.hasOwn(properties, name))
+    ) {
+      return undefined;
+    }
+
+    const names = variant.required.map((name) => JSON.stringify(name)).join(' and ');
+    groups.push(variant.required.length > 1 ? `(${names})` : names);
+  }
+
+  const quantity = schema.oneOf ? 'Exactly one' : 'At least one';
+  return `${quantity} of ${groups.join(' or ')} must be present`;
+}
+
 function pluralizeType(displayType: string): string {
   return displayType
     .split(' or ')
