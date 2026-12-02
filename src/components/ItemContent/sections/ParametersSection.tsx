@@ -9,8 +9,7 @@ import type { DeepLinkSectionValue } from '../../../hooks/useDeepLinkSection.js'
 import { SchemaView } from '../../Schema/SchemaView.js';
 import { schemaEntryAtom } from '../../../jotai/schema.js';
 import { DeepLinkSectionContext, useCallbackScope } from '../../../hooks/useDeepLinkSection.js';
-import { serializeParameterValue } from '../../../utils/serialize-parameter.js';
-import { tryDecodeURIComponent } from '../../../utils/string.js';
+import { formatParameterExample, isParameterLocation } from '../../../utils/serialize-parameter.js';
 
 export function ParametersSection({ node }: { node: ItemContentNode }): ReactElement {
   const params = node.parameters;
@@ -40,8 +39,9 @@ export function ParametersSection({ node }: { node: ItemContentNode }): ReactEle
 export function getParameterExampleSerializer(
   param: ParameterData,
 ): ((value: unknown) => string) | undefined {
-  if (!param.in) return undefined;
-  return (value) => tryDecodeURIComponent(serializeParameterValue(param, value));
+  const location = param.in;
+  if (!isParameterLocation(location)) return undefined;
+  return (value) => formatParameterExample({ ...param, in: location }, value);
 }
 
 function ParameterRow({ param }: { param: ParameterData }): ReactElement {

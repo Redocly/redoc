@@ -64,12 +64,14 @@ export type CollapsibleNestedFieldsProps = {
   level: number;
   skipReadOnly?: boolean;
   skipWriteOnly?: boolean;
-  property: Pick<PropertyType, 'properties' | 'items' | 'switcher'>;
+  property: NestedFieldsProperty;
   children: ReactNode;
   fieldPath?: string;
   expandByDefault?: boolean;
   required?: boolean;
 };
+
+type NestedFieldsProperty = Pick<PropertyType, 'properties' | 'items' | 'switcher'>;
 
 type NestedFieldCount = { count: number; isArray: boolean };
 
@@ -109,7 +111,7 @@ export function countNestedFields(
 }
 
 export function buildNestedFieldsLabel(
-  property: Pick<PropertyType, 'properties' | 'items' | 'switcher'>,
+  property: NestedFieldsProperty,
   skipReadOnly?: boolean,
   skipWriteOnly?: boolean,
   translate?: TFunction,
@@ -122,14 +124,13 @@ export function buildNestedFieldsLabel(
   }
 
   const { count, isArray } = nested;
-  const keyword = count === 1 ? 'property' : 'properties';
-  const keywordLabel = translate ? translate(keyword, keyword) : keyword;
   const parts = [show];
 
   if (count !== 1) parts.push(String(count));
   if (isArray) parts.push(translate ? translate('array', 'array') : 'array');
 
-  parts.push(keywordLabel);
+  const keyword = count === 1 ? 'property' : 'properties';
+  parts.push(translate ? translate(keyword, keyword) : keyword);
 
   return parts.join(' ');
 }

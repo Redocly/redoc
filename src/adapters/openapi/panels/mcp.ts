@@ -4,6 +4,7 @@ import type { OpenAPIDefinition } from '../../../types/openapi.js';
 import { panelKind } from '../../../types/common.js';
 import { MCP_SERVER_EXPERIMENTAL_CAPABILITIES, PAGE_ACTIONS_MCP } from '../constants.js';
 import { serversWithUrl } from '../utils/operation.js';
+import { asString } from '../../../utils/string.js';
 
 export function buildMcpPanelContent(document: OpenAPIDefinition): McpNode | null {
   const mcpInfo = document?.['x-mcp'];
@@ -67,6 +68,7 @@ export function buildMcpPanelContent(document: OpenAPIDefinition): McpNode | nul
     title: 'Connect',
     actions: PAGE_ACTIONS_MCP,
     mcpUrl: mcpEndpoint,
+    mcpServerName: asString(document.info?.title),
   });
 
   return {

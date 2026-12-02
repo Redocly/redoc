@@ -3,8 +3,10 @@ import { describe, it, expect } from 'vitest';
 import {
   isCsvMediaType,
   isJsonLikeMediaType,
+  isPositionalMultipartMediaType,
   isSequentialMediaType,
   langFromMime,
+  matchesMediaTypeRange,
   normalizeLanguageForHighlight,
 } from '../media-type.js';
 
@@ -17,6 +19,27 @@ describe('isSequentialMediaType', () => {
     expect(isSequentialMediaType('multipart/mixed')).toBe(true);
   });
 
+  it('ignores media type parameters and case', () => {
+    expect(isSequentialMediaType('multipart/mixed; boundary=frame')).toBe(true);
+    expect(isSequentialMediaType('Application/JSONL; charset=utf-8')).toBe(true);
+  });
+
+  it('treats every multipart type but form-data as a positional multipart body', () => {
+    for (const type of [
+      'multipart/related; type=text/html',
+      'multipart/related; type="application/xop+xml"',
+      'multipart/byteranges',
+      'multipart/alternative',
+    ]) {
+      expect(isPositionalMultipartMediaType(type)).toBe(true);
+      expect(isSequentialMediaType(type)).toBe(true);
+      expect(langFromMime(type)).toBe('multipart-mixed');
+    }
+    expect(isPositionalMultipartMediaType('multipart/form-data')).toBe(false);
+    expect(isSequentialMediaType('multipart/form-data')).toBe(false);
+    expect(isPositionalMultipartMediaType('application/json')).toBe(false);
+  });
+
   it('returns false for non-streaming media types', () => {
     expect(isSequentialMediaType('application/json')).toBe(false);
     expect(isSequentialMediaType('text/plain')).toBe(false);
@@ -27,6 +50,17 @@ describe('isSequentialMediaType', () => {
   it('returns false for undefined or empty input', () => {
     expect(isSequentialMediaType(undefined)).toBe(false);
     expect(isSequentialMediaType('')).toBe(false);
+  });
+});
+
+describe('matchesMediaTypeRange', () => {
+  it('matches a type against a concrete type, a top-level range and the any range', () => {
+    expect(matchesMediaTypeRange('image/png', 'image/*')).toBe(true);
+    expect(matchesMediaTypeRange('Image/PNG; q=0.5', 'image/*')).toBe(true);
+    expect(matchesMediaTypeRange('application/octet-stream', 'image/*')).toBe(false);
+    expect(matchesMediaTypeRange('text/plain', 'text/plain; charset=utf-8')).toBe(true);
+    expect(matchesMediaTypeRange('text/plain', 'text/html')).toBe(false);
+    expect(matchesMediaTypeRange('application/json', '*/*')).toBe(true);
   });
 });
 
@@ -51,6 +85,7 @@ describe('langFromMime', () => {
     expect(langFromMime('application/x-ndjson')).toBe('jsonl');
     expect(langFromMime('application/json-seq')).toBe('json-seq');
     expect(langFromMime('multipart/mixed')).toBe('multipart-mixed');
+    expect(langFromMime('multipart/form-data; boundary=x')).toBe('multipart-mixed');
     expect(langFromMime('text/event-stream')).toBe('yaml');
   });
 
@@ -58,6 +93,13 @@ describe('langFromMime', () => {
     expect(langFromMime('application/json')).toBe('json');
     expect(langFromMime('application/xml')).toBe('xml');
     expect(langFromMime('application/atom+xml')).toBe('xml');
+  });
+
+  it('returns yaml for YAML types', () => {
+    expect(langFromMime('application/yaml')).toBe('yaml');
+    expect(langFromMime('application/x-yaml; charset=utf-8')).toBe('yaml');
+    expect(langFromMime('text/yaml')).toBe('yaml');
+    expect(langFromMime('application/vnd.custom+yaml')).toBe('yaml');
   });
 
   it('returns text for CSV types', () => {

@@ -43,7 +43,7 @@ vi.mock('@redocly/theme/components/Button/Button', () => ({
     children: React.ReactNode;
     onClick?: () => void;
   } & Record<string, unknown>) => (
-    <button onClick={onClick} {...(rest as React.HTMLAttributes<HTMLButtonElement>)}>
+    <button onClick={onClick} {...rest}>
       {children}
     </button>
   ),
@@ -59,9 +59,6 @@ vi.mock('../SecurityModal.js', () => ({
       </button>
     </div>
   ),
-}));
-vi.mock('../../../hooks/useBodyScrollLock.js', () => ({
-  useBodyScrollLock: vi.fn(),
 }));
 
 afterEach(() => {

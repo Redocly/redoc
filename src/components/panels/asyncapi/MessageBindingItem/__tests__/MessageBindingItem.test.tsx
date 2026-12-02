@@ -1,31 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import { createStore, Provider as JotaiProvider } from 'jotai';
 import '@testing-library/jest-dom/vitest';
 
-import type { MessageBindingNode } from '../../../../../types/content.js';
+import type { MessageBindingNode, MessageBindingData } from '../../../../../types/content.js';
+import type { ApiDocsOptions } from '../../../../../types/options.js';
 
 import { panelKind } from '../../../../../types/common.js';
+import { globalStoreAtom } from '../../../../../jotai/store.js';
+import { itemStoreAtom } from '../../../../../jotai/itemStore.js';
 import { ItemIdContext } from '../../../../../hooks/useDeepLinkSection.js';
+import { channelItem } from '../../../../__tests__/channelItem.js';
 import { MessageBindingPanelItem } from '../MessageBindingItem.js';
 
 const mocks = vi.hoisted(() => ({
-  globalOptionsAtom: Symbol('globalOptionsAtom'),
-  activeMessageKeyAtom: Symbol('activeMessageKeyAtom'),
-  useAtomValue: vi.fn(),
   schemaView: vi.fn(),
   jsonViewer: vi.fn(),
-}));
-
-vi.mock('jotai', () => ({
-  useAtomValue: (...args: unknown[]) => mocks.useAtomValue(...args),
-}));
-
-vi.mock('../../../../../jotai/store.js', () => ({
-  globalOptionsAtom: mocks.globalOptionsAtom,
-}));
-
-vi.mock('../../../../../jotai/itemStore.js', () => ({
-  itemStoreFieldAtom: vi.fn(() => mocks.activeMessageKeyAtom),
 }));
 
 vi.mock('../../../../Schema/SchemaView.js', () => ({
@@ -42,54 +32,59 @@ vi.mock('@redocly/theme/components/JsonViewer/JsonViewer', () => ({
   },
 }));
 
+const ITEM_ID = 'channel/orders';
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
-function renderWithContext(node: MessageBindingNode): void {
-  render(
-    <ItemIdContext.Provider value="item-1">
-      <MessageBindingPanelItem node={node} />
-    </ItemIdContext.Provider>,
+function bindingNode(
+  bindingsByMessageKey?: Record<string, MessageBindingData>,
+): MessageBindingNode {
+  return {
+    kind: panelKind.MESSAGE_BINDING,
+    title: 'Message bindings',
+    children: bindingsByMessageKey
+      ? [{ kind: panelKind.MESSAGE_BINDING, bindingsByMessageKey }]
+      : [],
+  };
+}
+
+function renderPanel(
+  node: MessageBindingNode,
+  { messages = ['created'], activeMessageKey = '', jsonSamplesDepth = 2 } = {},
+) {
+  const store = createStore();
+  store.set(globalStoreAtom, {
+    items: [channelItem(ITEM_ID, messages)],
+    store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
+    options: { specType: 'asyncapi', downloadUrls: [], jsonSamplesDepth } as ApiDocsOptions,
+  });
+  store.set(itemStoreAtom(ITEM_ID), { activeMessageKey });
+  return render(
+    <JotaiProvider store={store}>
+      <ItemIdContext.Provider value={ITEM_ID}>
+        <MessageBindingPanelItem node={node} />
+      </ItemIdContext.Provider>
+    </JotaiProvider>,
   );
 }
 
+const KAFKA_BINDING: MessageBindingData = {
+  bindingKey: 'kafka',
+  keySchemaId: 'schema.messageKey',
+  bindingValue: {
+    schemaIdLocation: 'header',
+    schemaIdPayloadEncoding: 'base64',
+    schemaLookupStrategy: 'TopicIdStrategy',
+    bindingVersion: '0.5.0',
+  },
+};
+
 describe('MessageBindingPanelItem', () => {
   it('renders kafka-specific binding details and key schema', () => {
-    mocks.useAtomValue.mockImplementation((atom: unknown) => {
-      if (atom === mocks.globalOptionsAtom) {
-        return { jsonSamplesDepth: 2 };
-      }
-      if (atom === mocks.activeMessageKeyAtom) {
-        return 'non-existing-key';
-      }
-      return undefined;
-    });
-
-    const node = {
-      kind: panelKind.MESSAGE_BINDING,
-      title: 'Message bindings',
-      children: [
-        {
-          kind: panelKind.MESSAGE_BINDING,
-          bindingsByMessageKey: {
-            created: {
-              bindingKey: 'kafka',
-              keySchemaId: 'schema.messageKey',
-              bindingValue: {
-                schemaIdLocation: 'header',
-                schemaIdPayloadEncoding: 'base64',
-                schemaLookupStrategy: 'TopicIdStrategy',
-                bindingVersion: '0.5.0',
-              },
-            },
-          },
-        },
-      ],
-    } as MessageBindingNode;
-
-    renderWithContext(node);
+    renderPanel(bindingNode({ created: KAFKA_BINDING }));
 
     expect(screen.getByTestId('panel-message-bindings')).toBeInTheDocument();
     expect(screen.getByText('Schema ID Location')).toBeInTheDocument();
@@ -102,36 +97,15 @@ describe('MessageBindingPanelItem', () => {
   });
 
   it('renders JSON binding and omits bindingVersion', () => {
-    mocks.useAtomValue.mockImplementation((atom: unknown) => {
-      if (atom === mocks.globalOptionsAtom) {
-        return { jsonSamplesDepth: 4 };
-      }
-      if (atom === mocks.activeMessageKeyAtom) {
-        return 'created';
-      }
-      return undefined;
-    });
-
-    const node = {
-      kind: panelKind.MESSAGE_BINDING,
-      title: 'Message bindings',
-      children: [
-        {
-          kind: panelKind.MESSAGE_BINDING,
-          bindingsByMessageKey: {
-            created: {
-              bindingKey: 'amqp',
-              bindingValue: {
-                contentEncoding: 'gzip',
-                bindingVersion: '0.2.0',
-              },
-            },
-          },
+    renderPanel(
+      bindingNode({
+        created: {
+          bindingKey: 'amqp',
+          bindingValue: { contentEncoding: 'gzip', bindingVersion: '0.2.0' },
         },
-      ],
-    } as MessageBindingNode;
-
-    renderWithContext(node);
+      }),
+      { activeMessageKey: 'created', jsonSamplesDepth: 4 },
+    );
 
     expect(screen.getByTestId('panel-message-bindings')).toBeInTheDocument();
     expect(screen.getByTestId('json-viewer')).toHaveTextContent('{"contentEncoding":"gzip"}');
@@ -142,56 +116,26 @@ describe('MessageBindingPanelItem', () => {
   });
 
   it('renders an empty panel when there is no binding child item', () => {
-    mocks.useAtomValue.mockImplementation((atom: unknown) => {
-      if (atom === mocks.globalOptionsAtom) {
-        return { jsonSamplesDepth: 1 };
-      }
-      if (atom === mocks.activeMessageKeyAtom) {
-        return undefined;
-      }
-      return undefined;
-    });
-
-    const node = {
-      kind: panelKind.MESSAGE_BINDING,
-      title: 'Message bindings',
-      children: [],
-    } as unknown as MessageBindingNode;
-
-    renderWithContext(node);
+    renderPanel(bindingNode());
 
     expect(screen.getByTestId('panel-message-bindings')).toBeInTheDocument();
     expect(mocks.schemaView).not.toHaveBeenCalled();
     expect(mocks.jsonViewer).not.toHaveBeenCalled();
   });
 
-  it('renders nothing when no active binding can be resolved', () => {
-    mocks.useAtomValue.mockImplementation((atom: unknown) => {
-      if (atom === mocks.globalOptionsAtom) {
-        return { jsonSamplesDepth: 1 };
-      }
-      if (atom === mocks.activeMessageKeyAtom) {
-        return undefined;
-      }
-      return undefined;
+  it('renders nothing while the first message, shown by default, has no binding', () => {
+    const { container } = renderPanel(bindingNode({ updated: KAFKA_BINDING }), {
+      messages: ['created', 'updated'],
     });
 
-    const node = {
-      kind: panelKind.MESSAGE_BINDING,
-      title: 'Message bindings',
-      children: [
-        {
-          kind: panelKind.MESSAGE_BINDING,
-          bindingsByMessageKey: {},
-        },
-      ],
-    } as MessageBindingNode;
+    expect(container.firstChild).toBeNull();
+  });
 
-    const { container } = render(
-      <ItemIdContext.Provider value="item-1">
-        <MessageBindingPanelItem node={node} />
-      </ItemIdContext.Provider>,
-    );
+  it('renders nothing for a selected message without a binding instead of another message binding', () => {
+    const { container } = renderPanel(bindingNode({ created: KAFKA_BINDING }), {
+      messages: ['created', 'deleted'],
+      activeMessageKey: 'deleted',
+    });
 
     expect(container.firstChild).toBeNull();
   });

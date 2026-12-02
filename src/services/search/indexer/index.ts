@@ -1,7 +1,13 @@
 import { hasRbacScope, rbacProp, readRbacScope } from '../../../adapters/rbac.js';
 
 import type { OperationParameter } from '@redocly/theme/core/openapi';
-import type { ApiItem, ApiStore, ExampleEntry, SchemaEntry } from '../../../types/store.js';
+import type {
+  ApiItem,
+  ApiStore,
+  ExampleEntry,
+  SchemaEntry,
+  SecuritySchemeEntry,
+} from '../../../types/store.js';
 import type { GraphqlStoreMeta } from '../../../types/graphql-store.js';
 import type { ContentNode } from '../../../types/content.js';
 import type { SearchDocument } from '../types.js';
@@ -12,6 +18,8 @@ import { nodeTypes, contentType, itemVariant } from '../../../types/common.js';
 import { kindOfContent } from '../../../utils/routeKind.js';
 import { extractFullText } from '../../../adapters/utils/markdoc.js';
 import { toElementId } from '../../../utils/url.js';
+import { deepLinkBuilder } from '../../../utils/deep-link.js';
+import { formatEachStringOnce } from './context.js';
 import { SchemaWalker } from './schema-walker.js';
 import { extractText } from './text.js';
 import {
@@ -33,11 +41,16 @@ export type SearchIndexerOptions = {
   /**
    * Schema rows need `schemaStore` and `document`; example rows (the example selector labels)
    * need `exampleStore`; GraphQL operation arguments resolve through the root types
-   * `graphqlMeta` names. Rows whose input is missing are skipped.
+   * `graphqlMeta` names; security rows take the scheme details from `securitySchemeStore`.
+   * Rows whose input is missing are skipped. Without a `document`, a field that references a
+   * schema of the `schemaStore` still gets a row on the page of its schema, without its fields.
    */
-  store?: Partial<Pick<ApiStore, 'schemaStore' | 'exampleStore' | 'graphqlMeta'>>;
+  store?: Partial<
+    Pick<ApiStore, 'schemaStore' | 'exampleStore' | 'graphqlMeta' | 'securitySchemeStore'>
+  >;
   /** The bundled description. */
   document?: Record<string, unknown>;
+  /** Called once per distinct description string for one indexer; its text is reused for that string. */
   formatDescription?: DescriptionFormatter;
 };
 
@@ -48,15 +61,17 @@ export class ApiDocsSearchIndexer {
   #formatDescription: DescriptionFormatter;
   #exampleStore: Record<string, ExampleEntry> | undefined;
   #graphqlMeta: GraphqlStoreMeta | undefined;
+  #securitySchemeStore: Record<string, SecuritySchemeEntry> | undefined;
   #walker: SchemaWalker;
 
   constructor({ basePath, store, document, formatDescription }: SearchIndexerOptions) {
     this.#basePath = basePath;
     this.#schemaStore = store?.schemaStore;
     this.#document = document;
-    this.#formatDescription = formatDescription ?? extractFullText;
+    this.#formatDescription = formatEachStringOnce(formatDescription ?? extractFullText);
     this.#exampleStore = store?.exampleStore;
     this.#graphqlMeta = store?.graphqlMeta;
+    this.#securitySchemeStore = store?.securitySchemeStore;
     this.#walker = new SchemaWalker({
       schemaStore: this.#schemaStore,
       document,
@@ -111,6 +126,7 @@ export class ApiDocsSearchIndexer {
   #context(slug: string, isOverview: boolean): ExtractContext {
     return {
       slug,
+      link: deepLinkBuilder(slug),
       scope: {},
       paramsMap: {},
       visited: new Set<string>(),
@@ -120,6 +136,7 @@ export class ApiDocsSearchIndexer {
       exampleStore: this.#exampleStore,
       schemaStore: this.#schemaStore,
       graphqlMeta: this.#graphqlMeta,
+      securitySchemeStore: this.#securitySchemeStore,
       isOverview,
     };
   }
@@ -140,7 +157,7 @@ export class ApiDocsSearchIndexer {
     if (isSchemaDefinition) {
       const page = extractSchemaPageFields(schemaName, this.#schemaStore, ctx);
       parameters = [...parameters, ...page.parameters];
-      if (page.description) {
+      if (page.description && !text.includes(page.description)) {
         text = [text, page.description].filter(Boolean).join(' ');
       }
     }
@@ -192,7 +209,10 @@ export class ApiDocsSearchIndexer {
           for (const extractor of extractorsFor(itemNode)) extractor.extract(itemNode, scoped);
         } else if (node.nodeType === nodeTypes.MARKDOC) {
           extractHeadingSections(node.content, scoped);
-        } else if (node.nodeType === nodeTypes.SECURITY) {
+        } else if (
+          node.nodeType === nodeTypes.SECURITY ||
+          node.nodeType === nodeTypes.SECURITY_REFS
+        ) {
           extractSecurityRows(node, scoped);
         } else if (node.nodeType === nodeTypes.INFO_METADATA) {
           extractInfoMetadataRows(node, scoped);

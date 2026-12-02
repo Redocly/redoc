@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-import { asString, tryDecodeURIComponent } from '../string.js';
+import { asString, sanitizeItemId, tryDecodeURIComponent } from '../string.js';
 
 describe('asString', () => {
   it('keeps non-empty strings', () => {
@@ -51,5 +51,15 @@ describe('tryDecodeURIComponent', () => {
   it('decodes the rest of a string around a lone percent sign', () => {
     expect(tryDecodeURIComponent('/other/50%%20off')).toBe('/other/50% off');
     expect(tryDecodeURIComponent('/other/50%off')).toBe('/other/50%off');
+  });
+});
+
+describe('sanitizeItemId', () => {
+  it('replaces hash symbols and lowercases', () => {
+    expect(sanitizeItemId('Schema#Pet')).toBe('schema_pet');
+  });
+
+  it('percent-encodes backslashes', () => {
+    expect(sanitizeItemId('Pets\\Get#One')).toBe('pets%5Cget_one');
   });
 });

@@ -44,6 +44,7 @@ export type PanelNode =
 export type ContainerNode = {
   nodeType: typeof nodeTypes.CONTAINER;
   panels?: PanelNode[];
+  fullWidth?: boolean;
   children: ContentNode[];
 };
 
@@ -83,6 +84,7 @@ export type ParameterData = {
   in?: string;
   style?: string;
   explode?: boolean;
+  serializationMime?: string;
   schemaId: string;
   description?: string | Node | Node[];
   required?: boolean;
@@ -191,10 +193,25 @@ export type SecurityRequirementDetail = {
   schemes: SecuritySchemeDetail[];
 };
 
-export type SecurityNode = {
+/** A `securitySchemeStore` key and the scopes one requirement asks of that scheme. */
+export type SecuritySchemeRef = {
+  id: string;
+  scopes?: string[];
+};
+
+/** Each scheme copied in full, for schemes that are not in `securitySchemeStore`. */
+export type InlineSecurityNode = {
   nodeType: typeof nodeTypes.SECURITY;
   requirements: SecurityRequirementDetail[];
 };
+
+/** Each scheme as a reference to its `securitySchemeStore` entry. */
+export type SecurityRefsNode = {
+  nodeType: typeof nodeTypes.SECURITY_REFS;
+  requirements: Array<{ schemes: SecuritySchemeRef[] }>;
+};
+
+export type SecurityNode = InlineSecurityNode | SecurityRefsNode;
 
 export type MarkdocNode = {
   nodeType: typeof nodeTypes.MARKDOC;
@@ -342,6 +359,7 @@ export type ConnectMcpButtonPanelItem = {
   title?: string;
   titleTranslationKey?: string;
   mcpUrl: string;
+  mcpServerName?: string;
   actions: string[];
 };
 
@@ -411,6 +429,7 @@ export type CodeSamplePanelItem = BaseExamplePanelItem & {
   source: CodeSampleSource;
   definitionSamples?: DefinitionCodeSample[];
   isWebhook?: boolean;
+  /** Only when the operation declares its own servers; otherwise `ApiStore.servers` apply, except to a webhook. */
   servers?: {
     url: string;
     name?: string;
@@ -430,6 +449,9 @@ export type ResponseExamplesPanelItem = BaseExamplePanelItem & {
   isEvent?: boolean;
   hideHeaderTitle?: boolean;
   panelLabel?: string;
+  path?: string;
+  httpVerb?: string;
+  summary?: string;
 };
 
 export type GraphQLQueryPanelItem = BaseExamplePanelItem & {
@@ -554,6 +576,9 @@ export type MediaTypeContent = {
   schemaId?: string;
   exampleIds?: string[];
   encoding?: Record<string, FormFieldEncoding>;
+  prefixEncoding?: FormFieldEncoding[];
+  itemEncoding?: FormFieldEncoding;
+  isItemSchema?: boolean;
 };
 
 export type ResponseCodeEntry = {

@@ -2,18 +2,20 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createStore } from 'jotai';
 import '@testing-library/jest-dom/vitest';
+import { createThemeHooksStub } from '@redocly/theme/testing';
 
 import type { CallbackPayloadPanelItem } from '../../../../types/content.js';
 import type { OpenAPIDefinition } from '../../../../types/openapi.js';
 import type { Fixture } from '../../../__tests__/harness.js';
 
+import { activeMediaTypeAtom } from '../../../../jotai/app.js';
 import { itemStoreAtom } from '../../../../jotai/itemStore.js';
 import { findNodes, openApiFixture, renderWithFixture } from '../../../__tests__/harness.js';
 import { CallbackPayloadItem } from '../CallbackPayloadItem.js';
 
 vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  ...(await import('../../../__tests__/themeHooksMock.js')).themeHooksMock(),
+  useThemeHooks: () => createThemeHooksStub(),
 }));
 
 const ITEM_ID = 'test/item';
@@ -75,6 +77,7 @@ afterEach(() => {
 
 function renderItem(selected?: string) {
   const store = createStore();
+  store.set(activeMediaTypeAtom, 'application/json');
   if (selected) store.set(itemStoreAtom(ITEM_ID), { selectedCallback: selected });
   return renderWithFixture(<CallbackPayloadItem node={node} />, fixture, {
     itemId: ITEM_ID,
@@ -136,5 +139,21 @@ describe('CallbackPayloadItem', () => {
     expect(within(container).getByRole('button', { name: 'Example' })).toHaveTextContent(
       'Xml first',
     );
+  });
+
+  it('restores the picked example after switching media type and back', () => {
+    const { container } = renderItem(node.callbackName);
+    pick(screen.getByRole('button', { name: 'Example' }), 'Failure');
+    pick(screen.getByRole('button', { name: 'Payload media type' }), 'application/xml');
+    pick(screen.getByRole('button', { name: 'Payload media type' }), 'application/json');
+
+    expect(container).toHaveTextContent('job-failed');
+  });
+
+  it('keeps its pick out of the shared example selection of the operation', () => {
+    const { jotaiStore } = renderItem(node.callbackName);
+    pick(screen.getByRole('button', { name: 'Example' }), 'Failure');
+
+    expect(jotaiStore.get(itemStoreAtom(ITEM_ID)).activeExampleKey).toBe('');
   });
 });

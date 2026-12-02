@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 
 import type { ReactElement } from 'react';
 
-import { isMarkdocAst } from '../../adapters/utils/markdoc.js';
+import { isMarkdocAst, isRenderableTree } from '../../adapters/utils/markdoc.js';
 import { useMarkdownAdapter } from '../../contexts/markdownAdapter.js';
 
 export type MarkdownProps = {
@@ -26,7 +26,7 @@ function MarkdownComponent({ source }: MarkdownProps): ReactElement {
 function toMarkdownSource(source: unknown): unknown {
   if (typeof source === 'number' || typeof source === 'boolean') return String(source);
   if (typeof source !== 'object' || source === null) return source;
-  return isMarkdocAst(source) ? source : UNRENDERABLE;
+  return isMarkdocAst(source) || isRenderableTree(source) ? source : UNRENDERABLE;
 }
 
 export const Markdown = memo(MarkdownComponent);

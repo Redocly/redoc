@@ -25,7 +25,11 @@ const emptyStore = {
   securitySchemeStore: {},
 } as GlobalStoreAtom['store'];
 
-function renderArray(property: PropertyType, fieldParentsName: string[]): RenderResult {
+function renderArray(
+  property: PropertyType,
+  fieldParentsName: string[],
+  showExtensions = false,
+): RenderResult {
   const jotaiStore = createStore();
   const options = normalizeOptions({
     specType: 'openapi',
@@ -33,6 +37,7 @@ function renderArray(property: PropertyType, fieldParentsName: string[]): Render
     metadata: {},
     basePath: '',
     schemasExpansionLevel: 10,
+    showExtensions,
   });
   jotaiStore.set(globalStoreAtom, {
     items: [],
@@ -129,5 +134,31 @@ describe('ArrayRenderer — documented primitive items row', () => {
     expect(getByText('Sibling description for items 111.')).toBeInTheDocument();
     // the tuple example is distributed to the item rows
     expect(getByText('"data.default.owners@opendes.testing.slb.com"')).toBeInTheDocument();
+  });
+});
+
+describe('ArrayRenderer — object items', () => {
+  const property = process({
+    type: 'array',
+    items: {
+      type: 'object',
+      description: 'An article.',
+      'x-cross-validation': 'publishDate < endDate',
+      properties: { title: { type: 'string' } },
+    },
+  });
+
+  it('shows the extensions of an object item with its description when showExtensions is on', () => {
+    const { getByText } = renderArray(property, ['articles'], true);
+
+    expect(getByText('An article.')).toBeInTheDocument();
+    expect(getByText(/^cross-validation:/)).toBeInTheDocument();
+    expect(getByText('publishDate < endDate')).toBeInTheDocument();
+  });
+
+  it('hides the extensions of an object item when showExtensions is off', () => {
+    const { queryByText } = renderArray(property, ['articles']);
+
+    expect(queryByText('publishDate < endDate')).toBeNull();
   });
 });

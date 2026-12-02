@@ -13,7 +13,7 @@ import { schemaKind } from '../../../types/common.js';
 import { isSchemaNode } from '../../../types/schema.js';
 import { encodeJsonPointerSegment } from '../../../utils/refPointer.js';
 import { reportError } from '../../../telemetry/reportError.js';
-import { buildPropertyTree } from '../propertyTreeBuilder.js';
+import { buildPropertyTree, SUBSCHEMA_KEYWORDS } from '../propertyTreeBuilder.js';
 
 function decodeJsonPointerToken(segment: string): string {
   return segment.replace(/~1/g, '/').replace(/~0/g, '~');
@@ -45,6 +45,8 @@ type ResolveState = {
   dependsOnCycleTarget: Map<string, number>;
   // open allOf-cycle target -> results that embed its stub, valid only while it is open
   scopedResults: Map<string, Map<string, unknown>>;
+  // objects being walked; a description object can contain itself
+  openNodes: Set<object>;
 };
 
 function markDependsOnCycleTarget(state: ResolveState, targetDepth: number): void {
@@ -95,6 +97,21 @@ function resolveRefSiblings(node: SchemaNode, state: ResolveState): SchemaNode {
   return siblings;
 }
 
+const combinesWithTarget = (key: string): boolean =>
+  key !== 'discriminator' && SUBSCHEMA_KEYWORDS.has(key);
+
+function applyRefSiblings(target: SchemaNode, siblings: SchemaNode): SchemaNode {
+  const collides = Object.keys(siblings).some((key) => combinesWithTarget(key) && key in target);
+  if (!collides) return { ...target, ...siblings };
+  const combined: SchemaNode = {};
+  const replaceable: SchemaNode = {};
+  for (const [key, value] of Object.entries(target)) {
+    (combinesWithTarget(key) ? combined : replaceable)[key] = value;
+  }
+  const { allOf, ...rest } = siblings;
+  return { ...replaceable, ...rest, allOf: [combined, ...(Array.isArray(allOf) ? allOf : [])] };
+}
+
 function resolveRefs(node: unknown, state: ResolveState, isAllOfPart = false): unknown {
   if (!node || typeof node !== 'object') return node;
   if (Array.isArray(node)) return node.map((item) => resolveRefs(item, state, isAllOfPart));
@@ -128,8 +145,7 @@ function resolveRefs(node: unknown, state: ResolveState, isAllOfPart = false): u
     const reusedResult = cachedResult ?? scopedResult;
     if (isSchemaNode(reusedResult)) {
       const reusedNode: SchemaNode = {
-        ...reusedResult,
-        ...resolveRefSiblings(node, state),
+        ...applyRefSiblings(reusedResult, resolveRefSiblings(node, state)),
         'x-original-ref': ref,
       };
       if (scopedResult !== undefined) reusedNode['x-allof-cycle'] = true;
@@ -152,19 +168,26 @@ function resolveRefs(node: unknown, state: ResolveState, isAllOfPart = false): u
 
     if (isSchemaNode(result)) {
       rememberResult(state, ref, result, cycleTargetDepth);
-      const resolvedNode: SchemaNode = { ...result, ...siblings, 'x-original-ref': ref };
+      const resolvedNode: SchemaNode = {
+        ...applyRefSiblings(result, siblings),
+        'x-original-ref': ref,
+      };
       if (cycleTargetDepth !== undefined) resolvedNode['x-allof-cycle'] = true;
       return stampParentRefs(resolvedNode, state.doc);
     }
     return result;
   }
 
-  return Object.fromEntries(
+  if (state.openNodes.has(node)) return { 'x-circular-ref': true };
+  state.openNodes.add(node);
+  const resolved = Object.fromEntries(
     Object.entries(node).map(([key, value]) => [
       key,
       resolveRefs(value, state, key === 'allOf' && Array.isArray(value)),
     ]),
   );
+  state.openNodes.delete(node);
+  return resolved;
 }
 
 function prepareSchemaNode(
@@ -181,6 +204,7 @@ function prepareSchemaNode(
     resolvedCache,
     dependsOnCycleTarget: new Map(),
     scopedResults: new Map(),
+    openNodes: new Set(),
   });
   // The tree builder renders a `false` node, like a `false` property, as allowing no value.
   if (rawResolved === false) return rawResolved as unknown as SchemaNode;
@@ -290,14 +314,16 @@ export function getImplicitDiscriminatorChildren(
 
 const recursiveRefsCache = new WeakMap<object, ReadonlySet<string>>();
 
-function collectRefs(node: unknown, acc: Set<string>): void {
+function collectRefs(node: unknown, acc: Set<string>, visited = new Set<object>()): void {
+  if (typeof node !== 'object' || node === null || visited.has(node)) return;
+  visited.add(node);
   if (!isSchemaNode(node)) {
-    if (Array.isArray(node)) for (const item of node) collectRefs(item, acc);
+    if (Array.isArray(node)) for (const item of node) collectRefs(item, acc, visited);
     return;
   }
   for (const [key, value] of Object.entries(node)) {
     if (key === '$ref' && typeof value === 'string') acc.add(value);
-    else collectRefs(value, acc);
+    else collectRefs(value, acc, visited);
   }
   // `discriminator.mapping` values are refs, but they are not `$ref` keys.
   const discriminator = node.discriminator ?? node['x-discriminator'];

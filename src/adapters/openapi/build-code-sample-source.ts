@@ -2,10 +2,9 @@ import type {
   OpenAPIExample,
   OpenAPIMediaType,
   OpenAPISecurityRequirement,
-  OpenAPIServer,
   OperationInfo,
+  OpenApiStoreContext,
 } from '../../types/openapi.js';
-import type { StoreContext } from '../../types/store.js';
 import {
   type Referenced,
   type SecuritySchemeType,
@@ -21,45 +20,28 @@ import type {
   ServerEntry,
 } from '../../services/code-samples/index.js';
 
-import { isRbacKey, rbacFrom, readRbacScope, rbacProp } from '../rbac.js';
-
-import {
-  registerExample,
-  isRecord,
-  pickRenderableDescription,
-  registerSchema,
-  resolveContent,
-  resolveRef,
-} from '../helpers.js';
+import { isRecord, registerSchema, resolveContent, resolveRef } from '../helpers.js';
 import { isStatusCode } from '../../utils/status-code.js';
+import { usesItemSchema } from '../../utils/media-type.js';
 import { securityRequirements } from './utils/security.js';
 import { encodeJsonPointerSegment } from '../../utils/refPointer.js';
-import { applyIgnoreNamedSchemasDeep } from './utils/applyIgnoreNamedSchemasDeep.js';
-import { pickFormFieldEncoding } from './utils/form-encoding.js';
-import { parameterList, pickOperationServers } from './utils/operation.js';
+import { pickFormFieldEncoding, pickPositionalEncoding } from './utils/form-encoding.js';
+import { registerMediaTypeContent } from './register-media-type-content.js';
+import { parameterList } from './utils/operation.js';
+import { resolveOperationServers, toServerEntry } from './utils/servers.js';
 import {
   hasOpenApiExampleValue,
   resolveOpenApiExampleValue,
 } from './resolve-openapi-example-value.js';
 
-function resolveParamRef(
-  param: Record<string, unknown>,
-  doc: Record<string, unknown>,
-  ignoreNamedSchemas?: Set<string>,
-): Record<string, unknown> {
-  const top = resolveRef(doc, param, ignoreNamedSchemas) ?? param;
-  return applyIgnoreNamedSchemasDeep(top, ignoreNamedSchemas) as Record<string, unknown>;
-}
-
 function pickNamedExampleValue(
   examples: Record<string, unknown> | undefined,
   doc: Record<string, unknown>,
-  ignoreNamedSchemas?: Set<string>,
 ): unknown {
   for (const rawNamedExample of Object.values(examples ?? {})) {
     if (!rawNamedExample || typeof rawNamedExample !== 'object') continue;
     const resolvedNamedExample =
-      resolveRef<OpenAPIExample>(doc, rawNamedExample, ignoreNamedSchemas) ?? rawNamedExample;
+      resolveRef<OpenAPIExample>(doc, rawNamedExample) ?? rawNamedExample;
     if (hasOpenApiExampleValue(resolvedNamedExample)) {
       return resolveOpenApiExampleValue(resolvedNamedExample);
     }
@@ -69,22 +51,16 @@ function pickNamedExampleValue(
 
 export function buildCodeSampleSource(
   operationInfo: OperationInfo,
-  storeCtx: StoreContext,
-  ignoreNamedSchemas?: Set<string>,
+  storeCtx: OpenApiStoreContext,
   isWebhook?: boolean,
   href?: string,
 ): CodeSampleSource {
   const doc = storeCtx?.document ?? {};
   const requirements = securityRequirements(operationInfo.security);
   const opServers = buildOperationServers(operationInfo, doc);
-  const paramsByLocation = buildParametersByLocation(
-    operationInfo,
-    doc,
-    storeCtx,
-    ignoreNamedSchemas,
-  );
+  const paramsByLocation = buildParametersByLocation(operationInfo, doc, storeCtx);
   const security = buildSecurityRequirements(requirements, storeCtx);
-  const requestBodyMap = buildRequestBodyMap(operationInfo, doc, storeCtx, ignoreNamedSchemas);
+  const requestBodyMap = buildRequestBodyMap(operationInfo, doc, storeCtx);
 
   const responsesMap = (operationInfo as Record<string, unknown>).responses;
   const responseCodes = responsesMap ? Object.keys(responsesMap).filter(isStatusCode) : undefined;
@@ -110,28 +86,7 @@ function buildOperationServers(
   operationInfo: OperationInfo,
   doc: Record<string, unknown>,
 ): ServerEntry[] {
-  const documentServers = (doc as { servers?: OpenAPIServer[] }).servers;
-  let mergedServers: OpenAPIServer[] = pickOperationServers(operationInfo.servers, documentServers);
-
-  const opServers: ServerEntry[] = mergedServers.map((s) => {
-    const entry: ServerEntry = {
-      url: s.url,
-      name: s.name,
-      description: typeof s.description === 'string' ? s.description : undefined,
-      variables:
-        s.variables && Object.keys(s.variables).length > 0
-          ? Object.fromEntries(
-              Object.entries(s.variables).map(([k, v]) => [
-                k,
-                { default: v.default, enum: v.enum },
-              ]),
-            )
-          : undefined,
-    };
-    Object.assign(entry, rbacFrom(s));
-    return entry;
-  });
-
+  const opServers = resolveOperationServers(operationInfo.servers, doc).map(toServerEntry);
   return opServers.length > 0 ? opServers : [{ url: '/' }];
 }
 
@@ -166,11 +121,10 @@ function declaresSchemaValue(schema: Record<string, unknown>): boolean {
 function buildParametersByLocation(
   operationInfo: OperationInfo,
   doc: Record<string, unknown>,
-  storeCtx: StoreContext,
-  ignoreNamedSchemas?: Set<string>,
+  storeCtx: OpenApiStoreContext,
 ): CodeSampleSource['parameters'] {
   const rawParams = parameterList(operationInfo.parameters) ?? [];
-  const allParams = rawParams.map((p) => resolveParamRef(p, doc, ignoreNamedSchemas)) as {
+  const allParams = rawParams.map((p) => storeCtx.resolver.parameter(p)) as {
     name?: string;
     in?: string;
     schema?: Record<string, unknown>;
@@ -203,10 +157,7 @@ function buildParametersByLocation(
         ? (paramContent[serializationMime]?.schema as Record<string, unknown> | undefined)
         : param.schema;
 
-    const effectiveSchema =
-      rawEffectiveSchema && typeof rawEffectiveSchema === 'object'
-        ? (resolveRef(doc, rawEffectiveSchema, ignoreNamedSchemas) ?? rawEffectiveSchema)
-        : rawEffectiveSchema;
+    const effectiveSchema = storeCtx.resolver.schema(rawEffectiveSchema);
 
     let schemaId: string | undefined;
     if (effectiveSchema && storeCtx) {
@@ -216,13 +167,13 @@ function buildParametersByLocation(
       });
     }
 
-    const exampleFromNamedExamples = pickNamedExampleValue(param.examples, doc, ignoreNamedSchemas);
+    const exampleFromNamedExamples = pickNamedExampleValue(param.examples, doc);
 
     const mediaType = serializationMime ? paramContent?.[serializationMime] : undefined;
     const exampleFromMediaType =
       mediaType?.example !== undefined
         ? mediaType.example
-        : pickNamedExampleValue(mediaType?.examples, doc, ignoreNamedSchemas);
+        : pickNamedExampleValue(mediaType?.examples, doc);
 
     paramsByLocation[loc].push({
       name: param.name ?? '',
@@ -249,7 +200,7 @@ function buildParametersByLocation(
 
 function buildSecurityRequirements(
   securityArr: OpenAPISecurityRequirement[] | undefined,
-  storeCtx: StoreContext,
+  storeCtx: OpenApiStoreContext,
 ): SecurityRequirement[] {
   const security: SecurityRequirement[] = [];
   if (!securityArr || !storeCtx) return security;
@@ -281,12 +232,11 @@ function buildSecurityRequirements(
 function buildRequestBodyMap(
   operationInfo: OperationInfo,
   doc: Record<string, unknown>,
-  storeCtx: StoreContext,
-  ignoreNamedSchemas?: Set<string>,
+  storeCtx: OpenApiStoreContext,
 ): Record<string, MediaTypeEntry> | undefined {
   const rawRequestBody = operationInfo.requestBody as Record<string, unknown> | undefined;
   const requestBody = rawRequestBody
-    ? (resolveRef(doc, rawRequestBody, ignoreNamedSchemas) ?? rawRequestBody)
+    ? (resolveRef(doc, rawRequestBody) ?? rawRequestBody)
     : undefined;
   const rbContent = resolveContent(doc, requestBody);
 
@@ -294,60 +244,17 @@ function buildRequestBodyMap(
 
   const requestBodyMap: Record<string, MediaTypeEntry> = {};
   for (const [mediaType, content] of Object.entries(rbContent)) {
-    let bodySchemaId: string | undefined;
-    const itemSchemaRaw = (content as { itemSchema?: unknown }).itemSchema;
-    const schemaSource = (content.schema ?? itemSchemaRaw) as Record<string, unknown> | undefined;
-    if (schemaSource) {
-      const resolvedBodySchema = resolveRef(doc, schemaSource, ignoreNamedSchemas) ?? schemaSource;
-      bodySchemaId = registerSchema(storeCtx.schemaStore, storeCtx.hashIndex, {
-        kind: schemaKind.JSON_SCHEMA,
-        data: resolvedBodySchema,
-      });
-    }
-    // Register under the same pointer-derived ids as the panel content walk
-    // (collectExampleIds) so both sides point at one shared store entry.
-    const mediaPointerBase = operationInfo.pointer
-      ? `${operationInfo.pointer}/requestBody/content/${encodeJsonPointerSegment(
-          mediaType,
-        )}`.replace(/^\//, '')
-      : undefined;
-    const exampleIds: string[] = [];
-    if (content.example !== undefined) {
-      exampleIds.push(
-        registerExample(storeCtx.exampleStore, {
-          value: content.example,
-          ...(mediaPointerBase && { id: `${mediaPointerBase}/example` }),
-        }),
-      );
-    }
-    if (content.examples) {
-      const sectionRbac = readRbacScope(content.examples);
-      for (const [exampleName, exVal] of Object.entries(content.examples)) {
-        if (isRbacKey(exampleName)) continue;
-        const resolved = resolveRef<OpenAPIExample>(doc, exVal, ignoreNamedSchemas);
-        if (resolved) {
-          const exampleRbac = readRbacScope(exVal) ?? readRbacScope(resolved) ?? sectionRbac;
-          const id = registerExample(storeCtx.exampleStore, {
-            value: resolveOpenApiExampleValue(resolved),
-            key: exampleName,
-            summary: typeof resolved.summary === 'string' ? resolved.summary : exampleName,
-            description: pickRenderableDescription(resolved.description),
-            externalValue:
-              typeof resolved.externalValue === 'string' ? resolved.externalValue : undefined,
-            ...rbacProp(exampleRbac),
-            ...(mediaPointerBase && {
-              id: `${mediaPointerBase}/examples/${encodeJsonPointerSegment(exampleName)}`,
-            }),
-          });
-          exampleIds.push(id);
-        }
-      }
-    }
     const encoding = pickFormFieldEncoding(mediaType, content.encoding, doc, content.schema);
     requestBodyMap[mediaType] = {
-      schemaId: bodySchemaId,
-      ...(exampleIds.length > 0 && { exampleIds }),
+      ...registerMediaTypeContent(
+        storeCtx,
+        content,
+        operationInfo.pointer &&
+          `${operationInfo.pointer}/requestBody/content/${encodeJsonPointerSegment(mediaType)}`,
+      ),
       ...(encoding && { encoding }),
+      ...pickPositionalEncoding(mediaType, content, doc),
+      ...(usesItemSchema(content) && { isItemSchema: true }),
     };
   }
 

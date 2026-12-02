@@ -33,7 +33,7 @@ export function extractMcpFields(
       ctx.walker.extractSchemaNodeFields(schema as SchemaNode, {
         place,
         paramsMap,
-        slug: ctx.slug,
+        link: ctx.link,
         linkType,
       });
     }

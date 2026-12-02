@@ -11,11 +11,12 @@ import type { ApiDocsOptions } from '../../types/options.js';
 
 import { contentType } from '../../types/common.js';
 import { globalStoreAtom } from '../../jotai/store.js';
-import { buildRouteIndex } from '../../utils/routing.js';
+import { buildApiDocsRouteIndex } from '../../utils/routing.js';
+import { makeLinkItem } from '../../utils/__tests__/routing.utils.js';
 import { useApiDocsScroll } from '../useApiDocsScroll.js';
 
 vi.mock('@redocly/theme/core/openapi', async (importOriginal) => {
-  const actual = (await importOriginal()) as Record<string, unknown>;
+  const actual = await importOriginal<Record<string, unknown>>();
   return { ...actual, IS_BROWSER: true };
 });
 
@@ -24,15 +25,20 @@ const { navigateSpy } = vi.hoisted(() => ({ navigateSpy: vi.fn() }));
 // AND performs the real navigation, so tests can exercise genuine location
 // changes (a same-path navigation must still produce a new location.key).
 vi.mock('react-router', async (importOriginal) => {
-  const actual = (await importOriginal()) as typeof ReactRouterDom;
+  const actual = await importOriginal<typeof ReactRouterDom>();
+  const { useCallback } = await import('react');
   return {
     ...actual,
+    // Stable across renders, like the real navigate.
     useNavigate: (): ReturnType<typeof actual.useNavigate> => {
       const realNavigate = actual.useNavigate();
-      return (...args: unknown[]) => {
-        navigateSpy(...args);
-        (realNavigate as (...navigateArgs: unknown[]) => void)(...args);
-      };
+      return useCallback(
+        (...args: unknown[]) => {
+          navigateSpy(...args);
+          (realNavigate as (...navigateArgs: unknown[]) => void)(...args);
+        },
+        [realNavigate],
+      ) as ReturnType<typeof actual.useNavigate>;
     },
   };
 });
@@ -73,7 +79,12 @@ function renderUseApiDocsScroll(opts: RenderOpts = {}) {
   // An overview leads the page, so by default the active route is not its first section.
   const routes =
     opts.routes ?? (activeRoute ? [makeRoute({ path: '/overview' }), activeRoute] : []);
-  const routeIndex = buildRouteIndex(routes, [], routingBasePath);
+  const buildIndex = () =>
+    buildApiDocsRouteIndex(
+      routes.map(({ path, label, content, previousPath }) =>
+        Object.assign(makeLinkItem(path, label, content), { previousRouteSlug: previousPath }),
+      ),
+    );
 
   const store = createStore();
   store.set(globalStoreAtom, {
@@ -88,13 +99,14 @@ function renderUseApiDocsScroll(opts: RenderOpts = {}) {
     </JotaiProvider>
   );
 
-  return renderHook(
-    () => {
+  const rendered = renderHook(
+    ({ routeIndex }) => {
       useApiDocsScroll({ activeRoute, routeIndex, basePath: routingBasePath });
       return useNavigate();
     },
-    { wrapper },
+    { wrapper, initialProps: { routeIndex: buildIndex() } },
   );
+  return { ...rendered, rebuild: () => rendered.rerender({ routeIndex: buildIndex() }) };
 }
 
 describe('useApiDocsScroll', () => {
@@ -178,6 +190,29 @@ describe('useApiDocsScroll', () => {
 
       expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
       expect(scrollToSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not jump to the top when a rebuild brings the same routes', () => {
+      const activeRoute = makeRoute({ path: '/section/pets' });
+      const { rebuild } = renderUseApiDocsScroll({ activeRoute, routes: [activeRoute] });
+      expect(scrollToSpy).toHaveBeenCalledTimes(1);
+
+      rebuild();
+
+      expect(scrollToSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not re-anchor the active section when a rebuild brings the same routes', () => {
+      const { el, scrollIntoViewSpy } = makeElementWithScrollSpy();
+      querySelectorSpy.mockImplementation((selector: string) =>
+        selector === '[data-section-id="/pets"]' ? el : null,
+      );
+      const { rebuild } = renderUseApiDocsScroll();
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+
+      rebuild();
+
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
     });
 
     it('skips the section lookup when no active route is matched', () => {
@@ -814,6 +849,39 @@ describe('useApiDocsScroll', () => {
 
       expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
       expect(navigateSpy).not.toHaveBeenCalled();
+    });
+
+    describe('a link built while an operation id kept its `#`', () => {
+      const operationRoute = makeRoute({ path: '/docs/accounts/accounts_getaccount' });
+
+      it('redirects when the path before the `#` names no route', () => {
+        renderUseApiDocsScroll({
+          routingBasePath: '/docs',
+          initialEntries: ['/docs/accounts/accounts#getaccount'],
+          activeRoute: undefined,
+          routes: [makeRoute({ path: '/docs/accounts' }), operationRoute],
+        });
+
+        expect(navigateSpy).toHaveBeenCalledWith('/docs/accounts/accounts_getaccount', {
+          replace: true,
+        });
+      });
+
+      it('redirects when the path before the `#` names another route', () => {
+        getElementByIdSpy.mockReturnValue(null);
+        const otherRoute = makeRoute({ path: '/docs/accounts/accounts' });
+
+        renderUseApiDocsScroll({
+          routingBasePath: '/docs',
+          initialEntries: ['/docs/accounts/accounts#getaccount'],
+          activeRoute: otherRoute,
+          routes: [otherRoute, operationRoute],
+        });
+
+        expect(navigateSpy).toHaveBeenCalledWith('/docs/accounts/accounts_getaccount', {
+          replace: true,
+        });
+      });
     });
 
     describe('under a hash router, where the legacy fragment arrives as the path', () => {

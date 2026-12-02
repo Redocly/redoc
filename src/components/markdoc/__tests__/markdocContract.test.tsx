@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen } from '@testing-library/react';
 import markdoc from '@redocly/markdoc';
 import '@testing-library/jest-dom/vitest';
+import { createThemeHooksStub } from '@redocly/theme/testing';
 
 import type { Tag } from '@redocly/markdoc';
 import type { ComponentType } from 'react';
@@ -15,7 +16,7 @@ import { options, renderWithFixture } from '../../__tests__/harness.js';
 
 vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  ...(await import('../../__tests__/themeHooksMock.js')).themeHooksMock(),
+  useThemeHooks: () => createThemeHooksStub(),
 }));
 
 afterEach(() => {

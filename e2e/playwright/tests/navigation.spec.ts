@@ -70,14 +70,14 @@ test.describe('Navigation (OpenAPI)', () => {
 test.describe('Navigation (GraphQL)', () => {
   let apiDocs: ApiDocsPage;
 
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(({ page }) => {
     apiDocs = new ApiDocsPage(page);
-
-    await page.goto('/');
-    await apiDocs.waitForPageLoad();
   });
 
-  test('should display basic navigation structure', async () => {
+  test('should display basic navigation structure', async ({ page }) => {
+    await page.goto('/');
+    await apiDocs.waitForPageLoad();
+
     const menu = await apiDocs.getMainLeftMenu();
     await expect(menu).toBeVisible();
 

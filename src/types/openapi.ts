@@ -225,6 +225,8 @@ export type OpenAPIMediaType = {
   example?: unknown;
   examples?: { [name: string]: Referenced<OpenAPIExample> };
   encoding?: { [field: string]: OpenAPIEncoding };
+  prefixEncoding?: OpenAPIEncoding[];
+  itemEncoding?: OpenAPIEncoding;
 };
 
 export type OpenAPIEncoding = {
@@ -233,6 +235,9 @@ export type OpenAPIEncoding = {
   style?: OpenAPIParameterStyle;
   explode?: boolean;
   allowReserved?: boolean;
+  encoding?: { [field: string]: OpenAPIEncoding };
+  prefixEncoding?: OpenAPIEncoding[];
+  itemEncoding?: OpenAPIEncoding;
 };
 
 export const parameterLocation = {
@@ -516,10 +521,25 @@ export type OpenApiBuildContext = {
   basePath: string;
   tagsMap: Map<string, TagData>;
   collectedTagOrder: string[];
-  storeCtx: StoreContext;
+  schemaNamesByTag: Map<string, string[]>;
+  storeCtx: OpenApiStoreContext;
   badgeTags: OpenAPITag[];
   processContent: boolean;
 };
+
+/** Local `$ref` resolution in one OpenAPI document under its `ignoreNamedSchemas` policy. */
+export type OpenApiResolver = {
+  /**
+   * The schema with its top-level `$ref` resolved, and every ref to a hidden component schema, at
+   * any depth, replaced by `{ type: 'object', title: <name> }`. `undefined` when `value` is not an
+   * object; a broken ref, or a ref to a target that is not an object, is returned as written.
+   */
+  schema(value: unknown): Record<string, unknown> | undefined;
+  /** The parameter with its `$ref` resolved, `$ref` siblings overriding the target, and hidden schemas replaced at any depth. */
+  parameter(value: Record<string, unknown>): Record<string, unknown>;
+};
+
+export type OpenApiStoreContext = StoreContext & { resolver: OpenApiResolver };
 
 export type Language = {
   key: string;

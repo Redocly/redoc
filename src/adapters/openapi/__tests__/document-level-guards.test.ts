@@ -21,6 +21,14 @@ function navItems(items: unknown, label: string): Array<Record<string, unknown>>
   return labelled(items, label).filter((item) => 'content' in item);
 }
 
+/** Every object in `value` with this `kind`. */
+function withKind(value: unknown, kind: string): Array<Record<string, unknown>> {
+  if (!value || typeof value !== 'object') return [];
+  const own =
+    (value as Record<string, unknown>).kind === kind ? [value as Record<string, unknown>] : [];
+  return own.concat(Object.values(value).flatMap((child) => withKind(child, kind)));
+}
+
 describe('a wrong-typed value read while the document is indexed', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -184,5 +192,18 @@ describe('a wrong-typed value read while the document is indexed', () => {
     expect(navItems(items, 'summarize').length).toBe(1);
     expect(navItems(items, 'No name')).toEqual([]);
     expect(store.buildErrors).toBeUndefined();
+  });
+
+  it('names the x-mcp Connect server after an info.title that is not a string', async () => {
+    const { items } = await load({
+      openapi: '3.1.0',
+      info: { title: 2024, version: '1' },
+      'x-mcp': { protocolVersion: '2025-06-18', servers: [{ url: 'https://mcp.example.com/mcp' }] },
+      paths: {},
+    });
+
+    expect(withKind(items, 'connect-mcp-button')).toEqual([
+      expect.objectContaining({ mcpUrl: 'https://mcp.example.com/mcp', mcpServerName: '2024' }),
+    ]);
   });
 });

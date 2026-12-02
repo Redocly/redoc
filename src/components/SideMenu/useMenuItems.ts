@@ -31,7 +31,7 @@ export function useMenuItems({ items }: UseMenuItemsInput): MenuItemState[] {
   const cacheRef = useRef<WeakMap<ApiItem, MenuItemState>>(new WeakMap());
 
   return useMemo(() => {
-    const routePath = routeIndex && resolveRouteByPathname(routeIndex, pathname)?.path;
+    const routePath = resolveRouteByPathname(routeIndex, pathname)?.path;
     const activePath = tryDecodeURIComponent(
       activeScrollSection ?? routePath ?? pathname,
     ).toLowerCase();

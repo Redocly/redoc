@@ -1,12 +1,19 @@
-import { useCallback, useContext, useMemo } from 'react';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useCallback, useContext, useMemo, useState } from 'react';
+import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
 
 import type {
   CallbackPayloadPanelItem,
   CodeSamplePanelItem,
+  MediaTypeContent,
   PayloadExamplesPanelItem,
+  ResponseCodeEntry,
+  ResponseExamplesPanelItem,
 } from '../../../types/content.js';
+import type { ExampleEntry } from '../../../types/store.js';
 import type { VariantSection } from '../../../jotai/itemStore.js';
+
+import { panelKind } from '../../../types/common.js';
+import { findExampleIdByKey } from '../../../services/code-samples/example-key.js';
 import {
   type SchemaVariantAxis,
   findSchemaVariantLeaves,
@@ -26,8 +33,17 @@ import {
   itemStoreFieldAtom,
 } from '../../../jotai/itemStore.js';
 import { ItemIdContext } from '../../../hooks/useDeepLinkSection.js';
+import {
+  useActiveResponseCode,
+  useExampleEntries,
+  useExampleKeyFromHash,
+  usePanelMessageKey,
+  useResolvedExamples,
+} from '../../ItemContent/hooks.js';
 import { activeMediaTypeAtom } from '../../../jotai/app.js';
 import { isSequentialMediaType } from '../../../utils/media-type.js';
+
+const NO_KEYS: readonly string[] = [];
 
 export type SchemaVariantSelection = {
   options: { key: string; label: string }[];
@@ -37,59 +53,252 @@ export type SchemaVariantSelection = {
   optionMeta: Array<{ isDefaultMapping?: boolean; isDeprecated?: boolean }>;
 };
 
-export function useMediaTypeContent(
-  node: PayloadExamplesPanelItem | CodeSamplePanelItem | CallbackPayloadPanelItem,
-) {
-  const [globalMediaType, setGlobalMediaType] = useAtom(activeMediaTypeAtom);
+export type ExamplePanelNode =
+  | PayloadExamplesPanelItem
+  | CodeSamplePanelItem
+  | CallbackPayloadPanelItem
+  | ResponseExamplesPanelItem;
+
+export type ExamplePanel = {
+  mediaTypes: string[];
+  activeMediaType: string | undefined;
+  selectMediaType: (mediaType: string) => void;
+  /** Content of the active media type; undefined when the node lists none. */
+  content: MediaTypeContent | undefined;
+  schemaId: string | undefined;
+  /** Ids present in the example store, in spec order. */
+  exampleIds: string[] | undefined;
+  /** The schema the generated sample is built from. */
+  samplingSchemaId: string | undefined;
+  /** Undefined when the content has explicit examples or its schema has no variants. */
+  variantSelection: SchemaVariantSelection | undefined;
+  /** One per example id, or the single generated sample. */
+  samples: unknown[];
+  selectedIdx: number;
+  selectExample: (idx: number) => void;
+  selectedExample: ExampleEntry | undefined;
+  payload: unknown;
+  /** The response code shown by a response panel; undefined for other panels. */
+  responseCode: string | undefined;
+  isMessageWithoutPayload: boolean;
+};
+
+type ContentSource = {
+  mediaTypeSchemas?: Record<string, MediaTypeContent>;
+  mediaTypes?: string[];
+  schemaId?: string;
+  exampleIds?: string[];
+};
+
+// The response code (and media type) whose examples contain `key`.
+function findKeyedExample(
+  responseCodes: ResponseCodeEntry[] | undefined,
+  key: string | undefined,
+  exampleStore: Record<string, ExampleEntry>,
+): { code: string; mediaType?: string } | undefined {
+  if (key === undefined || !responseCodes?.length) return undefined;
+  const resolve = (id: string): ExampleEntry | undefined => exampleStore[id];
+  for (const entry of responseCodes) {
+    for (const [mediaType, content] of Object.entries(entry.mediaTypeContent ?? {})) {
+      if (findExampleIdByKey(content.exampleIds, key, resolve)) {
+        return { code: entry.code, mediaType };
+      }
+    }
+    if (findExampleIdByKey(entry.exampleIds, key, resolve)) {
+      return { code: entry.code };
+    }
+  }
+  return undefined;
+}
+
+function variantSectionOf(
+  node: ExamplePanelNode,
+  responseCode: string | undefined,
+  schemaId: string | undefined,
+): VariantSection | undefined {
+  switch (node.kind) {
+    case panelKind.RESPONSE:
+      return { t: 'response', c: responseCode, schemaId };
+    case panelKind.CODE_SAMPLE:
+      return { t: 'request', schemaId };
+    case panelKind.CALLBACK_PAYLOAD:
+      return { t: 'request', cb: node.callbackName, schemaId };
+    default:
+      return undefined;
+  }
+}
+
+const NO_SHARED_KEY_ATOM = atom('');
+
+function sampleContextOf(node: ExamplePanelNode): 'request' | 'response' | undefined {
+  switch (node.kind) {
+    case panelKind.RESPONSE:
+      return node.isEvent ? 'request' : 'response';
+    case panelKind.CODE_SAMPLE:
+      return node.isWebhook ? 'response' : 'request';
+    case panelKind.CALLBACK_PAYLOAD:
+      return 'response';
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Media type, content, sampling and example selection of one example panel.
+ * Request code samples and responses share the item's `activeExampleKey`;
+ * payload and callback panels keep their pick to themselves.
+ */
+export function useExamplePanel(node: ExamplePanelNode): ExamplePanel {
   const itemId = useContext(ItemIdContext) ?? '';
-  const activeMessageKey = useAtomValue(
-    useMemo(() => itemStoreFieldAtom({ itemId, key: 'activeMessageKey' }), [itemId]),
-  );
-  const mediaTypeSchemas = node.mediaTypeSchemas;
-  // Filtered serializations only (SSR pruned restricted keys from mediaTypeSchemas).
-  const mediaTypes = mediaTypeSchemas ? Object.keys(mediaTypeSchemas) : (node.mediaTypes ?? []);
-
-  const activeMediaType =
-    globalMediaType && mediaTypes.includes(globalMediaType) ? globalMediaType : mediaTypes[0];
-
-  const activeContent = mediaTypeSchemas?.[activeMediaType ?? ''];
-  const messagesByKey = 'messagesByKey' in node ? node.messagesByKey : undefined;
-  const resolvedMessageKey =
-    activeMessageKey || (messagesByKey ? Object.keys(messagesByKey)[0] : undefined);
-  const activeMessageContent =
-    messagesByKey && resolvedMessageKey ? messagesByKey[resolvedMessageKey] : undefined;
-  const hasResolvedMessage = !!activeMessageContent;
-
-  const effectiveSchemaId =
-    activeContent?.schemaId ?? (hasResolvedMessage ? activeMessageContent.schemaId : node.schemaId);
   const exampleStore = useAtomValue(exampleStoreAtom);
-  const rawExampleIds =
-    activeContent?.exampleIds ??
-    (hasResolvedMessage
-      ? activeMessageContent?.exampleIds
-      : 'exampleIds' in node
-        ? node.exampleIds
-        : undefined);
+  const sharesSelection = node.kind === panelKind.RESPONSE || node.kind === panelKind.CODE_SAMPLE;
 
-  const effectiveExampleIds = useMemo(
+  const responseCodes = node.kind === panelKind.RESPONSE ? node.responseCodes : undefined;
+  let authoredExampleKey: string | undefined = undefined;
+  const codes = useMemo(() => responseCodes?.map((r) => r.code) ?? NO_KEYS, [responseCodes]);
+  const keyedExample = useMemo(
+    () => findKeyedExample(responseCodes, authoredExampleKey, exampleStore),
+    [responseCodes, authoredExampleKey, exampleStore],
+  );
+  const responseCode = useActiveResponseCode(itemId, codes, keyedExample?.code);
+  // Node-level content is only meaningful on a codeless panel; never let it leak
+  // into a response code that defines no content.
+  const activeResponse = responseCodes?.length
+    ? (responseCodes.find((r) => r.code === responseCode) ?? responseCodes[0])
+    : undefined;
+  const source: ContentSource = activeResponse
+    ? {
+        mediaTypeSchemas: activeResponse.mediaTypeContent,
+        mediaTypes: activeResponse.mediaTypes,
+        schemaId: activeResponse.schemaId,
+        exampleIds: activeResponse.exampleIds,
+      }
+    : node;
+
+  const messagesByKey = 'messagesByKey' in node ? node.messagesByKey : undefined;
+  const panelMessageKeys = useMemo(
+    () => (messagesByKey ? Object.keys(messagesByKey) : NO_KEYS),
+    [messagesByKey],
+  );
+  const activeMessageKey = usePanelMessageKey(itemId, panelMessageKeys);
+  const resolvedMessageKey = messagesByKey ? activeMessageKey : undefined;
+  const message =
+    messagesByKey && resolvedMessageKey ? messagesByKey[resolvedMessageKey] : undefined;
+
+  // Filtered serializations only (SSR pruned restricted keys from mediaTypeSchemas).
+  const mediaTypes = source.mediaTypeSchemas
+    ? Object.keys(source.mediaTypeSchemas)
+    : (source.mediaTypes ?? []);
+  const [globalMediaType, setGlobalMediaType] = useAtom(activeMediaTypeAtom);
+  const [userPickedMediaType, setUserPickedMediaType] = useState(false);
+  const keyedMediaType =
+    keyedExample?.code === responseCode &&
+    keyedExample?.mediaType &&
+    mediaTypes.includes(keyedExample.mediaType)
+      ? keyedExample.mediaType
+      : undefined;
+  // An authored example key beats the persisted global media type until the
+  // user switches media type in this panel.
+  const activeMediaType =
+    !userPickedMediaType && keyedMediaType
+      ? keyedMediaType
+      : globalMediaType && mediaTypes.includes(globalMediaType)
+        ? globalMediaType
+        : (keyedMediaType ?? mediaTypes[0]);
+  const selectMediaType = useCallback(
+    (mediaType: string) => {
+      setUserPickedMediaType(true);
+      setGlobalMediaType(mediaType);
+    },
+    [setGlobalMediaType],
+  );
+
+  const content = source.mediaTypeSchemas?.[activeMediaType ?? ''];
+  const schemaId = content?.schemaId ?? (message ? message.schemaId : source.schemaId);
+  const rawExampleIds = content?.exampleIds ?? (message ? message.exampleIds : source.exampleIds);
+  const exampleIds = useMemo(
     () => rawExampleIds?.filter((id) => exampleStore[id] !== undefined),
     [rawExampleIds, exampleStore],
   );
 
-  const onMediaTypeChange = useCallback(
-    (mt: string) => setGlobalMediaType(mt),
-    [setGlobalMediaType],
+  const section = variantSectionOf(node, responseCode, schemaId);
+  const variantSelection = useSchemaVariantSelection(
+    exampleIds?.length ? undefined : schemaId,
+    section,
+  );
+  const samplingSchemaId = useBodySamplingSchemaId(schemaId, activeMediaType, section);
+  const samples = useResolvedExamples(
+    samplingSchemaId,
+    exampleIds,
+    sampleContextOf(node),
+    activeMediaType,
+    section,
+    content?.prefixEncoding,
+    content?.itemEncoding,
+    content?.isItemSchema,
+  );
+  const entries = useExampleEntries(exampleIds);
+
+  const setItemState = useSetAtom(itemStoreAtom(itemId));
+  const sharedKey = useAtomValue(
+    sharesSelection ? itemStoreFieldAtom({ itemId, key: 'activeExampleKey' }) : NO_SHARED_KEY_ATOM,
+  );
+  useExampleKeyFromHash(itemId, sharesSelection ? exampleIds : undefined);
+  const indexOfKey = (key: string | undefined): number => {
+    const id = findExampleIdByKey(exampleIds, key, (exampleId) => exampleStore[exampleId]);
+    return id ? (exampleIds?.indexOf(id) ?? -1) : -1;
+  };
+  const sharedIdx = sharesSelection ? indexOfKey(sharedKey || undefined) : -1;
+  const authoredIdx = indexOfKey(authoredExampleKey);
+  // The shared key (a selection made anywhere in the operation) wins; then this
+  // panel's own explicit pick, remembered per content; then the authored key.
+  // A key this panel doesn't have leaves the selection alone.
+  const contentKey = `${responseCode}|${activeMediaType}|${exampleIds?.join(',')}`;
+  const [selections, setSelections] = useState<Record<string, { idx: number; picked: boolean }>>(
+    {},
+  );
+  const own = selections[contentKey];
+  const selectedIdx =
+    sharedIdx >= 0
+      ? sharedIdx
+      : own?.picked
+        ? own.idx
+        : authoredIdx >= 0
+          ? authoredIdx
+          : (own?.idx ?? 0);
+  if ((own?.idx ?? 0) !== selectedIdx) {
+    const picked = own?.picked ?? false;
+    setSelections((prev) => ({ ...prev, [contentKey]: { idx: selectedIdx, picked } }));
+  }
+
+  const selectExample = useCallback(
+    (idx: number) => {
+      setSelections((prev) => ({ ...prev, [contentKey]: { idx, picked: true } }));
+      if (!sharesSelection) return;
+      const id = exampleIds?.[idx];
+      // A keyless (generated) example clears the shared key — there is nothing
+      // another panel could match it by.
+      setItemState({ activeExampleKey: (id && exampleStore[id]?.key) ?? '' });
+    },
+    [contentKey, sharesSelection, exampleIds, exampleStore, setItemState],
   );
 
   return {
     mediaTypes,
     activeMediaType,
-    effectiveSchemaId,
-    effectiveExampleIds,
-    encoding: activeContent?.encoding,
-    isMessageWithoutPayload:
-      hasResolvedMessage && !effectiveSchemaId && !effectiveExampleIds?.length,
-    onMediaTypeChange,
+    selectMediaType,
+    content,
+    schemaId,
+    exampleIds,
+    samplingSchemaId,
+    variantSelection,
+    samples,
+    selectedIdx,
+    selectExample,
+    selectedExample: entries[selectedIdx],
+    payload: samples[selectedIdx] ?? samples[0],
+    responseCode,
+    isMessageWithoutPayload: !!message && !schemaId && !exampleIds?.length,
   };
 }
 

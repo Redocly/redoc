@@ -2,13 +2,15 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStore, Provider } from 'jotai';
 import '@testing-library/jest-dom/vitest';
+import 'jest-styled-components';
+import { createThemeHooksStub } from '@redocly/theme/testing';
 
 import { isSidebarOpenedAtom } from '../../../jotai/app.js';
 import { StickySidebar } from '../StickySidebar.js';
 
 vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  ...(await import('../../__tests__/themeHooksMock.js')).themeHooksMock(),
+  useThemeHooks: () => createThemeHooksStub(),
 }));
 
 type MediaQueryStub = {
@@ -108,5 +110,15 @@ describe('StickySidebar mobile drawer', () => {
 
     fireEvent.click(screen.getByTestId('floating-button'));
     expect(store.get(isSidebarOpenedAtom)).toBe(false);
+  });
+
+  it('shows a focus outline on the floating button for keyboard users', () => {
+    renderSidebar({ open: false });
+
+    expect(screen.getByTestId('floating-button')).toHaveStyleRule(
+      'outline',
+      '1px solid var(--button-border-color-focused)',
+      { modifier: ':focus-visible' },
+    );
   });
 });

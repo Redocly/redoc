@@ -16,10 +16,13 @@ import {
 import { globalOptionsAtom } from '../../../jotai/store.js';
 import { appendArraySuffix } from '../../../utils/deep-link.js';
 import { isWithinExpansionLevel } from '../../../utils/expansion.js';
+import { getExtensionsForDisplay } from '../../../utils/extract-extensions.js';
+import { VendorExtensions } from '../../common/VendorExtensions.js';
 import { PropertyRenderer, printsOwnDescription } from './PropertyRenderer.js';
 import { ObjectRenderer } from './ObjectRenderer.js';
 import { PropertyFieldRow } from './PropertyFieldRow.js';
 import { SchemaDescription } from '../SchemaDescription.js';
+import { SchemaExternalDocs } from '../SchemaExternalDocs.js';
 
 type ArrayRendererProps = {
   property: PropertyType;
@@ -38,7 +41,7 @@ export function ArrayRenderer({
   skipWriteOnly,
   onOneOfChange,
 }: ArrayRendererProps): ReactElement {
-  const { schemasExpansionLevel } = useAtomValue(globalOptionsAtom);
+  const { schemasExpansionLevel, showExtensions } = useAtomValue(globalOptionsAtom);
   const items = property.items;
   if (!items || items.length === 0) {
     return <SchemaTypeLabel>array</SchemaTypeLabel>;
@@ -55,7 +58,10 @@ export function ArrayRenderer({
     const switcherContent = (
       <>
         {printsOwnDescription(firstItem) ? null : (
-          <SchemaDescription value={firstItem.description} />
+          <>
+            <SchemaDescription value={firstItem.description} />
+            <SchemaExternalDocs externalDocs={firstItem.externalDocs} />
+          </>
         )}
         <PropertyRenderer
           property={firstItem}
@@ -91,6 +97,10 @@ export function ArrayRenderer({
     const objectContent = (
       <>
         <SchemaDescription value={firstItem.description} />
+        <SchemaExternalDocs externalDocs={firstItem.externalDocs} />
+        <VendorExtensions
+          extensions={getExtensionsForDisplay(firstItem.extensions ?? {}, showExtensions)}
+        />
         <ObjectRenderer
           property={firstItem}
           level={level}
@@ -173,7 +183,12 @@ export function ArrayRenderer({
       </ArrayLabel>
       {items.map((item, index) => (
         <Fragment key={index}>
-          {printsOwnDescription(item) ? null : <SchemaDescription value={item.description} />}
+          {printsOwnDescription(item) ? null : (
+            <>
+              <SchemaDescription value={item.description} />
+              <SchemaExternalDocs externalDocs={item.externalDocs} />
+            </>
+          )}
           <PropertyRenderer
             property={item}
             level={level + 1}

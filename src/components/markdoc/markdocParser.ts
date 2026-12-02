@@ -8,7 +8,7 @@ import { sanitizeMarkdownSource } from '../../adapters/utils/markdoc.js';
 
 // Compact nodes carry no location or `inline` wrappers.
 const PARSE_OPTIONS: ParserArgs = {
-  html: htmlTags(),
+  html: htmlTags({ headings: true }),
   allowIndentation: true,
   allowComments: true,
   compact: true,

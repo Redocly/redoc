@@ -33,6 +33,19 @@ export function makeDeepLink(operationId: string, suffix: string): string {
   return (`/${operationId}#` + joinWithSeparator(operationId, suffix)).toLowerCase();
 }
 
+export type DeepLinkBuilder = (suffix: string) => string;
+
+/** `makeDeepLink(slug, suffix)` for every suffix, with the slug part built once; `''` without a slug. */
+export function deepLinkBuilder(slug: string): DeepLinkBuilder {
+  if (!slug) return () => '';
+  const prefix = makeDeepLink(slug, '');
+  const separator = slug.replace(/^\/+/, '') ? '/' : '';
+  return (suffix) => {
+    const rest = (suffix.startsWith('/') ? suffix.slice(1) : suffix).toLowerCase();
+    return rest ? prefix + separator + rest : prefix;
+  };
+}
+
 /**
  * Build a full deep-link URL by combining routing base, operation id, and suffix.
  */
@@ -375,8 +388,8 @@ export function getLegacyHash(hash: string): string {
   if (!match) return '';
   const [, kind, rest] = match;
   if (kind === 'section') return `/section${rest}`;
-  if (kind === 'tag') return rest.replace(/^(\/[^/]+)\/operation(?=\/)/, '$1');
-  return rest;
+  const path = kind === 'tag' ? rest.replace(/^(\/[^/]+)\/operation(?=\/)/, '$1') : rest;
+  return path.replace(/#/g, '_');
 }
 
 /** Map a legacy single-page hash (`#section/…`, `#tag/…`, `#operation/…`) or a page's previous
@@ -426,9 +439,54 @@ export function resolveUnmatchedUrl(
   basePath: string,
   routeIndex: RouteIndex,
 ): string | undefined {
-  // A hash router hands a legacy fragment (`#tag/…`) over as the path.
-  const legacyHash = hashToElementId(hash) ? hash : `#${toElementId(pathname, basePath) ?? ''}`;
-  return resolveLegacyHashToRoute(legacyHash, basePath, routeIndex);
+  // A hash router hands a legacy fragment (`#tag/…`) over as the path, and cuts it at a second `#`.
+  const pathAsHash = `#${toElementId(pathname, basePath) ?? ''}`;
+  return (
+    resolveUnsanitizedIdUrl(pathname, hash, basePath, routeIndex) ??
+    resolveLegacyHashToRoute(hashToElementId(hash) ? hash : pathAsHash, basePath, routeIndex) ??
+    (hash ? resolveLegacyHashToRoute(pathAsHash + hash, basePath, routeIndex) : undefined)
+  );
+}
+
+/** Whether the page shows its not-found view at a location: no route has the path and
+ *  {@link resolveUnmatchedUrl} finds nothing that moved there. Never for an index without routes. */
+export function isNotFoundUrl(
+  pathname: string,
+  hash: string,
+  basePath: string,
+  routeIndex: RouteIndex,
+): boolean {
+  return (
+    routeIndex.allRoutes.length > 0 &&
+    !resolveRouteByPathname(routeIndex, pathname) &&
+    resolveUnmatchedUrl(pathname, hash, basePath, routeIndex) === undefined
+  );
+}
+
+/** The route URL of a link built while a `#` in a spec id stayed in the URL, so the browser read
+ *  the rest as the fragment: `/tag/a#b` → `/tag/a_b`, `/tag/a#b#tag/a#b/request` →
+ *  `/tag/a_b#tag/a_b/request`. `undefined` when no route has that id. */
+export function resolveUnsanitizedIdUrl(
+  pathname: string,
+  hash: string,
+  basePath: string,
+  routeIndex: RouteIndex,
+): string | undefined {
+  const parts = tryDecodeURIComponent(pathname + hash)
+    .toLowerCase()
+    .split('#');
+  for (let end = parts.length; end > 1; end--) {
+    const idParts = parts.slice(0, end);
+    const route = resolveRouteByPathname(routeIndex, idParts.join('_'));
+    if (!route) continue;
+    const tail = parts.slice(end).join('#');
+    const unsanitizedId = toElementId(idParts.join('#'), basePath) ?? '';
+    if (tail === unsanitizedId || tail.startsWith(`${unsanitizedId}/`)) {
+      return withSectionHash(route.path, tail.slice(unsanitizedId.length + 1), basePath);
+    }
+    return tail ? `${route.path}#${tail}` : route.path;
+  }
+  return undefined;
 }
 
 function withSectionHash(routePath: string, section: string, basePath: string): string {

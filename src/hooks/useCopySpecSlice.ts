@@ -51,7 +51,7 @@ export function useCopySpecSlice(pageSlug: string): CopySpecSlice | null {
   const basePath = useAtomValue(routingBasePathAtom);
 
   return useMemo(() => {
-    if (!definition || !routeIndex) return null;
+    if (!definition) return null;
 
     const route = findRouteBySlug(routeIndex, pageSlug, basePath ?? '');
     const groupMemberContents = route

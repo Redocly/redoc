@@ -9,7 +9,8 @@ type EnterpriseOnlyOptionKey =
   | 'feedback'
   | 'hideInfoMetadata'
   | 'showSchemaCatalogLinks'
-  | 'servers';
+  | 'unstable_skipSamples'
+  | 'unstable_externalCodeSamples';
 
 export type EditionRedocConfig = Omit<RedocConfig, EnterpriseOnlyOptionKey>;
 export type EditionAsyncApiConfig = Omit<AsyncApiConfig, EnterpriseOnlyOptionKey>;

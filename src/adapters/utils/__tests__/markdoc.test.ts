@@ -5,6 +5,7 @@ import type { Node } from '@redocly/markdoc';
 
 import {
   isMarkdocAst,
+  isRenderableTree,
   extractSummaryText,
   extractContentUntilFirstHeading,
   extractDescriptionSegments,
@@ -542,6 +543,23 @@ describe('extractMarkdownSections', () => {
       { id: 'section/top/same-c', previousId: undefined },
     ]);
   });
+
+  it('drops trailing colons from section ids while keeping interior colons and the old id as previousId', () => {
+    vi.mocked(parseMarkdown).mockReturnValue(
+      markdocParser('# Step 1: Overview:\n\n## Notes::\n\n## Plain\n'),
+    );
+
+    const [first] = extractMarkdownSections('...');
+    const [second] = extractMarkdownSections('...');
+    const headings = [second, ...second.items];
+
+    expect(first.id).toBe('section/step-1:-overview');
+    expect(headings.map(({ id, previousId }) => ({ id, previousId }))).toEqual([
+      { id: 'section/step-1:-overview', previousId: 'section/step-1:-overview:' },
+      { id: 'section/step-1:-overview/notes', previousId: 'section/step-1:-overview:/notes::' },
+      { id: 'section/step-1:-overview/plain', previousId: 'section/step-1:-overview:/plain' },
+    ]);
+  });
 });
 
 describe('collectMarkdownSections', () => {
@@ -655,7 +673,7 @@ describe('resolveMarkdocHeadingIds', () => {
   });
 
   it('generates section slug when heading has no id', () => {
-    const heading = makeHeadingNode('My Heading', 2);
+    const heading = makeHeadingNode('My Heading:', 2);
 
     resolveMarkdocHeadingIds([heading], 'get-pet');
 
@@ -758,6 +776,7 @@ describe('sanitizeMarkdownSource', () => {
 
 describe('isMarkdocAst', () => {
   const node = { $$mdtype: 'Node', type: 'text', attributes: { content: 'hi' }, children: [] };
+  const tag = { $$mdtype: 'Tag', name: 'p', attributes: {}, children: ['hi'] };
 
   it('accepts a single node and a list of nodes', () => {
     expect(isMarkdocAst(node)).toBe(true);
@@ -777,6 +796,22 @@ describe('isMarkdocAst', () => {
 
   it('rejects an array that only partly looks like an AST', () => {
     expect(isMarkdocAst([node, { type: 'string' }])).toBe(false);
+    expect(isMarkdocAst([tag, 'text'])).toBe(false);
+  });
+});
+
+describe('isRenderableTree', () => {
+  const tag = { $$mdtype: 'Tag', name: 'p', attributes: {}, children: ['hi'] };
+  const node = { $$mdtype: 'Node', type: 'text', attributes: { content: 'hi' }, children: [] };
+
+  it('accepts a list of tags with text between them', () => {
+    expect(isRenderableTree([tag, 'text', tag])).toBe(true);
+  });
+
+  it('rejects text alone, text next to parsed nodes and an empty list', () => {
+    expect(isRenderableTree(['a', 'b'])).toBe(false);
+    expect(isRenderableTree([node, 'text'])).toBe(false);
+    expect(isRenderableTree([])).toBe(false);
   });
 });
 

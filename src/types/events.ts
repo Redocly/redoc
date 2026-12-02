@@ -1,5 +1,3 @@
-import type { Operation } from './options.js';
-
 export type AnalyticsEventType =
   | 'CodeSampleLanguageSwitched'
   | 'CodeSampleCopied'
@@ -25,7 +23,7 @@ export type CodeSamplesLanguageSwitchedEvent = AnalyticsEvent & {
 export type CodeSamplesCopiedEvent = AnalyticsEvent & {
   lang: string;
   label: string;
-  type: 'request' | 'response';
+  type: 'request' | 'response' | 'callback';
   exampleId?: string;
   exampleMimeType?: string;
 };
@@ -38,24 +36,4 @@ export type Events = {
   codeSamplesLanguageSwitch?: (event: CodeSamplesLanguageSwitchedEvent) => void;
   codeSamplesCopy?: (event: CodeSamplesCopiedEvent) => void;
   targetServerSwitch?: (event: TargetServerSwitchedEvent) => void;
-};
-
-export type LanguageSwitchProps = {
-  operation: Operation;
-  sample: Record<string, unknown>;
-};
-
-export type CodeSampleCopyProps = {
-  operation: Operation;
-  lang?: string;
-  label?: string;
-  type: 'request' | 'response';
-  exampleId?: string;
-  activeExampleName?: string;
-  activeMimeName: string;
-};
-
-export type TargetServerSwitchProps = {
-  operation: Operation;
-  serverUrl: string;
 };

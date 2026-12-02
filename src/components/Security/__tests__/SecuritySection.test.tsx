@@ -1,15 +1,36 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { createThemeHooksStub } from '@redocly/theme/testing';
+
+import { createStore, Provider as JotaiProvider } from 'jotai';
 
 import type { SecurityNode } from '../../../types/content.js';
+import type { SecuritySchemeEntry } from '../../../types/store.js';
 
 import { nodeTypes } from '../../../types/common.js';
+import { globalStoreAtom } from '../../../jotai/store.js';
+import { normalizeOptions } from '../../../options/normalizeOptions.js';
 import { SecuritySection } from '../SecuritySection.js';
+
+function storeWith(securitySchemeStore: Record<string, SecuritySchemeEntry>) {
+  const store = createStore();
+  store.set(globalStoreAtom, {
+    items: [],
+    store: { schemaStore: {}, exampleStore: {}, securitySchemeStore },
+    options: normalizeOptions({
+      specType: 'openapi',
+      downloadUrls: [],
+      metadata: {},
+      basePath: '',
+    }),
+  });
+  return store;
+}
 
 vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  ...(await import('../../__tests__/themeHooksMock.js')).themeHooksMock(),
+  useThemeHooks: () => createThemeHooksStub(),
 }));
 
 afterEach(() => {
@@ -74,6 +95,57 @@ describe('SecuritySection', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('renders an inline scheme that is not in the store', () => {
+    render(
+      <JotaiProvider store={storeWith({})}>
+        <SecuritySection
+          node={{
+            nodeType: nodeTypes.SECURITY,
+            requirements: [{ schemes: [{ name: 'userPassword', type: 'userPassword' }] }],
+          }}
+        />
+      </JotaiProvider>,
+    );
+    fireEvent.click(screen.getByText('View security details'));
+
+    expect(within(screen.getByRole('dialog')).getAllByText('userPassword')).not.toHaveLength(0);
+  });
+
+  it('renders a referenced scheme from its store entry', () => {
+    render(
+      <JotaiProvider
+        store={storeWith({
+          JWT: { id: 'JWT', type: 'http', scheme: 'bearer', bearerFormat: 'JWT-format' },
+        })}
+      >
+        <SecuritySection
+          node={{
+            nodeType: nodeTypes.SECURITY_REFS,
+            requirements: [{ schemes: [{ id: 'JWT', scopes: [] }] }],
+          }}
+        />
+      </JotaiProvider>,
+    );
+    fireEvent.click(screen.getByText('View security details'));
+
+    expect(within(screen.getByRole('dialog')).getByText('JWT-format')).toBeInTheDocument();
+  });
+
+  it('renders nothing for a reference without a store entry', () => {
+    const { container } = render(
+      <JotaiProvider store={storeWith({})}>
+        <SecuritySection
+          node={{
+            nodeType: nodeTypes.SECURITY_REFS,
+            requirements: [{ schemes: [{ id: 'missing' }] }],
+          }}
+        />
+      </JotaiProvider>,
+    );
+
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('renders nothing without requirements', () => {

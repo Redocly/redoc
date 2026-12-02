@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ReactElement, ReactNode } from 'react';
 import type { ApiItem, ApiStore } from './types/store.js';
@@ -6,12 +6,14 @@ import type { ApiSpecType } from './types/common.js';
 import type { RawApiDocsOptions } from './types/options.js';
 import type { MarkdownAdapter } from './contexts/markdownAdapter.js';
 import type { RedoclyApiDocsStandaloneProps } from './RedoclyApiDocsStandalone.js';
-import type { BuildTimings } from './telemetry/index.js';
+import type { BuildTimings, RedocTelemetryConfig } from './telemetry/index.js';
+import type { ResolvedSpec } from './utils/resolveSpec.js';
 
 import { Loading } from '@redocly/theme/components/Loaders/Loading';
 
 import { RedoclyApiDocsStandalone } from './RedoclyApiDocsStandalone.js';
 import { buildItems } from './adapters/build.js';
+import { stableStringify } from './adapters/helpers.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { markdocParser } from './components/markdoc/markdocParser.js';
 import { TypeOfUsageContext } from './telemetry/TypeOfUsageContext.js';
@@ -32,10 +34,16 @@ type RedocStandaloneProps = {
   spec?: Record<string, unknown> | string;
   /** URL of the API description. Ignored when `spec` is provided. */
   specUrl?: string;
+  /**
+   * Compared by content after mount: a change rebuilds the docs, an equal new object does not.
+   * A change only to function values (`events`, `onDeepLinkClick`, a `scrollYOffset` function)
+   * does not rebuild; the latest functions apply from the next rebuild.
+   */
   options?: Partial<RawApiDocsOptions>;
   basePath?: string;
   logo?: RedoclyApiDocsStandaloneProps['logo'];
   markdownAdapter?: MarkdownAdapter;
+  /** Called after every load or rebuild, with the error when it failed; the latest callback is used. */
   onLoaded?: (error?: Error) => void;
   /** Rendered while the spec is loading. */
   children?: ReactNode;
@@ -51,28 +59,43 @@ type PreparedApiDocs = {
   timings: BuildTimings;
 };
 
+type PrepareInput = Pick<RedocStandaloneProps, 'spec' | 'specUrl' | 'options' | 'basePath'> & {
+  convertedDownload?: boolean;
+};
+
+type ResolvedApiDocs = {
+  source: Pick<RedocStandaloneProps, 'spec' | 'specUrl'>;
+  resolved: ResolvedSpec;
+  resolveSpecMs: number;
+};
+
+async function resolveApiDocs(
+  source: ResolvedApiDocs['source'],
+  skipBundle: boolean,
+): Promise<ResolvedApiDocs> {
+  const resolveStart = performance.now();
+  const resolved = await resolveSpec({ ...source, skipBundle });
+  return { source, resolved, resolveSpecMs: Math.round(performance.now() - resolveStart) };
+}
+
 /**
  * Resolves the spec and builds the item model. `convertedDownload: false` keeps the default
  * download on `specUrl` for an AsyncAPI 2.x source instead of a `blob:` URL of the converted
  * document, which a server pass cannot create; the caller revokes any `blob:` download URL.
  */
-async function prepareApiDocs({
-  spec,
-  specUrl,
-  options = {},
-  basePath = '/',
-  convertedDownload = true,
-}: Pick<RedocStandaloneProps, 'spec' | 'specUrl' | 'options' | 'basePath'> & {
-  convertedDownload?: boolean;
-}): Promise<PreparedApiDocs> {
-  const resolveStart = performance.now();
-  const resolved = await resolveSpec({
-    spec,
-    specUrl,
-    skipBundle: argValueToBoolean(options.skipBundle, false),
-  });
-  const resolveSpecMs = Math.round(performance.now() - resolveStart);
+async function prepareApiDocs({ spec, specUrl, ...input }: PrepareInput): Promise<PreparedApiDocs> {
+  const skipBundle = argValueToBoolean(input.options?.skipBundle, false);
+  return buildApiDocs(await resolveApiDocs({ spec, specUrl }, skipBundle), input);
+}
 
+async function buildApiDocs(
+  { source: { spec, specUrl }, resolved, resolveSpecMs }: ResolvedApiDocs,
+  {
+    options = {},
+    basePath = '/',
+    convertedDownload = true,
+  }: Omit<PrepareInput, 'spec' | 'specUrl'>,
+): Promise<PreparedApiDocs> {
   const usesDefaultDownload =
     spec === undefined &&
     specUrl !== undefined &&
@@ -139,6 +162,29 @@ function revokeAll(urls: string[]): void {
   for (const url of urls) URL.revokeObjectURL(url);
 }
 
+type Resolution = ResolvedApiDocs & { skipBundle: boolean; startedAt: number };
+
+type LoadCallbacks = {
+  onLoaded: RedocStandaloneProps['onLoaded'];
+  telemetryConfig: Partial<RedocTelemetryConfig>;
+  buildOptions: Partial<RawApiDocsOptions>;
+};
+
+function reportLoadFailure(
+  err: Error,
+  { spec, specUrl }: ResolvedApiDocs['source'],
+  startedAt: number,
+  { onLoaded, telemetryConfig }: LoadCallbacks,
+): void {
+  onLoaded?.(err);
+  reportDefinitionLoadFailed(err, {
+    source: spec !== undefined ? 'inline' : 'url',
+    durationMs: Math.round(performance.now() - startedAt),
+    specUrl,
+    telemetryConfig,
+  });
+}
+
 /** Loads and bundles the spec, builds the item model, and renders `RedoclyApiDocsStandalone`. */
 const RedocStandalone = ({
   spec,
@@ -150,6 +196,7 @@ const RedocStandalone = ({
   onLoaded,
   children,
 }: RedocStandaloneProps): ReactElement | null => {
+  const [resolution, setResolution] = useState<Resolution | null>(null);
   const [prepared, setPrepared] = useState<PreparedApiDocs | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const typeOfUsage = useContext(TypeOfUsageContext);
@@ -161,48 +208,78 @@ const RedocStandalone = ({
     }),
     [typeOfUsage, disableTelemetry],
   );
+  // The opt-out stays live through telemetryConfig; a copy frozen in the prepared options would outlive it.
+  const buildOptions = { ...options, disableTelemetry: undefined };
+  const buildOptionsKey = stableStringify(buildOptions);
+  const latest = useRef<LoadCallbacks>({ onLoaded, telemetryConfig, buildOptions });
+  useEffect(() => {
+    latest.current = { onLoaded, telemetryConfig, buildOptions };
+  });
+  const builtFrom = useRef<Resolution | null>(null);
+  const skipBundle = argValueToBoolean(options?.skipBundle, false);
+  const currentResolution =
+    resolution &&
+    resolution.source.spec === spec &&
+    resolution.source.specUrl === specUrl &&
+    resolution.skipBundle === skipBundle
+      ? resolution
+      : null;
 
   useEffect(() => {
     let cancelled = false;
-    let blobUrls: string[] = [];
     const startedAt = performance.now();
+    setResolution(null);
     setPrepared(null);
     setError(null);
 
-    prepareApiDocs({
-      spec,
-      specUrl,
-      // The opt-out stays live through telemetryConfig; a copy frozen in the prepared options would outlive it.
-      options: { ...options, disableTelemetry: undefined },
-      basePath,
-    })
+    resolveApiDocs({ spec, specUrl }, skipBundle)
       .then((result) => {
-        blobUrls = blobDownloadUrls(result.options);
-        if (cancelled) {
-          revokeAll(blobUrls);
-          return;
-        }
-        setPrepared(result);
-        onLoaded?.();
+        if (!cancelled) setResolution({ ...result, skipBundle, startedAt });
       })
       .catch((err: Error) => {
         if (cancelled) return;
         setError(err);
-        onLoaded?.(err);
-        reportDefinitionLoadFailed(err, {
-          source: spec !== undefined ? 'inline' : 'url',
-          durationMs: Math.round(performance.now() - startedAt),
-          specUrl,
-          telemetryConfig,
-        });
+        reportLoadFailure(err, { spec, specUrl }, startedAt, latest.current);
       });
 
     return () => {
       cancelled = true;
-      revokeAll(blobUrls);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec, specUrl, basePath]);
+  }, [spec, specUrl, skipBundle]);
+
+  useEffect(() => {
+    if (!currentResolution) return;
+    const resolution = currentResolution;
+    let cancelled = false;
+    const startedAt = builtFrom.current === resolution ? performance.now() : resolution.startedAt;
+    builtFrom.current = resolution;
+    setError(null);
+
+    buildApiDocs(resolution, { options: latest.current.buildOptions, basePath })
+      .then((result) => {
+        if (cancelled) {
+          revokeAll(blobDownloadUrls(result.options));
+          return;
+        }
+        setPrepared(result);
+        latest.current.onLoaded?.();
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setError(err);
+        reportLoadFailure(err, resolution.source, startedAt, latest.current);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentResolution, buildOptionsKey, basePath]);
+
+  useEffect(() => {
+    if (!prepared) return;
+    const blobUrls = blobDownloadUrls(prepared.options);
+    return () => revokeAll(blobUrls);
+  }, [prepared]);
 
   if (error) {
     return (

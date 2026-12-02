@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { createStore, Provider } from 'jotai';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 
@@ -10,7 +9,6 @@ import type { RawApiDocsOptions } from '../types/options.js';
 
 import RedoclyApiDocsStandalone from '../RedoclyApiDocsStandalone.js';
 import { COLOR_MODE_STORAGE_KEY } from '../jotai/app.js';
-import { colorModeAtom } from '../jotai/color-mode.js';
 import { prePaintColorModeScript } from '../components/PrePaintColorModeScript.js';
 
 const EMPTY_STORE: ApiStore = { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} };
@@ -147,20 +145,11 @@ describe('standalone color mode application', () => {
     expect(document.documentElement.className).toBe('');
   });
 
-  it('persists a toggled mode to localStorage and sets no cookie', () => {
-    const store = createStore();
-    render(
-      <Provider store={store}>
-        <RedoclyApiDocsStandalone
-          items={[]}
-          store={EMPTY_STORE}
-          basePath="/"
-          options={{ specType: 'openapi' } as RawApiDocsOptions}
-        />
-      </Provider>,
-    );
-
-    act(() => store.set(colorModeAtom, 'dark'));
+  it('persists a toggled mode to localStorage and sets no cookie', async () => {
+    renderStandalone();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('color-mode-switcher'));
+    });
 
     expect(window.localStorage.getItem(COLOR_MODE_STORAGE_KEY)).toBe('dark');
     expect(document.cookie).toBe('');

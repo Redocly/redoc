@@ -97,13 +97,14 @@ function App() {
 
   const navValue = uploadedSpec ? uploadedName : specUrl === DEFAULT_SPEC ? '' : specUrl;
 
-  const spec = useMemo(() => {
-    if (uploadedSpec) return uploadedSpec;
+  const { spec, downloadUrl } = useMemo((): { spec: string | object; downloadUrl?: string } => {
+    if (uploadedSpec) return { spec: uploadedSpec };
     const absolute = new URL(specUrl, PAGE_BASE);
     if (specUrl !== DEFAULT_SPEC && cors && absolute.origin !== window.location.origin) {
-      return CORS_PROXY + absolute.href;
+      // the proxy rejects requests without an Origin header, such as opening the download link
+      return { spec: CORS_PROXY + absolute.href, downloadUrl: absolute.href };
     }
-    return absolute.href;
+    return { spec: absolute.href };
   }, [uploadedSpec, specUrl, cors]);
 
   const loading = spec !== settledSpec;
@@ -190,7 +191,12 @@ function App() {
         onCorsChange={handleCorsChange}
       />
       {loading && <Loader />}
-      <RedocStandalone spec={spec} basePath={BASE_PATH} onSettled={handleSettled} />
+      <RedocStandalone
+        spec={spec}
+        downloadUrl={downloadUrl}
+        basePath={BASE_PATH}
+        onSettled={handleSettled}
+      />
     </>
   );
 }

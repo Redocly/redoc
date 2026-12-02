@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
 
 import type { useCopySpecSlice } from '../../../hooks/useCopySpecSlice.js';
+import type { RawApiDocsOptions } from '../../../types/options.js';
 
 import { ClipboardService } from '@redocly/theme/core/openapi';
 import { globalStoreAtom } from '../../../jotai/store.js';
@@ -29,7 +30,7 @@ function makeSlice(
   };
 }
 
-function renderPageActions(slice: CopySpecSlice) {
+function renderPageActions(slice: CopySpecSlice, navigation?: RawApiDocsOptions['navigation']) {
   sliceMock.current = slice;
   const store = createStore();
   store.set(globalStoreAtom, {
@@ -40,6 +41,7 @@ function renderPageActions(slice: CopySpecSlice) {
       downloadUrls: [],
       metadata: {},
       basePath: '',
+      navigation,
     }),
   });
 
@@ -111,6 +113,52 @@ describe('PageActions', () => {
     renderPageActions(makeSlice({ specUrl: undefined }));
 
     expect(screen.getByRole('button', { name: /Copy/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['hide is set', { hide: true }],
+    ['no listed action is available', { items: ['view' as const] }],
+    ['the list is empty', { items: [] }],
+  ])('renders nothing when %s', (_, actions) => {
+    renderPageActions(makeSlice(), { actions });
+
+    expect(screen.queryByTestId('page-actions')).not.toBeInTheDocument();
+  });
+
+  it('shows only the listed actions, in the listed order, the first as the button', async () => {
+    const fakeTab = { location: { href: '' }, close: vi.fn() };
+    vi.spyOn(window, 'open').mockReturnValue(fakeTab as unknown as Window);
+    renderPageActions(makeSlice(), { actions: { items: ['claude', 'copy'] } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open in Claude' }));
+    await waitFor(() => expect(fakeTab.location.href).toContain('https://claude.ai/new?q='));
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(await screen.findByText('Copy for LLM')).toBeInTheDocument();
+    expect(screen.queryByText('Open in ChatGPT')).not.toBeInTheDocument();
+  });
+
+  it('keeps the icon of the button when a copy runs from the menu', async () => {
+    const copy = vi.spyOn(ClipboardService, 'copyCustom').mockImplementation(() => {});
+    renderPageActions(makeSlice(), { actions: { items: ['claude', 'copy'] } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByText('Copy for LLM'));
+
+    await waitFor(() => expect(copy).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText('Copy for LLM')).not.toBeInTheDocument());
+    expect(
+      screen
+        .getByRole('button', { name: 'Open in Claude' })
+        .querySelector('[data-component-name="icons/CheckmarkFilledIcon/CheckmarkFilledIcon"]'),
+    ).toBeNull();
+  });
+
+  it('renders one listed action without the dropdown', () => {
+    renderPageActions(makeSlice(), { actions: { items: ['chatgpt'] } });
+
+    expect(screen.getByRole('button', { name: 'Open in ChatGPT' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
   });
 

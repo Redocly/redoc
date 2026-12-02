@@ -102,6 +102,22 @@ describe('markdoc adapter lazy parsing of string sources', () => {
     expect(table?.querySelector('th')).toHaveAttribute('data-label', 'Col A');
     expect(table?.querySelectorAll('td')).toHaveLength(4);
   });
+
+  it.each([
+    ['tags only', [{ $$mdtype: 'Tag', name: 'p', attributes: {}, children: ['A paragraph.'] }]],
+    [
+      'tags with text between them',
+      [
+        { $$mdtype: 'Tag', name: 'ul', attributes: {}, children: [] },
+        'Text between two blocks.',
+        { $$mdtype: 'Tag', name: 'div', attributes: {}, children: [] },
+      ],
+    ],
+  ])('renders nothing for a tree transformed for rendering: %s', (_case, source) => {
+    const { container } = renderThroughAdapter(source);
+
+    expect(container).toBeEmptyDOMElement();
+  });
 });
 
 describe('headings inside partials', () => {

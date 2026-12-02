@@ -210,10 +210,6 @@ export default defineConfig(({ command, mode }) => {
         linkedom: resolve(__dirname, 'src/empty-linkedom.js'),
         'js-yaml': JS_YAML_PATH,
         picomatch: resolve(__dirname, 'src/empty.js'),
-        '@opentelemetry/semantic-conventions': resolve(
-          __dirname,
-          'src/otel-semantic-conventions.js',
-        ),
         path: 'path-browserify',
         'node:path': 'path-browserify',
         buffer: 'buffer',
@@ -225,11 +221,6 @@ export default defineConfig(({ command, mode }) => {
       include: [
         '@redocly/redoc-opentelemetry',
         'react-router',
-        'lodash.throttle',
-        'lodash.debounce',
-        'copy-to-clipboard',
-        'file-saver',
-        'highlight-words-core',
         'nprogress',
         'zustand',
         'zustand/traditional',

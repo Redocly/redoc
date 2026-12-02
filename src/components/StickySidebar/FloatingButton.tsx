@@ -48,6 +48,10 @@ const FloatingButtonWrapper = styled.button`
   height: 60px;
   padding: 0;
 
+  &:focus-visible {
+    outline: 1px solid var(--button-border-color-focused);
+  }
+
   svg path {
     fill: var(--color-primary-base, var(--color-blueberry-6));
   }

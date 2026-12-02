@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { styled } from 'styled-components';
+import { Link } from 'react-router';
 
 export const PanelWrapper = styled.div`
   border: 1px solid var(--border-color-secondary, var(--border-color-primary));
@@ -33,6 +34,28 @@ export const PanelListItem = styled.div`
   line-height: var(--line-height-md, var(--line-height-base));
   color: var(--text-color-secondary);
   align-items: center;
+`;
+
+export const RefText = styled.span`
+  overflow-wrap: anywhere;
+`;
+
+export const RefLink = styled(Link)`
+  color: var(--link-color-primary, var(--text-color-secondary));
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+`;
+
+export const RefFieldSpan = styled.span`
+  color: var(--text-color-secondary);
+
+  a {
+    color: var(--text-color-secondary);
+  }
 `;
 
 const StyledListIcon = styled.svg`

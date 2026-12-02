@@ -10,7 +10,8 @@ import type { Referenced } from '../../../../types/common.js';
 
 import { createBuildContext, normalizeCallbacks } from '../context.js';
 import { normalizeOptions } from '../../../../options/normalizeOptions.js';
-import { createStoreContext, toRecord } from '../../../helpers.js';
+import { toRecord } from '../../../helpers.js';
+import { createOpenApiStoreContext } from '../../resolver.js';
 
 const baseDoc: OpenAPIDefinition = {
   openapi: '3.2.0',
@@ -34,7 +35,7 @@ function buildContext(doc: OpenAPIDefinition) {
     document: doc,
     options: defaultOptions,
     basePath: '/api',
-    storeCtx: createStoreContext(toRecord(doc)),
+    storeCtx: createOpenApiStoreContext(toRecord(doc)),
   });
 }
 

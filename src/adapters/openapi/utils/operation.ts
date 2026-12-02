@@ -4,12 +4,11 @@ import type { DefinitionCodeSample } from '../../../types/content.js';
 import type { ParseMarkdownOptions } from '../../utils/parseMarkdown.js';
 
 import { DEFAULT_TAG_SLUG } from '../../../constants/openapi.js';
-import { asString, encodeBackSlashes } from '../../../utils/string.js';
+import { asString, sanitizeItemId } from '../../../utils/string.js';
 import { isRecord } from '../../../utils/is-record.js';
 import { extractSummaryText } from '../../utils/markdoc.js';
 import { normalizePath, joinWithSeparator } from '../../../utils/url.js';
 import { reportError } from '../../../telemetry/reportError.js';
-import { sanitizeItemId } from './helpers.js';
 
 type OperationData = {
   slug: string;
@@ -35,14 +34,15 @@ export function getOperationLabel(operation: OperationInfo): string {
 export function getOperationData(operation: OperationInfo, basePath: string): OperationData {
   const isUntaggedOperation = operation.tags?.length === 1 && operation.tags[0] === '';
   const rawOperationId = asString(operation.operationId);
-  const resolvedOperationId = rawOperationId
+  const operationIdSlug = rawOperationId && sanitizeItemId(rawOperationId);
+  const resolvedOperationId = operationIdSlug
     ? isUntaggedOperation
-      ? joinWithSeparator(DEFAULT_TAG_SLUG, encodeBackSlashes(rawOperationId))
-      : encodeBackSlashes(rawOperationId)
+      ? joinWithSeparator(DEFAULT_TAG_SLUG, operationIdSlug)
+      : operationIdSlug
     : sanitizeItemId(pointerToId(operation.pointer));
 
   const operationId =
-    resolvedOperationId || `${operation.httpVerb}${encodeBackSlashes(operation.pathName)}`;
+    resolvedOperationId || sanitizeItemId(`${operation.httpVerb}${operation.pathName}`);
 
   const slug = normalizePath(joinWithSeparator(basePath, operationId.toLowerCase()));
   const label = getOperationLabel(operation);

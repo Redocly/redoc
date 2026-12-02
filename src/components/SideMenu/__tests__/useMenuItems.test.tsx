@@ -10,14 +10,15 @@ import type { ApiItem } from '../../../types/store.js';
 import { useLocation } from 'react-router';
 
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
-import { routeIndexAtom } from '../../../jotai/routes.js';
-import { buildRouteIndex } from '../../../utils/routing.js';
+import { globalStoreAtom } from '../../../jotai/store.js';
 import { useMenuItems } from '../useMenuItems.js';
-import {
-  makeGroupItem,
-  makeLinkItem,
-  makeRouteItem,
-} from '../../../utils/__tests__/routing.utils.js';
+import { makeGroupItem, makeLinkItem } from '../../../utils/__tests__/routing.utils.js';
+
+function storeWithItems(items: ApiItem[]): ReturnType<typeof createStore> {
+  const store = createStore();
+  store.set(globalStoreAtom, { ...store.get(globalStoreAtom), items });
+  return store;
+}
 
 vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof ReactRouterDom>();
@@ -106,9 +107,8 @@ describe('useMenuItems', () => {
 
     it('marks the overview active on a directory-index URL', () => {
       setLocation('/docs/index.html');
-      const store = createStore();
-      store.set(routeIndexAtom, buildRouteIndex([makeRouteItem('/docs')], [], '/docs'));
       const items: ApiItem[] = [makeLinkItem('/docs', 'Overview')];
+      const store = storeWithItems(items);
       const { result } = renderHook(() => useMenuItems({ items }), {
         wrapper: ({ children }: { children: ReactNode }) => (
           <Provider store={store}>{children}</Provider>
@@ -120,9 +120,8 @@ describe('useMenuItems', () => {
 
     it('marks an item active under a mixed-case basePath', () => {
       setLocation('/API/pets');
-      const store = createStore();
-      store.set(routeIndexAtom, buildRouteIndex([makeRouteItem('/api/pets')], [], '/API'));
       const items: ApiItem[] = [makeLinkItem('/API/pets', 'Pets')];
+      const store = storeWithItems(items);
       const { result } = renderHook(() => useMenuItems({ items }), {
         wrapper: ({ children }: { children: ReactNode }) => (
           <Provider store={store}>{children}</Provider>

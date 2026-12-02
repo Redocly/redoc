@@ -54,6 +54,29 @@ test.describe('attribute to option conversion', () => {
   });
 });
 
+test.describe('navigation attribute', () => {
+  const PAGE_ACTIONS = '[data-testid="page-actions"]';
+
+  test('a JSON value with hide removes the page actions', async ({ page }) => {
+    const apiDocs = new StandalonePage(page);
+    await apiDocs.goto(optionsUrl({ navigation: '{"actions":{"hide":true}}' }));
+
+    await expect(apiDocs.section('/').first()).toContainText('Redocly Cafe');
+    await expect(page.locator(PAGE_ACTIONS)).toHaveCount(0);
+  });
+
+  test('a JSON value with items picks the actions and their order', async ({ page }) => {
+    const apiDocs = new StandalonePage(page);
+    await apiDocs.goto(optionsUrl({ navigation: '{"actions":{"items":["claude","copy"]}}' }));
+
+    const actions = apiDocs.section('/').first().locator(PAGE_ACTIONS);
+    await expect(actions.getByRole('button', { name: 'Open in Claude' })).toBeVisible();
+    await actions.getByRole('button', { name: 'More actions' }).click();
+    await expect(page.getByRole('menu')).toContainText('Copy for LLM');
+    await expect(page.getByRole('menu')).not.toContainText('Open in ChatGPT');
+  });
+});
+
 test.describe('routing', () => {
   test('defaults to hash routing', async ({ page }) => {
     const apiDocs = new StandalonePage(page);

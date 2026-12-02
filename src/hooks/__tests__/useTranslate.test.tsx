@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import { createThemeHooksStub } from '@redocly/theme/testing';
 
 import { useThemeHooks } from '@redocly/theme/core/openapi';
 
@@ -10,7 +11,7 @@ vi.mock('@redocly/theme/core/openapi', () => ({
 }));
 
 /** Fixture mirroring what's registered in the locale bundles. */
-const REGISTERED_KEYS: readonly string[] = [
+const REGISTERED_KEYS: string[] = [
   'openapi.info.title',
   'openapi.info.contact.url',
   'openapi.info.contact.name',
@@ -45,10 +46,12 @@ describe('useTranslate', () => {
 
   beforeEach(() => {
     translateMock.mockClear();
-    vi.mocked(useThemeHooks).mockReturnValue({
-      useTranslate: () => ({ translate: translateMock }),
-      useTranslationKeys: () => REGISTERED_KEYS,
-    } as unknown as ReturnType<typeof useThemeHooks>);
+    vi.mocked(useThemeHooks).mockReturnValue(
+      createThemeHooksStub({
+        useTranslate: () => ({ translate: translateMock }),
+        useTranslationKeys: () => REGISTERED_KEYS,
+      }),
+    );
   });
 
   it('pass-through when specType is undefined', () => {

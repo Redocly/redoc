@@ -5,6 +5,7 @@ import type { TabType } from '../../../jotai/app.js';
 
 import { Dropdown } from '@redocly/theme/components/Dropdown/Dropdown';
 
+import { MenuScope } from '../../common/BodyPortal.js';
 import { RESOURCES, languageOf, useTelemetry } from '../../../telemetry/index.js';
 import { LanguageItem } from './LanguageItem.js';
 import {
@@ -82,7 +83,9 @@ export const LanguageDropdown = ({
 
   return (
     <Dropdown trigger={dropdownTrigger} withArrow={withArrow} alignment="end" portalled>
-      <RightAlignedDropdownMenu>{items}</RightAlignedDropdownMenu>
+      <MenuScope>
+        <RightAlignedDropdownMenu>{items}</RightAlignedDropdownMenu>
+      </MenuScope>
     </Dropdown>
   );
 };

@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
 
-import type { ApiDocsOptions } from '../../../types/options.js';
 import type { OperationInfo } from '../../../types/openapi.js';
 
 import { buildCodeSampleSource } from '../build-code-sample-source.js';
-import { createStoreContext } from '../../helpers.js';
+import { createOpenApiStoreContext } from '../resolver.js';
 
 const spec: Record<string, unknown> = {
   openapi: '3.1.0',
@@ -24,12 +23,10 @@ function makeOperation(overrides: Partial<OperationInfo> = {}): OperationInfo {
   };
 }
 
-const options = {} as ApiDocsOptions;
-
 describe('buildCodeSampleSource', () => {
   describe('servers', () => {
     it('prefers operation-level servers over document servers', () => {
-      const storeCtx = createStoreContext({
+      const storeCtx = createOpenApiStoreContext({
         ...spec,
         servers: [{ url: 'https://doc.example.com' }],
       });
@@ -37,16 +34,16 @@ describe('buildCodeSampleSource', () => {
         servers: [{ url: 'https://op.example.com' }],
       });
 
-      const source = buildCodeSampleSource(operationInfo, storeCtx, options);
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
 
       expect(source.servers).toEqual([{ url: 'https://op.example.com', name: undefined }]);
     });
 
     it('falls back to a single root server when there are none at all', () => {
-      const storeCtx = createStoreContext(spec);
+      const storeCtx = createOpenApiStoreContext(spec);
       const operationInfo = makeOperation();
 
-      const source = buildCodeSampleSource(operationInfo, storeCtx, options);
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
 
       expect(source.servers).toEqual([{ url: '/' }]);
     });
@@ -54,7 +51,7 @@ describe('buildCodeSampleSource', () => {
 
   describe('parameters', () => {
     it('buckets parameters by location and resolves example precedence', () => {
-      const storeCtx = createStoreContext(spec);
+      const storeCtx = createOpenApiStoreContext(spec);
       const operationInfo = makeOperation({
         parameters: [
           {
@@ -67,7 +64,7 @@ describe('buildCodeSampleSource', () => {
         ],
       });
 
-      const source = buildCodeSampleSource(operationInfo, storeCtx, options);
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
 
       expect(source.parameters.path).toHaveLength(1);
       expect(source.parameters.path[0]).toMatchObject({
@@ -80,18 +77,18 @@ describe('buildCodeSampleSource', () => {
     });
 
     it('accepts a boolean parameter schema', () => {
-      const storeCtx = createStoreContext(spec);
+      const storeCtx = createOpenApiStoreContext(spec);
       const operationInfo = makeOperation({
         parameters: [{ name: 'q', in: 'query', schema: true }],
       });
 
-      const source = buildCodeSampleSource(operationInfo, storeCtx, options);
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
 
       expect(source.parameters.query[0]).toMatchObject({ name: 'q', example: undefined });
     });
 
     it('takes a named example from the media type of a content parameter', () => {
-      const storeCtx = createStoreContext({
+      const storeCtx = createOpenApiStoreContext({
         ...spec,
         components: { examples: { Open: { value: { status: 'open' } } } },
       });
@@ -116,7 +113,7 @@ describe('buildCodeSampleSource', () => {
     });
 
     it('prefers the media type example of a content parameter over its schema example', () => {
-      const storeCtx = createStoreContext(spec);
+      const storeCtx = createOpenApiStoreContext(spec);
       const operationInfo = makeOperation({
         parameters: [
           {
@@ -140,7 +137,7 @@ describe('buildCodeSampleSource', () => {
 
   describe('security', () => {
     it('resolves scheme details from the security scheme store and collects scopes', () => {
-      const storeCtx = createStoreContext(spec);
+      const storeCtx = createOpenApiStoreContext(spec);
       storeCtx.securitySchemeStore.oauth2 = {
         id: 'oauth2',
         type: 'oauth2',
@@ -150,7 +147,7 @@ describe('buildCodeSampleSource', () => {
         security: [{ oauth2: ['read', 'write'] }],
       });
 
-      const source = buildCodeSampleSource(operationInfo, storeCtx, options);
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
 
       expect(source.security).toHaveLength(1);
       expect(source.security[0]).toMatchObject({ scopes: ['read', 'write'] });
@@ -158,12 +155,12 @@ describe('buildCodeSampleSource', () => {
     });
 
     it('omits a security requirement whose scheme is not in the store', () => {
-      const storeCtx = createStoreContext(spec);
+      const storeCtx = createOpenApiStoreContext(spec);
       const operationInfo = makeOperation({
         security: [{ missingScheme: [] }],
       });
 
-      const source = buildCodeSampleSource(operationInfo, storeCtx, options);
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
 
       expect(source.security).toEqual([]);
     });
@@ -171,7 +168,7 @@ describe('buildCodeSampleSource', () => {
 
   describe('request body', () => {
     it('registers a schema and example per media type, sharing pointer-derived ids', () => {
-      const storeCtx = createStoreContext(spec);
+      const storeCtx = createOpenApiStoreContext(spec);
       const operationInfo = makeOperation({
         requestBody: {
           content: {
@@ -183,7 +180,7 @@ describe('buildCodeSampleSource', () => {
         },
       });
 
-      const source = buildCodeSampleSource(operationInfo, storeCtx, options);
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
 
       const base = 'paths/~1test/get/requestBody/content/application~1json';
       expect(source.requestBody?.['application/json']?.schemaId).toBeDefined();
@@ -192,7 +189,7 @@ describe('buildCodeSampleSource', () => {
     });
 
     it('carries the form encoding of a media type with its part header samples', () => {
-      const storeCtx = createStoreContext(spec);
+      const storeCtx = createOpenApiStoreContext(spec);
       const operationInfo = makeOperation({
         requestBody: {
           content: {
@@ -211,7 +208,7 @@ describe('buildCodeSampleSource', () => {
         },
       });
 
-      const source = buildCodeSampleSource(operationInfo, storeCtx, options);
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
 
       expect(source.requestBody?.['multipart/form-data']?.encoding).toEqual({
         to: { style: 'form', explode: true },
@@ -220,13 +217,94 @@ describe('buildCodeSampleSource', () => {
       expect(source.requestBody?.['application/json']?.encoding).toBeUndefined();
     });
 
+    it('carries the positional encodings of multipart media types', () => {
+      const storeCtx = createOpenApiStoreContext(spec);
+      const operationInfo = makeOperation({
+        requestBody: {
+          content: {
+            'multipart/mixed': {
+              schema: { type: 'array', prefixItems: [{ type: 'object' }, {}] },
+              prefixEncoding: [{}, { contentType: 'image/*' }],
+            },
+            'multipart/form-data': {
+              schema: { type: 'array', items: {} },
+              itemEncoding: {
+                headers: { 'Content-Disposition': { example: 'form-data; name="file"' } },
+              },
+            },
+            'application/json': { schema: { type: 'array' }, itemEncoding: { contentType: 'x/y' } },
+          },
+        },
+      });
+
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
+
+      expect(source.requestBody?.['multipart/mixed']).toMatchObject({
+        prefixEncoding: [{}, { contentType: 'image/*' }],
+      });
+      expect(source.requestBody?.['multipart/form-data']).toMatchObject({
+        itemEncoding: { partName: 'file' },
+      });
+      expect(source.requestBody?.['application/json']).not.toHaveProperty('itemEncoding');
+    });
+
     it('omits requestBody entirely when the operation has none', () => {
-      const storeCtx = createStoreContext(spec);
+      const storeCtx = createOpenApiStoreContext(spec);
       const operationInfo = makeOperation();
 
-      const source = buildCodeSampleSource(operationInfo, storeCtx, options);
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
 
       expect(source.requestBody).toBeUndefined();
+    });
+  });
+
+  describe('ignoreNamedSchemas and $ref siblings', () => {
+    const doc: Record<string, unknown> = {
+      ...spec,
+      components: {
+        schemas: {
+          Hidden: { type: 'object', properties: { secret: { type: 'string' } } },
+        },
+        parameters: {
+          Limit: { name: 'limit', in: 'query', schema: { type: 'integer' }, example: 1 },
+        },
+      },
+    };
+
+    it('uses the example written next to a parameter $ref', () => {
+      const storeCtx = createOpenApiStoreContext(doc);
+      const operationInfo = makeOperation({
+        parameters: [{ $ref: '#/components/parameters/Limit', example: 7 }],
+      });
+
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
+
+      expect(source.parameters.query[0]).toMatchObject({ name: 'limit', example: 7 });
+    });
+
+    it('replaces a hidden schema nested in the request body with its placeholder', () => {
+      const storeCtx = createOpenApiStoreContext(doc, new Set(['Hidden']));
+      const operationInfo = makeOperation({
+        httpVerb: 'post',
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { nested: { $ref: '#/components/schemas/Hidden' } },
+              },
+            },
+          },
+        },
+      });
+
+      const source = buildCodeSampleSource(operationInfo, storeCtx);
+      const schemaId = source.requestBody?.['application/json']?.schemaId ?? '';
+
+      expect(storeCtx.schemaStore[schemaId]?.data).toEqual({
+        type: 'object',
+        properties: { nested: { type: 'object', title: 'Hidden' } },
+      });
     });
   });
 });

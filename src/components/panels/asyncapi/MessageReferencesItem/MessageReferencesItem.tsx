@@ -14,8 +14,8 @@ import { Typography } from '@redocly/theme/components/Typography/Typography';
 
 import { ListIcon } from '../../../../icons/ListIcon/ListIcon.js';
 import { visitedChannelsAtom } from '../../../../jotai/app.js';
-import { itemStoreFieldAtom } from '../../../../jotai/itemStore.js';
 import { ItemIdContext } from '../../../../hooks/useDeepLinkSection.js';
+import { usePanelMessageKey } from '../../../ItemContent/hooks.js';
 import { useContentLinkNormalizer } from '../../../../hooks/useNormalizeUrl.js';
 import { RESOURCES, useTelemetry } from '../../../../telemetry/index.js';
 import { markNavigationCauseAtom } from '../../../../jotai/telemetry.js';
@@ -79,9 +79,12 @@ export function MessageReferencesPanelItem({
   const normalizeUrl = useContentLinkNormalizer();
   const telemetry = useTelemetry();
   const markNavigationCause = useSetAtom(markNavigationCauseAtom);
-  const activeMessageKey = useAtomValue(
-    useMemo(() => itemStoreFieldAtom({ itemId, key: 'activeMessageKey' }), [itemId]),
+  const referencesByMessageKey = referencesItem?.referencesByMessageKey;
+  const panelKeys = useMemo(
+    () => Object.keys(referencesByMessageKey ?? {}),
+    [referencesByMessageKey],
   );
+  const resolvedKey = usePanelMessageKey(itemId, panelKeys);
   const fireReferencedIn = useCallback((): void => {
     markNavigationCause('referencedIn');
     telemetry.sendReferencedInClickedMessage([
@@ -97,13 +100,7 @@ export function MessageReferencesPanelItem({
     return <></>;
   }
 
-  const { referencesByMessageKey } = referencesItem;
-  const messageKeys = Object.keys(referencesByMessageKey);
-  const resolvedKey =
-    activeMessageKey && referencesByMessageKey[activeMessageKey]
-      ? activeMessageKey
-      : messageKeys[0];
-  const groups = resolvedKey ? referencesByMessageKey[resolvedKey] : undefined;
+  const groups = resolvedKey ? referencesItem.referencesByMessageKey[resolvedKey] : undefined;
 
   if (!groups || (groups.exchanges.length === 0 && groups.queues.length === 0)) {
     return <></>;

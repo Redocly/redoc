@@ -7,8 +7,8 @@ import type { DeepLinkSectionValue } from '../../../../hooks/useDeepLinkSection.
 import { JsonViewer } from '@redocly/theme/components/JsonViewer/JsonViewer';
 
 import { globalOptionsAtom } from '../../../../jotai/store.js';
-import { itemStoreFieldAtom } from '../../../../jotai/itemStore.js';
 import { DeepLinkSectionContext, ItemIdContext } from '../../../../hooks/useDeepLinkSection.js';
+import { usePanelMessageKey } from '../../../ItemContent/hooks.js';
 import { SchemaView } from '../../../Schema/SchemaView.js';
 import {
   BindingPanel,
@@ -107,19 +107,15 @@ export function MessageBindingPanelItem({
   const bindingItem = node.children[0];
   const { jsonSamplesDepth } = useAtomValue(globalOptionsAtom);
   const itemId = useContext(ItemIdContext) ?? '';
-  const activeMessageKey = useAtomValue(
-    useMemo(() => itemStoreFieldAtom({ itemId, key: 'activeMessageKey' }), [itemId]),
-  );
+  const bindingsByMessageKey = bindingItem?.bindingsByMessageKey;
+  const panelKeys = useMemo(() => Object.keys(bindingsByMessageKey ?? {}), [bindingsByMessageKey]);
+  const resolvedKey = usePanelMessageKey(itemId, panelKeys);
 
   if (!bindingItem) {
     return <BindingPanel header={node.title} className="panel-api-docs" isExpandable={false} />;
   }
 
-  const { bindingsByMessageKey } = bindingItem;
-  const messageKeys = Object.keys(bindingsByMessageKey);
-  const resolvedKey =
-    activeMessageKey && bindingsByMessageKey[activeMessageKey] ? activeMessageKey : messageKeys[0];
-  const activeBinding = resolvedKey ? bindingsByMessageKey[resolvedKey] : undefined;
+  const activeBinding = resolvedKey ? bindingItem.bindingsByMessageKey[resolvedKey] : undefined;
 
   if (!activeBinding) {
     return null;
@@ -132,7 +128,7 @@ export function MessageBindingPanelItem({
       <BindingPanel header={node.title} className="panel-api-docs" isExpandable={false}>
         <KafkaBindingContent
           keySchemaId={keySchemaId}
-          bindingValue={bindingValue as KafkaMessageBinding}
+          bindingValue={bindingValue}
           messageKey={resolvedKey}
         />
       </BindingPanel>

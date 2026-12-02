@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { waitFor } from '@testing-library/react';
 
 import { init } from '../standalone.js';
+import { prepareApiDocs } from '../RedocStandalone.js';
 
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 
@@ -98,6 +99,32 @@ describe('standalone init()', () => {
 
       await waitFor(() => expect(window.location.hash).toBe('#/ping#ping/request'));
     });
+
+    async function renderedRouteHrefs(): Promise<(string | null)[]> {
+      init(definition, { disableTelemetry: true }, host);
+      await waitFor(() => expect(host.querySelector('a[href*="#/other/ping"]')).not.toBeNull());
+      return [...host.querySelectorAll('a[href*="#/"]')].map((a) => a.getAttribute('href'));
+    }
+
+    it('builds route links on the document URL when the base URL is another page, as in an about:srcdoc iframe', async () => {
+      const baseURI = vi.spyOn(document, 'baseURI', 'get').mockReturnValue('https://parent.test/');
+      try {
+        const documentUrl = window.location.href.split('#')[0];
+        const hrefs = await renderedRouteHrefs();
+
+        expect(hrefs).toContain(`${documentUrl}#/other/ping`);
+        expect(hrefs.filter((href) => !href?.startsWith(`${documentUrl}#/`))).toEqual([]);
+      } finally {
+        baseURI.mockRestore();
+      }
+    });
+
+    it('keeps fragment-only route links when the base URL is the document URL', async () => {
+      const hrefs = await renderedRouteHrefs();
+
+      expect(hrefs).toContain('#/other/ping');
+      expect(hrefs.filter((href) => !href?.startsWith('#/'))).toEqual([]);
+    });
   });
 
   describe('history router', () => {
@@ -188,6 +215,69 @@ describe('standalone init()', () => {
 
       await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
       expect(fetch).toHaveBeenCalled();
+    });
+
+    it('requests the spec URL once, before the first render', async () => {
+      init(SPEC_URL, { disableTelemetry: true }, host);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('requests the spec URL once more after the previous root unmounted', async () => {
+      init(SPEC_URL, { disableTelemetry: true }, host).unmount();
+      const next = document.createElement('redoc');
+      document.body.appendChild(next);
+
+      init(SPEC_URL, { disableTelemetry: true }, next);
+
+      await waitFor(() => expect(next.textContent).toContain('Inline definition object'));
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('requests each spec URL once when two elements load different URLs', async () => {
+      const other = document.createElement('redoc');
+      document.body.appendChild(other);
+
+      init(SPEC_URL, { disableTelemetry: true }, host);
+      init(`${SPEC_URL}?copy=2`, { disableTelemetry: true }, other);
+
+      await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
+      await waitFor(() => expect(other.textContent).toContain('Inline definition object'));
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.map(([url]) => String(url))
+          .sort(),
+      ).toEqual([SPEC_URL, `${SPEC_URL}?copy=2`]);
+    });
+
+    it('requests once per element when two elements load the same URL', async () => {
+      const other = document.createElement('redoc');
+      document.body.appendChild(other);
+
+      init(SPEC_URL, { disableTelemetry: true }, host);
+      init(SPEC_URL, { disableTelemetry: true }, other);
+
+      await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
+      await waitFor(() => expect(other.textContent).toContain('Inline definition object'));
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('releases the early request of a root unmounted before it loads', async () => {
+      init(SPEC_URL, { disableTelemetry: true }, host).unmount();
+
+      await prepareApiDocs({ specUrl: SPEC_URL });
+
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('requests nothing early when skipBundle rejects a spec URL', async () => {
+      init(SPEC_URL, { disableTelemetry: true, skipBundle: true }, host);
+
+      await waitFor(() => expect(host.textContent).toContain('Failed to load API description'));
+      expect(fetch).not.toHaveBeenCalled();
     });
 
     it('keeps explicit downloadUrls instead of the spec URL', async () => {

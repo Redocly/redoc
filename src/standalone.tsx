@@ -1,8 +1,13 @@
-import { createElement } from 'react';
+import { createElement, useEffect, useMemo, useState } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
-import { HashRouter } from 'react-router';
+import {
+  createPath,
+  UNSAFE_createHashHistory,
+  unstable_HistoryRouter as HistoryRouter,
+  type To,
+} from 'react-router';
 
-import type { ReactElement } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { RedocStandaloneProps } from './RedocStandalone.js';
 import type { TypeOfUsage } from './telemetry/RedocTelemetry.js';
 
@@ -12,7 +17,8 @@ import { RedoclyApiDocsStandalone } from './RedoclyApiDocsStandalone.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { logoFromSpec } from './utils/x-logo.js';
 import { decodeDeepLinkSeparator } from './hooks/deepLinkHash.js';
-import { isTelemetryDisabled } from './options/helpers.js';
+import { argValueToBoolean, isTelemetryDisabled } from './options/helpers.js';
+import { prefetchDefinition } from './utils/definitionRequest.js';
 import pkg from '../package.json' with { type: 'json' };
 
 export { RedocStandalone };
@@ -103,15 +109,46 @@ function resolveArgs(
 
 function restoreDeepLinkSeparator(): void {
   const canonical = decodeDeepLinkSeparator(window.location.hash);
-  if (canonical !== window.location.hash) window.location.replace(canonical);
+  if (canonical !== window.location.hash) {
+    window.location.replace(new URL(canonical, window.location.href).href);
+  }
 }
 
-function wrapInRouter(app: ReactElement, router: 'hash' | 'history' | undefined): ReactElement {
+type HashHistory = ReturnType<typeof UNSAFE_createHashHistory>;
+type HashRouterProps = { history: HashHistory; children?: ReactNode };
+
+function wrapInRouter(
+  app: ReactElement,
+  router: 'hash' | 'history' | undefined,
+  Router: ComponentType<HashRouterProps> = HistoryRouter,
+): ReactElement {
   // hash routing works from file:// and any static host, so it's the default
   if (router === 'history') return app;
   restoreDeepLinkSeparator();
   window.addEventListener('hashchange', restoreDeepLinkSeparator);
-  return createElement(HashRouter, null, app);
+  return createElement(Router, { history: createDocumentHashHistory() }, app);
+}
+
+// React keeps mismatched attributes during hydration, so hash hrefs are written in a later update.
+function HashRouterAfterHydration({ history, children }: HashRouterProps): ReactElement {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const serverHrefs = useMemo(
+    () =>
+      Object.assign(Object.create(history) as HashHistory, {
+        createHref: (to: To) => (typeof to === 'string' ? to : createPath(to)),
+      }),
+    [history],
+  );
+  return createElement(HistoryRouter, { history: hydrated ? history : serverHrefs }, children);
+}
+
+function createDocumentHashHistory(): HashHistory {
+  const history = UNSAFE_createHashHistory({ v5Compat: true });
+  if (document.baseURI.split('#')[0] === window.location.href.split('#')[0]) return history;
+  const createHref = history.createHref;
+  history.createHref = (to) => new URL(createHref(to), window.location.href).href;
+  return history;
 }
 
 function requireElement(element: Element | null): Element {
@@ -128,6 +165,10 @@ export function init(
 ): Root {
   const target = requireElement(element);
   const { router, typeOfUsage, props } = resolveArgs(specOrSpecUrl, options, target, 'html');
+  const releasePrefetch =
+    props.specUrl !== undefined && !argValueToBoolean(props.options?.skipBundle, false)
+      ? prefetchDefinition(props.specUrl)
+      : undefined;
 
   const app = createElement(
     TypeOfUsageContext.Provider,
@@ -136,12 +177,19 @@ export function init(
   );
   const root = createRoot(target);
   root.render(wrapInRouter(app, router));
+  if (releasePrefetch) {
+    const unmount = root.unmount.bind(root);
+    root.unmount = () => {
+      releasePrefetch();
+      unmount();
+    };
+  }
   return root;
 }
 
-// #418/#423: memory-router (server) vs hash-router (client) hrefs differ
+// #418/#423: the server pass renders the first entry, the client the entry the URL names
 const HYDRATION_MISMATCH =
-  /server rendered HTML didn't match the client|error while hydrating|Minified React error #(418|423)/;
+  /server rendered (HTML|text) didn't match the client|error while hydrating|Minified React error #(418|423)/;
 
 /**
  * Attaches to server-rendered markup instead of replacing it. The spec must be
@@ -183,7 +231,7 @@ export async function hydrate(
     return;
   }
 
-  hydrateRoot(target, wrapInRouter(app, router), {
+  hydrateRoot(target, wrapInRouter(app, router, HashRouterAfterHydration), {
     onRecoverableError: (error, errorInfo) => {
       const message = error instanceof Error ? error.message : String(error);
       if (HYDRATION_MISMATCH.test(message)) {

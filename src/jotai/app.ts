@@ -5,6 +5,7 @@ import { LayoutVariant } from '@redocly/config';
 import { firstServerEnv } from '../services/code-samples/server-env.js';
 import { readAppState, writeAppState } from '../utils/app-state-storage.js';
 import { mergeEnvData, IS_BROWSER } from '../utils/environments.js';
+import type { EnvironmentData } from '../utils/environments.js';
 import { keepReadingSectionAnchored } from '../utils/scroll-anchoring.js';
 import { safeJsonParse } from '../utils/string.js';
 import { getWebStorage, writeWebStorage } from '../utils/web-storage.js';
@@ -23,12 +24,10 @@ export type AppSessionStore = {
 
 export type AppStore = {
   activeMimeName: string;
-  layout: LayoutVariant;
   colorMode: string;
   language: string;
   environment: string;
-  environments: Record<string, Record<string, string>>;
-  allowedEnvironments: string[] | null;
+  environments: EnvironmentData;
 };
 
 type LanguageAtom = {
@@ -38,42 +37,72 @@ type LanguageAtom = {
 
 const defaultAppStoreValue: AppStore = {
   activeMimeName: '',
-  layout: DEFAULT_LAYOUT,
   colorMode: '',
   language: '',
   environment: '',
   environments: {},
-  allowedEnvironments: null,
 };
 
 /** Raw `light` | `dark`; localStorage so it survives on `file://`, where cookies are dropped. */
 export const COLOR_MODE_STORAGE_KEY = 'redoc.colorMode';
 
+const APP_STATE_KEYS = [
+  'activeMimeName',
+  'language',
+  'environment',
+] as const satisfies readonly (keyof AppStore)[];
+
+function pickAppState(value: unknown): Partial<AppStore> {
+  if (typeof value !== 'object' || value === null) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(([key]) => (APP_STATE_KEYS as readonly string[]).includes(key)),
+  );
+}
+
 const sessionKey = (ctx: string) => 'redoc.' + ctx;
 
-// environments → sessionStorage, colorMode → localStorage, everything else → readAppState
+// environments → sessionStorage, colorMode → localStorage, only APP_STATE_KEYS → writeAppState
 const customStorage = {
   getItem: (ctx: string) => {
-    const persistedValue = safeJsonParse<object>(readAppState(ctx) ?? '');
+    const persistedValue = safeJsonParse<unknown>(readAppState(ctx) ?? '');
+    const appState = pickAppState(persistedValue);
     const sessionValue = safeJsonParse<object>(
       getWebStorage('sessionStorage')?.getItem(sessionKey(ctx)) ?? '',
     );
     const stored = {
       ...defaultAppStoreValue,
       ...sessionValue,
-      ...persistedValue,
+      ...appState,
     };
     if (!IS_BROWSER) return stored;
 
+    if (
+      typeof persistedValue === 'object' &&
+      persistedValue !== null &&
+      Object.keys(persistedValue).length > Object.keys(appState).length
+    ) {
+      writeAppState(ctx, Object.keys(appState).length ? JSON.stringify(appState) : null);
+    }
+
+    const persistedColorMode =
+      typeof persistedValue === 'object' &&
+      persistedValue !== null &&
+      'colorMode' in persistedValue &&
+      typeof persistedValue.colorMode === 'string'
+        ? persistedValue.colorMode
+        : '';
     const colorMode =
-      getWebStorage('localStorage')?.getItem(COLOR_MODE_STORAGE_KEY) || stored.colorMode;
+      getWebStorage('localStorage')?.getItem(COLOR_MODE_STORAGE_KEY) || persistedColorMode;
     if (colorMode) writeWebStorage('localStorage', COLOR_MODE_STORAGE_KEY, colorMode);
     return { ...stored, colorMode };
   },
   setItem: (ctx: string, value: AppStore) => {
-    const { environments, colorMode, ...persistedValue } = value;
-    writeAppState(ctx, JSON.stringify(persistedValue));
-    writeWebStorage('sessionStorage', sessionKey(ctx), JSON.stringify({ environments }));
+    const { environments, colorMode } = value;
+    writeAppState(ctx, JSON.stringify(pickAppState(value)));
+    const sessionValue = JSON.stringify({
+      environments,
+    });
+    writeWebStorage('sessionStorage', sessionKey(ctx), sessionValue);
     if (colorMode) writeWebStorage('localStorage', COLOR_MODE_STORAGE_KEY, colorMode);
   },
   removeItem: (ctx: string) => {
@@ -101,7 +130,7 @@ export const environmentAtom = atom<
 >(
   (get) => {
     const state = get(appStore);
-    const envs = mergeEnvData(state.environments, {});
+    let envs = mergeEnvData(state.environments, {});
     const selectedEnvironment = state.environment;
     // Environments are keyed by server name/description when present, but the
     // docs use server URLs — so also match the selection against env `server` urls.
@@ -165,12 +194,11 @@ export const activeMediaTypeAtom = atom<string | undefined, [string | undefined]
   },
 );
 
+const layoutValueAtom = atom<LayoutVariant>(DEFAULT_LAYOUT);
+
 export const layoutAtom = atom<LayoutVariant, LayoutVariant[], void>(
-  (get) => get(appStore).layout,
-  (get, set, layout = LayoutVariant.STACKED) => {
-    const state = get(appStore);
-    set(appStore, { ...state, layout });
-  },
+  (get) => get(layoutValueAtom),
+  (_get, set, layout = LayoutVariant.STACKED) => set(layoutValueAtom, layout),
 );
 
 /**

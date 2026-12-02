@@ -5,12 +5,10 @@ import { createStore, Provider as JotaiProvider } from 'jotai';
 import type { PropsWithChildren, ReactElement } from 'react';
 import type { GlobalStoreAtom } from '../../jotai/store.js';
 import type { ApiSpecType } from '../../types/common.js';
-import type { RouteIndex, RouteItem, TagWithItems } from '../../utils/routing.js';
-import type { ApiItemContent } from '../../types/store.js';
+import type { ApiItem, ApiItemContent } from '../../types/store.js';
 
 import { contentType, itemVariant } from '../../types/common.js';
 import { globalStoreAtom } from '../../jotai/store.js';
-import { routeIndexAtom } from '../../jotai/routes.js';
 import { normalizeOptions } from '../../options/normalizeOptions.js';
 import { useCopySpecSlice } from '../useCopySpecSlice.js';
 
@@ -22,26 +20,13 @@ function expectDefined<T>(value: T | null | undefined): T {
 
 const SDL = 'type Query {\n  menu: [String]\n  other: Int\n}\n';
 
-function makeRoute(path: string, content: Partial<ApiItemContent>): RouteItem {
+function makeRoute(path: string, content: Partial<ApiItemContent>): ApiItem {
   return {
-    path,
+    type: 'link',
+    link: path,
+    routeSlug: path,
     label: path,
     content: { contentType: contentType.ITEM, children: [], ...content },
-  };
-}
-
-function makeRouteIndex(
-  routes: RouteItem[],
-  groups: TagWithItems[] = [],
-  rootPage?: RouteItem,
-): RouteIndex {
-  return {
-    allRoutes: routes,
-    tagByPath: new Map(groups.map((group) => [group.tag.path, group])),
-    itemToParentTag: new Map(),
-    routeIndexByPath: new Map(routes.map((route, index) => [route.path, index])),
-    rootPage,
-    tags: groups.map((group) => group.tag),
   };
 }
 
@@ -51,8 +36,6 @@ function renderCopySpecSlice({
   definitionUrl = '/specs/api.graphql',
   downloadUrls = [],
   routes,
-  groups,
-  rootPage,
   pageSlug,
   schemaDefinitionsTagName,
 }: {
@@ -61,14 +44,12 @@ function renderCopySpecSlice({
   definitionUrl?: string | null;
   downloadUrls?: { url: string }[];
   schemaDefinitionsTagName?: string;
-  routes: RouteItem[];
-  groups?: TagWithItems[];
-  rootPage?: RouteItem;
+  routes: ApiItem[];
   pageSlug: string;
 }) {
   const store = createStore();
   store.set(globalStoreAtom, {
-    items: [],
+    items: routes,
     store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
     options: normalizeOptions({
       specType,
@@ -80,7 +61,6 @@ function renderCopySpecSlice({
     definition,
     definitionUrl: definitionUrl ?? undefined,
   });
-  store.set(routeIndexAtom, makeRouteIndex(routes, groups, rootPage));
 
   const wrapper = ({ children }: PropsWithChildren): ReactElement => (
     <JotaiProvider store={store}>{children}</JotaiProvider>
@@ -124,17 +104,21 @@ describe('useCopySpecSlice — GraphQL', () => {
   });
 
   it('slices a group page from its member items', async () => {
-    const groupRoute = makeRoute('queries', { contentType: contentType.GROUP });
-    groupRoute.label = 'Queries';
-    const members = [
-      makeRoute('queries/menu', { itemVariant: itemVariant.QUERY, meta: { name: 'menu' } }),
-      makeRoute('queries/other', { itemVariant: itemVariant.QUERY, meta: { name: 'other' } }),
-    ];
+    const group: ApiItem = {
+      type: 'group',
+      link: 'queries',
+      routeSlug: 'queries',
+      label: 'Queries',
+      content: { contentType: contentType.GROUP, children: [] },
+      items: [
+        makeRoute('queries/menu', { itemVariant: itemVariant.QUERY, meta: { name: 'menu' } }),
+        makeRoute('queries/other', { itemVariant: itemVariant.QUERY, meta: { name: 'other' } }),
+      ],
+    };
     const { result } = renderCopySpecSlice({
       specType: 'graphql',
       definition: SDL,
-      routes: [groupRoute, ...members],
-      groups: [{ tag: groupRoute, items: members }],
+      routes: [group],
       pageSlug: 'queries',
     });
 
@@ -166,12 +150,10 @@ describe('useCopySpecSlice — GraphQL', () => {
       name: 'menu',
     });
 
-    const overview = makeRoute('overview', { contentType: contentType.OVERVIEW });
     const rootFallback = renderCopySpecSlice({
       specType: 'graphql',
       definition: SDL,
-      routes: [],
-      rootPage: overview,
+      routes: [makeRoute('overview', { contentType: contentType.OVERVIEW })],
       pageSlug: '',
     });
     expect(expectDefined(rootFallback.result.current).scope).toEqual({ kind: 'document' });

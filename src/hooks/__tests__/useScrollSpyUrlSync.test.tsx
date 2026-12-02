@@ -9,6 +9,7 @@ import type { ApiDocsOptions } from '../../types/options.js';
 
 import { globalStoreAtom } from '../../jotai/store.js';
 import { activeScrollSectionAtom } from '../../jotai/app.js';
+import { makeLinkItem } from '../../utils/__tests__/routing.utils.js';
 import { useScrollSpyUrlSync } from '../useScrollSpyUrlSync.js';
 
 const { useActiveSectionIdMock } = vi.hoisted(() => ({
@@ -16,7 +17,7 @@ const { useActiveSectionIdMock } = vi.hoisted(() => ({
 }));
 
 vi.mock('@redocly/theme/core/openapi', async (importOriginal) => {
-  const actual = (await importOriginal()) as Record<string, unknown>;
+  const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
     IS_BROWSER: true,
@@ -218,6 +219,25 @@ describe('useScrollSpyUrlSync', () => {
     });
 
     expect(replaceStateSpy).toHaveBeenCalledWith({}, '', '/petstore');
+  });
+
+  it('names the section of the navigated route as the one to keep at the end of the page', () => {
+    const store = createStore();
+    store.set(globalStoreAtom, {
+      items: [makeLinkItem('/pets', 'Pets'), makeLinkItem('/orders', 'Orders')],
+      store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
+      options: {} as ApiDocsOptions,
+    });
+
+    renderHook(() => useScrollSpyUrlSync(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <JotaiProvider store={store}>
+          <MemoryRouter initialEntries={['/Orders']}>{children}</MemoryRouter>
+        </JotaiProvider>
+      ),
+    });
+
+    expect(useActiveSectionIdMock.mock.lastCall?.[4]).toBe('/orders');
   });
 
   it('does nothing when there is no active section', () => {

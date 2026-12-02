@@ -27,8 +27,7 @@ describe('JSONL array schema pipeline (inline array schema)', () => {
       generatedSamplesMaxDepth,
     }: { context?: 'request' | 'response'; generatedSamplesMaxDepth?: number } = {},
   ): unknown {
-    const normalizedMediaType = mediaType.toLowerCase();
-    const isSequential = isSequentialMediaType(normalizedMediaType);
+    const isSequential = isSequentialMediaType(mediaType);
     const maxSampleDepth = generatedSamplesMaxDepth;
 
     const samplerOptions = {
@@ -49,33 +48,34 @@ describe('JSONL array schema pipeline (inline array schema)', () => {
 
     if (isSequential && sample !== null && sample !== undefined) {
       const variants = Array.isArray((schemaData as { oneOf?: unknown }).oneOf)
-        ? ((schemaData as { oneOf: unknown[] }).oneOf.filter(
+        ? (schemaData as { oneOf: unknown[] }).oneOf.filter(
             (variant): variant is Record<string, unknown> =>
               typeof variant === 'object' && variant !== null,
-          ) as Record<string, unknown>[])
+          )
         : [];
       if (variants.length > 0) {
         const streamItems = variants
           .map((variant) => Sampler.sample(variant, samplerOptions, spec))
           .filter((variantSample) => variantSample !== null && variantSample !== undefined);
         if (streamItems.length > 0) {
-          return convertSampleToString(streamItems, normalizedMediaType, schemaData, false);
+          return convertSampleToString(streamItems, mediaType, schemaData, false);
         }
       }
-      return convertSampleToString(sample, normalizedMediaType, schemaData, true);
+      return convertSampleToString(sample, mediaType, schemaData, true);
     }
 
     return sample;
   }
+
+  const arrayItemLine =
+    '{"operationId":"op_001","status":"success","resourceId":"user_789","createdAt":"2024-01-15T11:00:00Z"}';
 
   it('keeps array-item properties populated when generatedSamplesMaxDepth=8', () => {
     const result = generatedSampleAtomBehavior(arraySchema, 'application/jsonl', {
       generatedSamplesMaxDepth: 8,
     });
 
-    expect(String(result)).toBe(
-      '[{"operationId":"op_001","status":"success","resourceId":"user_789","createdAt":"2024-01-15T11:00:00Z"}]\n[{"operationId":"op_001","status":"success","resourceId":"user_789","createdAt":"2024-01-15T11:00:00Z"}]\n[{"operationId":"op_001","status":"success","resourceId":"user_789","createdAt":"2024-01-15T11:00:00Z"}]',
-    );
+    expect(String(result)).toBe(`${arrayItemLine}\n${arrayItemLine}\n${arrayItemLine}`);
   });
 
   it('converts sequential examples even with mixed-case media type', () => {
@@ -83,9 +83,7 @@ describe('JSONL array schema pipeline (inline array schema)', () => {
       generatedSamplesMaxDepth: 8,
     });
 
-    expect(String(result)).toBe(
-      '[{"operationId":"op_001","status":"success","resourceId":"user_789","createdAt":"2024-01-15T11:00:00Z"}]\n[{"operationId":"op_001","status":"success","resourceId":"user_789","createdAt":"2024-01-15T11:00:00Z"}]\n[{"operationId":"op_001","status":"success","resourceId":"user_789","createdAt":"2024-01-15T11:00:00Z"}]',
-    );
+    expect(String(result)).toBe(`${arrayItemLine}\n${arrayItemLine}\n${arrayItemLine}`);
   });
 
   it('keeps nested itemSchema object properties populated when generatedSamplesMaxDepth=8', () => {
@@ -239,9 +237,6 @@ describe('JSONL array schema pipeline (inline array schema)', () => {
       generatedSamplesMaxDepth: 8,
     });
 
-    expect(String(result)).toContain('"attachments": [');
-    expect(String(result)).toContain('"filename": "string"');
-    expect(String(result)).toContain('"size": 0');
-    expect(String(result)).not.toContain('"attachments": [\n          {}');
+    expect(String(result)).toContain('"attachments":[{"filename":"string","size":0}]');
   });
 });

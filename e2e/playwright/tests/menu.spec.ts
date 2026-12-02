@@ -344,7 +344,7 @@ test.describe('Menu', () => {
             - /url: /asyncapi
         - listitem:
           - link "Key features of our platform:":
-            - /url: "/asyncapi/section/key-features-of-our-platform:"
+            - /url: /asyncapi/section/key-features-of-our-platform
         - listitem:
           - link "Rides":
             - /url: /asyncapi/rides
@@ -381,7 +381,7 @@ test.describe('Menu', () => {
             - /url: /asyncapi
         - listitem:
           - link "Key features of our platform:":
-            - /url: "/asyncapi/section/key-features-of-our-platform:"
+            - /url: /asyncapi/section/key-features-of-our-platform
         - listitem:
           - link "Rides":
             - /url: /asyncapi/rides
@@ -425,7 +425,7 @@ test.describe('Menu', () => {
             - /url: /asyncapi
         - listitem:
           - link "Key features of our platform:":
-            - /url: "/asyncapi/section/key-features-of-our-platform:"
+            - /url: /asyncapi/section/key-features-of-our-platform
         - listitem:
           - link "Rides":
             - /url: /asyncapi/rides

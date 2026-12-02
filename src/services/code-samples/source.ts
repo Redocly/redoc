@@ -1,5 +1,5 @@
 import type { OpenAPIParameterLocation } from '../../types/openapi.js';
-import type { FormFieldEncoding } from '../../utils/form-urlencoded.js';
+import type { MediaTypeContent } from '../../types/content.js';
 import type {
   SecuritySchemeIn,
   SecuritySchemeType,
@@ -52,11 +52,7 @@ export type SecurityRequirement = {
   scopes: string[];
 };
 
-export type MediaTypeEntry = {
-  schemaId?: string;
-  exampleIds?: string[];
-  encoding?: Record<string, FormFieldEncoding>;
-};
+export type MediaTypeEntry = MediaTypeContent;
 
 type DefinitionCodeSample = {
   lang: string;

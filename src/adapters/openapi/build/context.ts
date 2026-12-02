@@ -7,6 +7,7 @@ import type {
   OpenAPITag,
   OpenAPICallback,
   OpenApiBuildContext as BuildContext,
+  OpenApiStoreContext,
   OperationInfo,
   OpenAPITagExtended,
   TagData,
@@ -14,7 +15,7 @@ import type {
   NormalizedCallbackOperation,
 } from '../../../types/openapi.js';
 import type { Referenced, BadgeData } from '../../../types/common.js';
-import type { AdapterBuildContextInput, StoreContext } from '../../../types/store.js';
+import type { AdapterBuildContextInput } from '../../../types/store.js';
 
 import { parseMarkdown } from '../../utils/parseMarkdown.js';
 import { JsonPointer } from '../utils/JsonPointer.js';
@@ -25,6 +26,7 @@ import { parameterList, pickOperationServers } from '../utils/operation.js';
 import { securityRequirements } from '../utils/security.js';
 import { mcpEntities } from '../utils/mcp.js';
 import { isNonNavTag } from '../utils/helpers.js';
+import { indexSchemaNamesByTag } from '../utils/schema-tags.js';
 import { HTTP_METHODS, isOperationName } from '../../../utils/http-methods.js';
 import { normalizeBadges } from '../../../utils/normalize-badges.js';
 import { isRbacKey, readRbacScope, rbacProp } from '../../rbac.js';
@@ -33,7 +35,7 @@ import { asString } from '../../../utils/string.js';
 
 type BuildContextWithDocument = AdapterBuildContextInput & {
   document: OpenAPIDefinition;
-  storeCtx: StoreContext;
+  storeCtx: OpenApiStoreContext;
   processContent?: boolean;
 };
 
@@ -90,6 +92,7 @@ export function createBuildContext({
     basePath,
     tagsMap,
     collectedTagOrder: [],
+    schemaNamesByTag: indexSchemaNamesByTag(document, options.schemaDefinitionsTagName),
     downloadUrls: options.downloadUrls,
     storeCtx,
     badgeTags,
@@ -223,7 +226,6 @@ export function mergeOperationParameters(
   pathParams: Referenced<OpenAPIParameter>[],
   operationParams: Referenced<OpenAPIParameter>[] | undefined,
   document: Record<string, unknown>,
-  ignoreNamedSchemas?: Set<string>,
 ): Referenced<OpenAPIParameter>[] | undefined {
   if (!pathParams.length && !operationParams?.length) return operationParams;
   if (!pathParams.length) return operationParams;
@@ -231,7 +233,7 @@ export function mergeOperationParameters(
 
   const operationParamKeys = new Set(
     operationParams.map((p) => {
-      const resolved = resolveRef(document, p, ignoreNamedSchemas) ?? p;
+      const resolved = resolveRef(document, p) ?? p;
       const param = asParameter(resolved);
       return `${param.in}:${param.name}`;
     }),
@@ -239,7 +241,7 @@ export function mergeOperationParameters(
 
   const merged = [...operationParams];
   for (const p of pathParams) {
-    const resolved = resolveRef(document, p, ignoreNamedSchemas) ?? p;
+    const resolved = resolveRef(document, p) ?? p;
     const param = asParameter(resolved);
     const key = `${param.in}:${param.name}`;
     if (!operationParamKeys.has(key)) {
@@ -295,7 +297,7 @@ function addOperationToTags(
   }
 }
 
-function normalizeOperationHttpVerb(httpVerb: string): string {
+export function normalizeOperationHttpVerb(httpVerb: string): string {
   return httpVerb.toLowerCase() === 'x-query' ? 'query' : httpVerb;
 }
 
@@ -346,7 +348,6 @@ function createOperationInfo(
       pathLevelParams,
       parameterList(operation.parameters),
       storeCtx.document,
-      options.ignoreNamedSchemas,
     ),
     requestBody: operation.requestBody,
     responses: operation.responses,
@@ -357,7 +358,6 @@ function createOperationInfo(
     callbacks: normalizeCallbacks(
       operation.callbacks,
       storeCtx?.document ?? {},
-      options.ignoreNamedSchemas,
     ),
     externalDocs: opExtDocs
       ? { url: opExtDocs.url, description: opExtDocs.description }
@@ -369,14 +369,13 @@ function createOperationInfo(
 export function normalizeCallbacks(
   callbacks: { [name: string]: Referenced<OpenAPICallback> } | undefined,
   document: Record<string, unknown>,
-  ignoreNamedSchemas?: Set<string>,
 ): NormalizedCallback[] | undefined {
   if (!callbacks || typeof callbacks !== 'object') return undefined;
 
   const result: NormalizedCallback[] = [];
 
   for (const [callbackName, callbackOrRef] of Object.entries(callbacks)) {
-    const resolved = resolveRef(document, callbackOrRef, ignoreNamedSchemas) ?? callbackOrRef;
+    const resolved = resolveRef(document, callbackOrRef) ?? callbackOrRef;
     if (!resolved || typeof resolved !== 'object') continue;
 
     const callbackRbac = readRbacScope(resolved);
@@ -410,7 +409,6 @@ export function normalizeCallbacks(
             pathParams,
             parameterList(op.parameters),
             document,
-            ignoreNamedSchemas,
           ),
           externalDocs: op.externalDocs,
         };

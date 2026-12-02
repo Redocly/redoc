@@ -4,10 +4,8 @@ import { MemoryRouter } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 
 import type { ReactNode } from 'react';
-import type { RouteItem } from '../../utils/routing.js';
 import type { MarkdownAdapter } from '../../contexts/markdownAdapter.js';
 
-import { contentType } from '../../types/common.js';
 import { RedoclyApiDocsComponent } from '../../RedoclyApiDocs.js';
 import { ErrorBoundary } from '../ErrorBoundary.js';
 import { TelemetryContext } from '../../contexts/telemetry.js';
@@ -21,14 +19,6 @@ const fakeMarkdownAdapter: MarkdownAdapter = {
   render: () => null as ReactNode,
 };
 
-const { useApiDocsRoutesMock } = vi.hoisted(() => ({
-  useApiDocsRoutesMock: vi.fn(),
-}));
-
-vi.mock('../../hooks/useApiDocsRoutes.js', () => ({
-  useApiDocsRoutes: useApiDocsRoutesMock,
-}));
-
 vi.mock('../../pages/EntryPage.js', () => ({
   // The boundary test just needs EntryPage to throw on render so the
   // boundary fallback shows; the real signature doesn't matter here.
@@ -38,7 +28,7 @@ vi.mock('../../pages/EntryPage.js', () => ({
 }));
 
 vi.mock('@redocly/theme/core/openapi', async () => {
-  const actual = (await vi.importActual('@redocly/theme/core/openapi')) as Record<string, unknown>;
+  const actual = await vi.importActual<Record<string, unknown>>('@redocly/theme/core/openapi');
   return {
     ...actual,
     GlobalStyle: () => <div data-testid="global-style" />,
@@ -57,17 +47,6 @@ function renderWithTelemetry(sendErrorMessage: () => void): void {
       </ErrorBoundary>
     </TelemetryContext.Provider>,
   );
-}
-
-function createRoute(path: string): RouteItem {
-  return {
-    path,
-    label: 'Pets',
-    content: {
-      contentType: contentType.GROUP,
-      children: [],
-    },
-  };
 }
 
 describe('ErrorBoundary', () => {
@@ -179,22 +158,9 @@ describe('ErrorBoundary', () => {
   });
 
   it('protects RedoclyApiDocsComponent usage from route render failures', () => {
-    const pets = createRoute('/pets');
-    useApiDocsRoutesMock.mockReturnValue({
-      routes: [pets],
-      routeIndex: {
-        allRoutes: [pets],
-        tagByPath: new Map(),
-        itemToParentTag: new Map(),
-        routeIndexByPath: new Map([['/pets', 0]]),
-        rootPage: pets,
-        tags: [],
-      },
-    });
-
     render(
       <MemoryRouter initialEntries={['/pets']}>
-        <RedoclyApiDocsComponent items={[]} basePath="/" markdownAdapter={fakeMarkdownAdapter} />
+        <RedoclyApiDocsComponent basePath="/" markdownAdapter={fakeMarkdownAdapter} />
       </MemoryRouter>,
     );
 

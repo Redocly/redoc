@@ -10,7 +10,7 @@ import type { OpenAPIDefinition } from '../../../types/openapi.js';
 
 import { createMarkdocAdapter } from '../markdocAdapter.js';
 import { markdocParser } from '../markdocParser.js';
-import { extractFullText } from '../../../adapters/utils/markdoc.js';
+import { extractFullText, extractMarkdownSections } from '../../../adapters/utils/markdoc.js';
 import { processOpenApiDocument } from '../../../adapters/openapi/index.js';
 import { normalizeOptions } from '../../../options/normalizeOptions.js';
 import { nodeTypes } from '../../../types/common.js';
@@ -158,6 +158,16 @@ describe('markdocParser raw HTML handling', () => {
     visitContent(operation?.content?.children ?? []);
 
     expect(parts.join(' ').trim()).toBe('Beta Get upcoming museum operating hours.');
+  });
+
+  it('parses block-level HTML headings as Markdoc heading sections while keeping inline headings as HTML', () => {
+    const sections = extractMarkdownSections(
+      '<h1>Setup</h1>\n\n<h2 id="custom">Details</h2>\n\nSome text <h3>inline</h3> here.',
+      { markdownParser: markdocParser },
+    );
+
+    expect(sections.map((section) => section.id)).toEqual(['section/setup']);
+    expect(sections[0].items.map((child) => child.id)).toEqual(['section/setup/custom']);
   });
 });
 

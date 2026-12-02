@@ -14,8 +14,9 @@ import {
 import { parseMarkdown } from '../../utils/parseMarkdown.js';
 import { readRbacScope, rbacProp } from '../../rbac.js';
 import { itemLabelsByProtocol } from '../utils/get-protocol-labels.js';
-import { buildTaggedChannelItem, buildUntaggedChannelItem } from '../items/channel/item.js';
+import { buildChannelItem } from '../items/channel/item.js';
 import { asyncApiContext } from '../buildContext.js';
+import { channelLink } from '../routes.js';
 import { buildGroupItemsPanel } from '../panels/group.js';
 
 export function buildNavigationItems(): ApiItem[] {
@@ -38,21 +39,24 @@ export function buildNavigationItems(): ApiItem[] {
     const protocolSlug = `${labels.channel}s`;
 
     for (const tagName of tagNames) {
-      const tagSlug = context.tagSlugger(tagName);
-
       if (!context.groups[tagName]) {
         context.groups[tagName] = [];
       }
 
-      const channelLink = combineUrls(basePath, tagSlug, protocolSlug, channelId).toLowerCase();
+      const link = channelLink({
+        basePath,
+        tagSlug: context.tagSlugger(tagName),
+        protocolSlug,
+        channelId,
+      });
       const summary =
         asString(channel.summary) ?? extractSummaryText(channel.description, context.options);
       if (summary) {
-        context.channelSummaries.set(channelLink, summary);
+        context.channelSummaries.set(link, summary);
       }
-      channelByLink.set(channelLink, channel);
+      channelByLink.set(link, channel);
       context.groups[tagName].push(
-        buildTaggedChannelItem({
+        buildChannelItem({
           channelId,
           channel,
           operationIds,
@@ -63,7 +67,7 @@ export function buildNavigationItems(): ApiItem[] {
 
     if (!tagNames.length) {
       context.items.push(
-        buildUntaggedChannelItem({
+        buildChannelItem({
           channelId,
           channel,
           operationIds,

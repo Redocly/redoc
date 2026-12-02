@@ -2,7 +2,7 @@ import type { Node } from '@redocly/markdoc';
 import type { ExtractContext } from './context.js';
 
 import { extractFullText } from '../../../../adapters/utils/markdoc.js';
-import { safeSlugify } from '../../../../utils/string.js';
+import { slugifyHeading } from '../../../../utils/string.js';
 import { makeParam } from '../param.js';
 import { DESCRIPTION_PLACE, scopedPlace } from '../places.js';
 import { addRow, describe } from './context.js';
@@ -36,11 +36,12 @@ export function extractHeadingSections(
     if (node.type === 'heading') {
       flush();
       const name = extractFullText(node);
+      const slug = name ? slugifyHeading(name) : '';
       const id =
         typeof node.attributes?.id === 'string' && node.attributes.id
           ? node.attributes.id
-          : name
-            ? `section/${safeSlugify(name)}`
+          : slug
+            ? `section/${slug}`
             : '';
       if (name && id) heading = { id, name };
       continue;

@@ -68,6 +68,15 @@ describe('formUrlEncodeValue', () => {
     );
   });
 
+  it('keeps a comma inside an item escaped when explode=false joins items with commas', () => {
+    expect(
+      formUrlEncodeValue(
+        { tags: ['a,b', 'c'], meta: { k: 'x,y' } },
+        { tags: { explode: false }, meta: { explode: false } },
+      ),
+    ).toBe('tags=a%2Cb,c&meta=k,x%2Cy');
+  });
+
   it('applies the spaceDelimited style from encoding', () => {
     expect(
       formUrlEncodeValue({ tags: ['red', 'green'] }, { tags: { style: 'spaceDelimited' } }),

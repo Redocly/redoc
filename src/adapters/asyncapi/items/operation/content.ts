@@ -21,24 +21,36 @@ import { parseMarkdown } from '../../../utils/parseMarkdown.js';
 import { asString, safeSlugify } from '../../../../utils/string.js';
 import { normalizeBadges } from '../../../../utils/normalize-badges.js';
 import { objectBindings } from '../../build/utils.js';
-import { normalizePath, toRelativePath } from '../../../../utils/url.js';
 import { JsonPointer } from '../../../openapi/utils/JsonPointer.js';
 import { componentLabelsByProtocol } from '../../utils/get-protocol-labels.js';
 import { resolveInDoc } from '../../utils/resolveInDoc.js';
 import { buildSecurityRequirements } from '../../utils/security.js';
 import { resolveAsyncApiSchema } from '../../utils/resolve-schema.js';
 import { asyncApiContext } from '../../buildContext.js';
+import { relativeLink } from '../../routes.js';
 
-function _buildOperationContent(
-  operationId: string,
-  operation: AsyncApiOperation,
-  document: AsyncApiDefinition,
-  pageSlug: string,
-  options: ApiDocsOptions,
-  protocol?: ProtocolVariant | null,
-  groupHeaderLabel?: string,
-  showDivider?: boolean,
-): ApiItemContent {
+type OperationContentInput = {
+  operationId: string;
+  operation: AsyncApiOperation;
+  document: AsyncApiDefinition;
+  pageSlug: string;
+  channelLink: string;
+  options: ApiDocsOptions;
+  protocol?: ProtocolVariant | null;
+  groupHeaderLabel?: string;
+  showDivider?: boolean;
+};
+
+function _buildOperationContent({
+  operationId,
+  operation,
+  document,
+  channelLink,
+  options,
+  protocol,
+  groupHeaderLabel,
+  showDivider,
+}: OperationContentInput): ApiItemContent {
   const { basePath } = asyncApiContext.get();
   const operationTitle = asString(operation.title) ?? asString(operation.summary) ?? operationId;
   const labels = componentLabelsByProtocol({ protocol: protocol ?? null });
@@ -114,8 +126,6 @@ function _buildOperationContent(
   const channelBindings = resolvedChannel?.bindings as Record<string, unknown> | undefined;
 
   if (operation.messages && operation.messages.length > 0) {
-    const absoluteChannelLink = pageSlug.split('/operations/')[0].toLowerCase();
-    const channelLink = normalizePath(toRelativePath(absoluteChannelLink, basePath));
     const channelMessages = resolvedChannel?.messages ?? {};
     const messageLinks = operation.messages
       .map((message) => {
@@ -167,7 +177,7 @@ function _buildOperationContent(
     if (messageLinks.length > 0) {
       containerChildren.push({
         nodeType: nodeTypes.MESSAGE_LINKS,
-        channelLink,
+        channelLink: relativeLink(channelLink, basePath),
         messages: messageLinks,
       });
     }
@@ -289,7 +299,7 @@ function _buildOperationContent(
 }
 
 export const buildOperationContent = withErrorHandling(
-  (operationId, operation) =>
+  ({ operationId, operation }: OperationContentInput) =>
     asString(operation.title) ?? asString(operation.summary) ?? operationId,
   _buildOperationContent,
 );

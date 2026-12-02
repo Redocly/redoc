@@ -30,7 +30,7 @@ export function useTranslate(specType?: ApiSpecType): TFunction {
     (key, options) => {
       if (!key) {
         if (typeof options === 'string') return options;
-        return options?.defaultValue ?? '';
+        return String(options?.defaultValue ?? '');
       }
 
       if (specType && specBareKeys.has(key)) {

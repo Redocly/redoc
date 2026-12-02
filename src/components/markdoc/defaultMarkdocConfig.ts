@@ -7,7 +7,7 @@ import { html } from '@redocly/theme/markdoc/tags/html';
 import { visibility } from '@redocly/theme/markdoc/tags/visibility';
 import { MARKDOWN_CLASS_NAME } from '@redocly/theme/core/constants';
 
-import { safeSlugify } from '../../utils/string.js';
+import { slugifyHeading } from '../../utils/string.js';
 import {
   HEADING_SCOPE_VARIABLE,
   collectInnerText,
@@ -28,8 +28,8 @@ import { schemaDefinitionTag } from './tags/schema-definition-tag.js';
  */
 
 function getMarkdownHeaderId(children: RenderableTreeNode[]): string | undefined {
-  const text = collectInnerText(children).trim();
-  return text ? `section/${safeSlugify(text)}` : undefined;
+  const slug = slugifyHeading(collectInnerText(children));
+  return slug ? `section/${slug}` : undefined;
 }
 
 export const apiDocsMarkdocTags: Record<string, MarkdocTagSchema> = {

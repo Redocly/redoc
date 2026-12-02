@@ -1,23 +1,34 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 import type { MarkdownAdapter } from '../../../../contexts/markdownAdapter.js';
 
 import { MarkdownAdapterProvider } from '../../../../contexts/markdownAdapter.js';
+import { TelemetryContext } from '../../../../contexts/telemetry.js';
+import { RedocTelemetry } from '../../../../telemetry/RedocTelemetry.js';
 import { ExampleDescription, PayloadDisplay } from '../selectors.js';
 import { MAX_DISPLAYED_STRING_LENGTH } from '../../../../constants/rendering.js';
 
 vi.mock('@redocly/theme/components/JsonViewer/JsonViewer', () => ({
-  JsonViewer: vi.fn(({ data, maxStringLength }) => (
-    <div data-testid="json-viewer" data-max-string-length={maxStringLength}>
+  JsonViewer: vi.fn(({ data, maxStringLength, onCopyClick }) => (
+    <div
+      data-testid="json-viewer"
+      data-max-string-length={maxStringLength}
+      data-copy-handler={onCopyClick ? 'api-docs' : 'theme'}
+    >
       <pre data-testid="json-viewer-data">{JSON.stringify(data, null, 2)}</pre>
     </div>
   )),
 }));
 
 vi.mock('@redocly/theme/components/CodeBlock/CodeBlock', () => ({
-  CodeBlock: vi.fn(({ source, lang, maxDisplayLength }) => (
-    <div data-testid="code-block" data-lang={lang} data-max-display-length={maxDisplayLength}>
+  CodeBlock: vi.fn(({ source, lang, maxDisplayLength, header }) => (
+    <div
+      data-testid="code-block"
+      data-lang={lang}
+      data-max-display-length={maxDisplayLength}
+      data-copy-handler={header?.controls?.copy?.onClick ? 'api-docs' : 'theme'}
+    >
       <pre data-testid="code-block-source">{source}</pre>
     </div>
   )),
@@ -67,6 +78,38 @@ describe('PayloadDisplay', () => {
     );
 
     expect(getByTestId('code-block-source').textContent).toBe('tags=red,green&ids=a&ids=b');
+  });
+
+  it.each([
+    [
+      'an object payload',
+      { payload: { note: 'hi', pic: 'me.png' }, encoding: { pic: { contentType: 'image/png' } } },
+    ],
+    [
+      'a positional array named by its encodings',
+      {
+        payload: ['hi', 'me.png'],
+        prefixEncoding: [{ partName: 'note' }, { partName: 'pic', contentType: 'image/png' }],
+      },
+    ],
+  ])('renders %s as its multipart/form-data document', (_, props) => {
+    const { getByTestId } = render(<PayloadDisplay mediaType="multipart/form-data" {...props} />);
+
+    expect(getByTestId('code-block').getAttribute('data-lang')).toBe('multipart-mixed');
+    expect(getByTestId('code-block-source').textContent).toBe(
+      [
+        '--boundary-separator',
+        'Content-Disposition: form-data; name="note"',
+        '',
+        'hi',
+        '--boundary-separator',
+        'Content-Disposition: form-data; name="pic"; filename="me.png"',
+        'Content-Type: image/png',
+        '',
+        '[Binary data]',
+        '--boundary-separator--',
+      ].join('\r\n'),
+    );
   });
 
   it('serializes an object payload as XML for application/xml', () => {
@@ -142,12 +185,18 @@ describe('PayloadDisplay', () => {
     expect(getByTestId('code-block-source').textContent).toBe('id,name\n1,Guru');
   });
 
-  it('renders the empty message when the payload is null', () => {
-    const { getByTestId } = render(
-      <PayloadDisplay payload={null} emptyMessage="// nothing here" />,
-    );
+  it('renders the empty message when the payload is null or an empty stream', () => {
+    for (const [payload, mediaType] of [
+      [null, undefined],
+      ['', 'application/jsonl'],
+    ] as const) {
+      const { getByTestId, unmount } = render(
+        <PayloadDisplay payload={payload} mediaType={mediaType} emptyMessage="// nothing here" />,
+      );
 
-    expect(getByTestId('code-block-source').textContent).toBe('// nothing here');
+      expect(getByTestId('code-block-source').textContent).toBe('// nothing here');
+      unmount();
+    }
   });
 
   it('passes maxStringLength to the JSON viewer so huge strings truncate at render', () => {
@@ -168,6 +217,36 @@ describe('PayloadDisplay', () => {
     expect(getByTestId('code-block').getAttribute('data-max-display-length')).toBe(
       String(MAX_DISPLAYED_STRING_LENGTH),
     );
+  });
+
+  it('leaves the copy click to the theme when rendered outside an api-docs root and without an operation', () => {
+    const { getByTestId, unmount } = render(
+      <PayloadDisplay payload={{ name: 'Alice' }} mediaType="application/json" />,
+    );
+    expect(getByTestId('json-viewer').getAttribute('data-copy-handler')).toBe('theme');
+    unmount();
+
+    render(<PayloadDisplay payload={{ name: 'Alice' }} mediaType="application/xml" />);
+    expect(screen.getByTestId('code-block').getAttribute('data-copy-handler')).toBe('theme');
+  });
+
+  it('handles the copy click when api-docs telemetry is provided or an operation is given', () => {
+    const { getByTestId, unmount } = render(
+      <TelemetryContext.Provider value={new RedocTelemetry({ disabled: true })}>
+        <PayloadDisplay payload={{ name: 'Alice' }} mediaType="application/json" />
+      </TelemetryContext.Provider>,
+    );
+    expect(getByTestId('json-viewer').getAttribute('data-copy-handler')).toBe('api-docs');
+    unmount();
+
+    render(
+      <PayloadDisplay
+        payload={{ name: 'Alice' }}
+        mediaType="application/xml"
+        operation={{ method: 'GET', path: '/pets' }}
+      />,
+    );
+    expect(screen.getByTestId('code-block').getAttribute('data-copy-handler')).toBe('api-docs');
   });
 
   it('ExampleDescription renders through the markdown adapter, not as raw HTML', () => {

@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from 'jotai';
+import { LayoutVariant } from '@redocly/config';
 
-import { activeMimeNameAtom, appStore, collapsedSidebarAtom, languageAtom } from '../app.js';
+import {
+  activeMimeNameAtom,
+  appStore,
+  collapsedSidebarAtom,
+  environmentAtom,
+  languageAtom,
+  layoutAtom,
+} from '../app.js';
 import { globalStoreAtom } from '../store.js';
-import { writeAppState } from '../../utils/app-state-storage.js';
+import { readAppState, writeAppState } from '../../utils/app-state-storage.js';
 import { normalizeOptions } from '../../options/normalizeOptions.js';
 
 import type { RawApiDocsOptions } from '../../types/options.js';
@@ -28,6 +36,95 @@ beforeEach(() => {
   // A persisted `language` would leak between tests.
   writeAppState('redoc.appStore', null);
   sessionStorage.clear();
+  localStorage.clear();
+});
+
+function mountedStore() {
+  const store = createStore();
+  store.sub(appStore, () => undefined);
+  return store;
+}
+
+function persistedAppState(): Record<string, unknown> {
+  return JSON.parse(readAppState('redoc.appStore') ?? '{}');
+}
+
+describe('appStore persistence', () => {
+  it('never persists the layout', () => {
+    const store = mountedStore();
+
+    store.set(layoutAtom, LayoutVariant.STACKED);
+    store.set(activeMimeNameAtom, 'application/json');
+
+    expect(store.get(layoutAtom)).toBe(LayoutVariant.STACKED);
+    expect(persistedAppState()).toEqual({
+      activeMimeName: 'application/json',
+      language: '',
+      environment: '',
+    });
+  });
+
+  it('persists preferences and keeps environment values in sessionStorage only', () => {
+    const store = mountedStore();
+
+    store.set(activeMimeNameAtom, 'application/xml');
+    store.set(environmentAtom, {
+      environment: 'prod',
+      environments: { prod: { token: 'secret' } },
+    });
+
+    expect(persistedAppState()).toEqual({
+      activeMimeName: 'application/xml',
+      language: '',
+      environment: 'prod',
+    });
+    expect(document.cookie).not.toContain('secret');
+    expect(sessionStorage.getItem('redoc.redoc.appStore')).toContain('secret');
+  });
+
+  it('keeps the color mode in localStorage only', () => {
+    const store = mountedStore();
+
+    store.set(appStore, { ...store.get(appStore), colorMode: 'dark' });
+
+    expect(localStorage.getItem('redoc.colorMode')).toBe('dark');
+    expect(persistedAppState()).not.toHaveProperty('colorMode');
+  });
+
+  it('rewrites a stored value of an earlier version without its non-preference keys', () => {
+    writeAppState(
+      'redoc.appStore',
+      JSON.stringify({
+        language: 'curl',
+        layout: 'stacked',
+        allowedEnvironments: ['prod'],
+        userClaims: { federatedIdToken: 'x' },
+      }),
+    );
+
+    const store = mountedStore();
+
+    expect(store.get(appStore).language).toBe('curl');
+    expect(persistedAppState()).toEqual({ language: 'curl' });
+  });
+
+  it('removes a stored value of an earlier version that holds no preferences', () => {
+    writeAppState('redoc.appStore', JSON.stringify({ layout: 'stacked', userClaims: {} }));
+
+    mountedStore();
+
+    expect(readAppState('redoc.appStore')).toBeUndefined();
+  });
+
+  it('keeps the color mode of a stored value of an earlier version', () => {
+    writeAppState('redoc.appStore', JSON.stringify({ language: 'curl', colorMode: 'dark' }));
+
+    const store = mountedStore();
+
+    expect(store.get(appStore).colorMode).toBe('dark');
+    expect(localStorage.getItem('redoc.colorMode')).toBe('dark');
+    expect(persistedAppState()).toEqual({ language: 'curl' });
+  });
 });
 
 describe('languageAtom', () => {

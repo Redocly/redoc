@@ -2,6 +2,7 @@ import { hasRbacScope } from '../../../adapters/rbac.js';
 
 import type { OperationParameter } from '@redocly/theme/core/openapi';
 import type { SchemaEntry } from '../../../types/store.js';
+import type { DeepLinkBuilder } from '../../../utils/deep-link.js';
 import type { DiscriminatorObject, SchemaNode } from '../../../types/schema.js';
 import type { AsyncMessageSubsection, DescriptionFormatter, WalkScope } from './context.js';
 import type { AccessFilter } from '../../../utils/access-filter.js';
@@ -38,7 +39,7 @@ type SchemaWalkContext = {
   linkType: string | undefined;
   paramsMap: Record<string, OperationParameter>;
   visited: Set<string>;
-  slug: string;
+  link: DeepLinkBuilder;
   scope: WalkScope;
 };
 
@@ -46,7 +47,7 @@ export type SchemaFieldsArgs = {
   schemaId: string;
   place: string;
   paramsMap: Record<string, OperationParameter>;
-  slug: string;
+  link: DeepLinkBuilder;
   mediaType?: string;
   hasMultipleMediaTypes?: boolean;
   isResponse?: boolean;
@@ -85,7 +86,7 @@ export class SchemaWalker {
     {
       place,
       paramsMap,
-      slug,
+      link,
       mediaType,
       hasMultipleMediaTypes = false,
       isResponse = false,
@@ -107,7 +108,7 @@ export class SchemaWalker {
         linkType,
         paramsMap,
         visited,
-        slug,
+        link,
         scope,
       },
     );
@@ -317,7 +318,10 @@ export class SchemaWalker {
 
     for (const [name, prop] of Object.entries(schema.properties ?? {})) {
       if (hasRbacScope(prop)) continue;
-      const resolved = this.#resolvePropertySchema(prop, visited);
+      const storeTarget = this.#storeRefTarget(prop);
+      const resolved = storeTarget
+        ? { ...storeTarget, ...prop, $ref: undefined }
+        : this.#resolvePropertySchema(prop, visited);
       if (!resolved) continue;
 
       const skipRecurse = this.#shouldSkipAllOfRecurse(resolved, visited);
@@ -355,7 +359,7 @@ export class SchemaWalker {
       }
       paramsMap[paramId] = param;
 
-      if (!skipRecurse && !isDiscriminatorRow && !isFreeFormMap) {
+      if (!storeTarget && !skipRecurse && !isDiscriminatorRow && !isFreeFormMap) {
         walk(effective, {
           path: fieldPath,
           linkPath: fieldLinkPath,
@@ -363,6 +367,13 @@ export class SchemaWalker {
         });
       }
     }
+  }
+
+  #storeRefTarget(prop: SchemaNode): SchemaNode | undefined {
+    if (this.#document || !prop.$ref?.startsWith('#/')) return undefined;
+    const entry = this.#schemaStore?.[prop.$ref.slice(2)];
+    if (!entry || entry.kind !== schemaKind.JSON_SCHEMA || hasRbacScope(entry)) return undefined;
+    return entry.data;
   }
 
   /** Resolves a property `$ref`; returns undefined for already-visited or unresolvable refs. */
@@ -453,9 +464,9 @@ export class SchemaWalker {
       type: this.#detectType(effective),
       required: requiredList.includes(name),
       deepLink: asyncSubsection
-        ? buildAsyncMessageDeepLink(ctx.slug, ctx.scope.messageKey, asyncSubsection, fieldLinkPath)
+        ? buildAsyncMessageDeepLink(ctx.link, ctx.scope.messageKey, asyncSubsection, fieldLinkPath)
         : buildFieldDeepLink({
-            slug: ctx.slug,
+            link: ctx.link,
             type,
             contentType: ctx.deepLinkContentType,
             responseCode,

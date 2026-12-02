@@ -9,6 +9,7 @@ import { DropdownMenuItem } from '@redocly/theme/components/Dropdown/DropdownMen
 import { Button } from '@redocly/theme/components/Button/Button';
 import { CheckmarkIcon } from '@redocly/theme/icons/CheckmarkIcon/CheckmarkIcon';
 
+import { MenuScope } from '../../common/BodyPortal.js';
 import { DeepLinkAnchor, deepLinkHoverReveal } from '../../common/DeepLinkAnchor.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 
@@ -54,18 +55,20 @@ function BodyMimeTypeFieldComponent({
           }
           withArrow
         >
-          <DropdownMenu>
-            {mediaTypes.map((mt) => (
-              <StyledDropdownMenuItem
-                key={mt}
-                active={mt === current}
-                onAction={() => handleSelect(mt)}
-                suffix={mt === current && <StyledCheckmarkIcon />}
-              >
-                <Label>{mt}</Label>
-              </StyledDropdownMenuItem>
-            ))}
-          </DropdownMenu>
+          <MenuScope>
+            <DropdownMenu>
+              {mediaTypes.map((mt) => (
+                <StyledDropdownMenuItem
+                  key={mt}
+                  active={mt === current}
+                  onAction={() => handleSelect(mt)}
+                  suffix={mt === current && <StyledCheckmarkIcon />}
+                >
+                  <Label>{mt}</Label>
+                </StyledDropdownMenuItem>
+              ))}
+            </DropdownMenu>
+          </MenuScope>
         </DropdownTheme>
       ) : (
         <BodyMediaType>{mediaTypes[0]}</BodyMediaType>

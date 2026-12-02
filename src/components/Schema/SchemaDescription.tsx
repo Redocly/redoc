@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { Markdown } from '../common/Markdown.js';
-import { isMarkdocAst } from '../../adapters/utils/markdoc.js';
+import { isMarkdocAst, isRenderableTree } from '../../adapters/utils/markdoc.js';
 import { Description } from './styled.js';
 
 export type SchemaDescriptionProps = {
@@ -23,7 +23,7 @@ export function SchemaDescription({ value }: SchemaDescriptionProps): ReactEleme
   }
 
   // An already-parsed AST / renderable tree (an embedder that pre-parses descriptions upstream).
-  if (isMarkdocAst(value)) {
+  if (isMarkdocAst(value) || isRenderableTree(value)) {
     return (
       <Description>
         <Markdown key={astKey(value)} source={value} />

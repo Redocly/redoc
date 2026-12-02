@@ -25,6 +25,10 @@ describe('createUniqueSlugger', () => {
     expect([...slugger.moved]).toEqual([['/api/pets-2', '/api/pets']]);
   });
 
+  it('replaces # with _ in a name slugify cannot transliterate', () => {
+    expect(createUniqueSlugger()('日本#語', '/api')).toBe('/api/日本_語');
+  });
+
   it('encodes backslashes in slugs', () => {
     const names = ['\\', '\\ '];
     const slugger = createUniqueSlugger(names);

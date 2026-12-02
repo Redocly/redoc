@@ -27,16 +27,16 @@ afterEach(() => {
 });
 
 describe('RequiresScopesModal', () => {
-  it('portals the modal to document.body so its fixed overlay is not trapped by a transformed ancestor', () => {
-    const { container } = render(
-      <RequiresScopesModal scopes={[['read:user']]} onClose={vi.fn()} />,
+  it('separates parent scopes with "and" and alternative field scopes with "or"', () => {
+    render(
+      <RequiresScopesModal
+        scopes={[['read:user'], ['admin']]}
+        parentScopes={[['read:org']]}
+        onClose={vi.fn()}
+      />,
     );
 
-    // The modal must NOT render inside the (potentially transformed) content subtree...
-    expect(container.querySelector('[data-testid="close"]')).toBeNull();
-    // ...it must be portaled out to document.body instead.
-    const close = screen.getByTestId('close');
-    expect(close).toBeInTheDocument();
-    expect(document.body.contains(close)).toBe(true);
+    const dialog = screen.getByRole('dialog', { name: 'Required scopes' });
+    expect(dialog).toHaveTextContent('Object scopesread:organd Field scopesread:useror admin');
   });
 });

@@ -1,12 +1,13 @@
 import { LayoutVariant, type RedocConfig } from '@redocly/config';
 
 import type { ApiSpecType } from '../types/common.js';
-import type { RawApiDocsOptions } from '../types/options.js';
+import type { ApiDocsOptions, RawApiDocsOptions } from '../types/options.js';
 import type { CodeSamplesConfig } from '../types/code-samples-config.js';
 
 import { apiSpecType } from '../types/common.js';
 import { DEFAULT_LAYOUT } from './constants.js';
 import { DEFAULT_LANGUAGES, getLangKey } from '../utils/languages.js';
+import { isRecord } from '../utils/is-record.js';
 
 export function argValueToBoolean(val?: string | boolean, defaultValue?: boolean): boolean {
   if (val === undefined) {
@@ -138,16 +139,10 @@ export function normalizeDownloadUrls(
   downloadUrls: unknown,
   type: ApiSpecType,
 ): { title: string; url: string }[] {
-  const entries = parseDownloadUrls(downloadUrls).map((entry) =>
+  const entries = parseListOption(downloadUrls, 'downloadUrls').map((entry) =>
     typeof entry === 'string' ? { url: entry } : entry,
   );
-  const valid = entries.filter(
-    (entry): entry is { title?: unknown; url: string } =>
-      typeof entry === 'object' &&
-      entry !== null &&
-      'url' in entry &&
-      typeof entry.url === 'string',
-  );
+  const valid = entries.filter(hasStringUrl);
   if (valid.length !== entries.length) {
     console.warn('Ignoring "downloadUrls" entries without a string "url":', downloadUrls);
   }
@@ -158,22 +153,42 @@ export function normalizeDownloadUrls(
   }));
 }
 
-function parseDownloadUrls(value: unknown): unknown[] {
+export function normalizeServers(
+  servers: unknown,
+): NonNullable<RawApiDocsOptions['servers']> | undefined {
+  const entries = parseListOption(servers, 'servers');
+  const valid = entries.filter(hasStringUrl);
+  if (valid.length !== entries.length) {
+    console.warn('Ignoring "servers" entries without a string "url":', servers);
+  }
+  const copies = valid.map(({ url, description }) =>
+    typeof description === 'string' ? { url, description } : { url },
+  );
+  return copies.length > 0 ? copies : undefined;
+}
+
+function hasStringUrl(entry: unknown): entry is { url: string; [key: string]: unknown } {
+  return (
+    typeof entry === 'object' && entry !== null && 'url' in entry && typeof entry.url === 'string'
+  );
+}
+
+function parseListOption(value: unknown, name: string): unknown[] {
   if (Array.isArray(value)) return value;
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (!trimmed) return [];
     if (!/^[[{]/.test(trimmed)) return [{ url: trimmed }];
     try {
-      return parseDownloadUrls(JSON.parse(trimmed));
+      return parseListOption(JSON.parse(trimmed), name);
     } catch {
-      console.warn('Ignoring "downloadUrls": not valid JSON:', value);
+      console.warn(`Ignoring "${name}": not valid JSON:`, value);
       return [];
     }
   }
   if (typeof value === 'object' && value !== null) return [value];
   if (value !== undefined && value !== null) {
-    console.warn('Ignoring "downloadUrls": expected an array of { url, title? }:', value);
+    console.warn(`Ignoring "${name}": expected an array of { url, ... }:`, value);
   }
   return [];
 }
@@ -198,6 +213,26 @@ function getFileNameFromUrl(url: string, type: ApiSpecType): string {
     default:
       return 'description.json';
   }
+}
+
+export function normalizeNavigation(value: unknown): ApiDocsOptions['navigation'] {
+  let navigation = value;
+  if (typeof value === 'string') {
+    try {
+      navigation = JSON.parse(value);
+    } catch {
+      console.warn('Ignoring "navigation": not valid JSON:', value);
+    }
+  }
+  const actions = isRecord(navigation) && isRecord(navigation.actions) ? navigation.actions : {};
+  return {
+    actions: {
+      ...(typeof actions.hide === 'boolean' && { hide: actions.hide }),
+      ...(Array.isArray(actions.items) && {
+        items: actions.items.filter((item): item is string => typeof item === 'string'),
+      }),
+    },
+  };
 }
 
 export function normalizeLayout(layout: RawApiDocsOptions['layout']): LayoutVariant {

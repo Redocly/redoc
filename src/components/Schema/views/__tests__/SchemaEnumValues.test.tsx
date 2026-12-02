@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
+import 'jest-styled-components';
 
 import type { GlobalStoreAtom } from '../../../../jotai/store.js';
 
@@ -57,5 +58,12 @@ describe('SchemaEnumValues', () => {
     expect(screen.getByText('"x"')).toBeInTheDocument();
     expect(screen.getByText('"z"')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('wraps the values in one row after the label', () => {
+    renderWithMaxEnum(0, ['x', 'y', 'z']);
+    const row = screen.getByTestId('schema-enum-values');
+    expect(row).toHaveStyleRule('display', 'flex');
+    expect(row).toHaveStyleRule('flex-wrap', 'wrap');
   });
 });

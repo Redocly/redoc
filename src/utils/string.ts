@@ -15,6 +15,12 @@ export function strikethroughText(text: string): string {
     .join('');
 }
 
+/** A spec name or id as a URL path segment: lowercased, `#` becomes `_` so no part of it lands in
+ *  the fragment, and `\` becomes `%5C`. */
+export function sanitizeItemId(id: string): string {
+  return encodeBackSlashes(id.replace(/#/g, '_').toLowerCase());
+}
+
 export function encodeBackSlashes(str: string): string {
   return str.replace(/\\/g, '%5C');
 }
@@ -46,6 +52,11 @@ export function safeSlugify(value: string): string {
       .replace(/^-+/, '') // Trim - from start of text
       .replace(/(?<!-)-+$/, '')
   ); // Trim - from end of text
+}
+
+/** Slugify a Markdown heading text into a section segment, dropping trailing colons. */
+export function slugifyHeading(value: string): string {
+  return safeSlugify(value.trim().replace(/(?<!:):+$/, ''));
 }
 
 export function safeJsonParse<T = unknown>(str: string, fallback: T = {} as T): T {

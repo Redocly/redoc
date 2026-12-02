@@ -1,4 +1,4 @@
-import { buildASTSchema } from 'graphql';
+import { buildASTSchema } from './federation.js';
 
 import type { DocumentNode } from 'graphql';
 import type { ApiDocAdapterProps, ApiItem, ApiStore } from '../../types/store.js';
@@ -41,13 +41,11 @@ export function processGraphqlDocument({
 
 function buildGraphqlItems(): ApiItem[] {
   const context = graphqlContext.get();
-  const { sectionItems, sectionChildren } = context.processContent
-    ? collectMarkdownSections(
-        context.options.info?.description || '',
-        context.basePath,
-        context.options,
-      )
-    : { sectionItems: [], sectionChildren: [] };
+  const { sectionItems, sectionChildren } = collectMarkdownSections(
+    context.options.info?.description || '',
+    context.basePath,
+    context.options,
+  );
 
   const overviewItem = buildOverviewItem(context, sectionChildren);
 
