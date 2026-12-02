@@ -702,4 +702,28 @@ describe('schemaProcessor on cyclic schema graphs', () => {
     // with the page root as the allOf cycle target, nothing under it was cached: 7 records took 26 s
     expect(performance.now() - start).toBeLessThan(1000);
   });
+
+  it('renders a schema object that contains itself as a recursive row', () => {
+    const node: SchemaNode = { type: 'object', properties: { id: { type: 'string' } } };
+    (node.properties as Record<string, SchemaNode>)['parent'] = node;
+    const props = processPage(makeDocument({ Node: node }), 'Node').properties;
+    expect(props?.['id']?.type).toBe('string');
+    expect(props?.['parent']?.isCircular).toBe(true);
+  });
+
+  // A bundler inlines a `$ref` in an extension as a shallow copy of its target.
+  it('renders a schema whose extension holds a copy of the schema that contains it', () => {
+    const properties: Record<string, SchemaNode> = {};
+    properties['owner'] = { type: 'string', 'x-link': { target: { type: 'object', properties } } };
+    const doc = makeDocument({
+      Account: { type: 'object', properties },
+      Ledger: { type: 'object', properties: { id: { type: 'string' } } },
+    });
+    expect(Object.keys(processPage(doc, 'Ledger').properties ?? {})).toEqual(['id']);
+    const owner = processPage(doc, 'Account').properties?.['owner'];
+    expect(owner?.type).toBe('string');
+    expect(owner?.extensions).toEqual({
+      'x-link': '{"target":{"type":"object","properties":{"x-circular-ref":true}}}',
+    });
+  });
 });

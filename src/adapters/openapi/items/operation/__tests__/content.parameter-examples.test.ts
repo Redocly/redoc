@@ -8,7 +8,7 @@ import type {
 } from '../../../../../types/openapi.js';
 
 import { buildItemContent } from '../content.js';
-import { createStoreContext } from '../../../../helpers.js';
+import { createOpenApiStoreContext } from '../../../resolver.js';
 import { openApiContext } from '../../../buildContext.js';
 import { markdocParser } from '../../../../../components/markdoc/markdocParser.js';
 
@@ -52,7 +52,7 @@ describe('parameter example descriptions', () => {
       responses: { '200': { description: 'OK' } },
     } as unknown as OperationInfo;
     const context: BuildContext = {
-      storeCtx: createStoreContext(document),
+      storeCtx: createOpenApiStoreContext(document),
       document,
       options: { markdownParser: markdocParser } as ApiDocsOptions,
       basePath: '/',
@@ -60,6 +60,7 @@ describe('parameter example descriptions', () => {
       languages: [],
       tagsMap: new Map(),
       collectedTagOrder: [],
+      schemaNamesByTag: new Map(),
       badgeTags: [],
     };
 

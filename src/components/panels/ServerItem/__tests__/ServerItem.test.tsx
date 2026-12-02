@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 import { ServerItem } from '../ServerItem.js';
@@ -10,14 +10,6 @@ vi.mock('../../../../hooks/useTranslate.js', () => ({
 vi.mock('@redocly/theme/components/Buttons/CopyButton', () => ({ CopyButton: () => null }));
 vi.mock('../ServerDescriptionTooltip.js', () => ({
   ServerDescriptionTooltip: () => <span data-testid="description-tooltip" />,
-}));
-vi.mock('../../../common/ViewNested.js', () => ({
-  ViewNested: ({ children, expandText }: any) => (
-    <div>
-      <button>{expandText}</button>
-      {children}
-    </div>
-  ),
 }));
 vi.mock('../../../common/Markdown.js', () => ({
   Markdown: ({ source }: any) => <span>{String(source)}</span>,
@@ -74,10 +66,12 @@ it('should hide variables section when absent, show names, values, and correct s
       }}
     />,
   );
+  expect(screen.queryByText('region')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /Show 1 variable/ }));
+  expect(screen.getByRole('button', { name: /Hide 1 variable/ })).toBeInTheDocument();
   expect(screen.getByText('region')).toBeInTheDocument();
   expect(screen.getAllByText('us-east').length).toBeGreaterThan(0);
   expect(screen.getByText('eu-west')).toBeInTheDocument();
-  expect(screen.getByText(/Show 1 variable/)).toBeInTheDocument();
 
   rerender(
     <ServerItem

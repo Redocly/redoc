@@ -1,13 +1,10 @@
 import type { AsyncMessageSubsection, WalkScope } from './context.js';
+import type { DeepLinkBuilder } from '../../../utils/deep-link.js';
 
-import {
-  buildOpenApiFieldSuffix,
-  makeDeepLink,
-  serializeFieldParams,
-} from '../../../utils/deep-link.js';
+import { buildOpenApiFieldSuffix, serializeFieldParams } from '../../../utils/deep-link.js';
 
 export type FieldDeepLink = {
-  slug: string;
+  link: DeepLinkBuilder;
   type: string;
   in?: string;
   contentType?: string;
@@ -17,7 +14,7 @@ export type FieldDeepLink = {
 };
 
 export function buildFieldDeepLink({
-  slug,
+  link,
   type,
   in: inValue,
   contentType,
@@ -25,17 +22,15 @@ export function buildFieldDeepLink({
   fieldPath,
   scope,
 }: FieldDeepLink): string {
-  if (!slug) return '';
   const path = fieldPath.join('/') || undefined;
 
   // Schema pages render fields with `pathOnly` section context — anchors are
   // `<itemId>/path=<fieldPath>` with no `t=`.
   if (scope.pathOnly) {
-    return path ? makeDeepLink(slug, serializeFieldParams({ path })) : '';
+    return path ? link(serializeFieldParams({ path })) : '';
   }
 
-  return makeDeepLink(
-    slug,
+  return link(
     buildOpenApiFieldSuffix({
       t: type,
       in: inValue,
@@ -48,16 +43,15 @@ export function buildFieldDeepLink({
 }
 
 export function buildAsyncMessageDeepLink(
-  slug: string,
+  link: DeepLinkBuilder,
   messageKey: string | undefined,
   subsection: AsyncMessageSubsection,
   fieldPath: string[],
 ): string {
-  if (!slug) return '';
   const params = serializeFieldParams({
     m: messageKey,
     t: subsection,
     path: fieldPath.join('/') || undefined,
   });
-  return makeDeepLink(slug, params ? `messages&${params}` : 'messages');
+  return link(params ? `messages&${params}` : 'messages');
 }

@@ -12,6 +12,7 @@ import { contentType, nodeTypes } from '../../../../types/common.js';
 import { buildDownloadPanelContent } from '../../panels/download.js';
 import { buildOverviewPanelContent } from '../../panels/overview.js';
 import { buildGraphqlConfigMetadataRows } from '../../utils/configMetadataRows.js';
+import { buildServersPanelContent } from '../../../openapi/panels/servers.js';
 
 type OverviewOptions = {
   options: ApiDocsOptions;
@@ -38,6 +39,11 @@ export function buildOverviewContent(overviewOptions: OverviewOptions): ApiItemC
 
   if (overviewPanel) {
     panels.push(overviewPanel);
+  }
+
+  const serversPanel = buildServersPanelContent(overviewOptions.options.servers ?? []);
+  if (serversPanel) {
+    panels.push(serversPanel);
   }
 
   const overviewTitle = info?.title ?? 'Overview';

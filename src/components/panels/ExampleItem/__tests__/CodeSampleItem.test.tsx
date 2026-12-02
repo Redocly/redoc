@@ -5,10 +5,7 @@ import type { ReactNode } from 'react';
 import type { CodeSamplePanelItem } from '../../../../types/content.js';
 
 const mocks = vi.hoisted(() => ({
-  useMediaTypeContentMock: vi.fn(),
-  useSchemaVariantSelectionMock: vi.fn(),
-  useActiveVariantSchemaIdMock: vi.fn(),
-  useResolvedExamplesMock: vi.fn(),
+  useExamplePanelMock: vi.fn(),
   setLanguageMock: vi.fn(),
   languageStateValue: {
     activeLanguage: 'payload',
@@ -41,8 +38,10 @@ const mocks = vi.hoisted(() => ({
     languageAtom: { id: 'languageAtom' },
     environmentAtom: { id: 'environmentAtom' },
     globalOptionsAtom: { id: 'globalOptionsAtom' },
+    storeAtom: { id: 'storeAtom' },
     exampleStoreAtom: { id: 'exampleStoreAtom' },
   },
+  storeValue: {} as { servers?: { url: string }[] },
 }));
 
 vi.mock('jotai', async () => {
@@ -81,6 +80,9 @@ vi.mock('jotai', async () => {
       if (atomId === 'exampleStoreAtom') {
         return mocks.exampleStoreValue;
       }
+      if (atomId === 'storeAtom') {
+        return mocks.storeValue;
+      }
       if (atomId === 'environmentAtom') {
         return [{}];
       }
@@ -116,6 +118,7 @@ vi.mock('../../../../jotai/app.js', () => ({
 
 vi.mock('../../../../jotai/store.js', () => ({
   globalOptionsAtom: mocks.atoms.globalOptionsAtom,
+  storeAtom: mocks.atoms.storeAtom,
   specTypeAtom: { id: 'specTypeAtom' },
 }));
 
@@ -124,19 +127,21 @@ vi.mock('../../../../hooks/useTranslate.js', () => ({
 }));
 
 vi.mock('../hooks.js', () => ({
-  useMediaTypeContent: (...args: unknown[]) => mocks.useMediaTypeContentMock(...args),
-  useSchemaVariantSelection: (...args: unknown[]) => mocks.useSchemaVariantSelectionMock(...args),
-  useActiveVariantSchemaId: (...args: unknown[]) => mocks.useActiveVariantSchemaIdMock(...args),
-}));
-
-vi.mock('../../../ItemContent/hooks.js', () => ({
-  useExampleKeyFromHash: vi.fn(),
-  useResolvedExamples: (...args: unknown[]) => mocks.useResolvedExamplesMock(...args),
+  useExamplePanel: (...args: unknown[]) => mocks.useExamplePanelMock(...args),
 }));
 
 vi.mock('../../styled.js', () => ({
-  CodeBlockPanel: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => (
+  CodeBlockPanel: ({
+    children,
+    footer,
+    header,
+  }: {
+    children: ReactNode;
+    footer?: ReactNode;
+    header?: () => ReactNode;
+  }) => (
     <div>
+      {header?.()}
       <div data-testid="code-block-panel-body">{children}</div>
       <div data-testid="code-block-panel-footer">{footer}</div>
     </div>
@@ -157,7 +162,9 @@ vi.mock('../styled.js', () => ({
 }));
 
 vi.mock('../ServerDropdown.js', () => ({
-  ServerDropdown: () => <div data-testid="server-dropdown" />,
+  ServerDropdown: ({ servers }: { servers: { url: string }[] }) => (
+    <div data-testid="server-dropdown" data-urls={servers.map((s) => s.url).join(' ')} />
+  ),
 }));
 
 vi.mock('../selectors.js', () => ({
@@ -187,6 +194,7 @@ vi.mock('../selectors.js', () => ({
 
 import { CodeSampleItem } from '../CodeSampleItem.js';
 import { panelKind } from '../../../../types/common.js';
+import { examplePanel } from './__mocks__/example-panel.js';
 
 beforeEach(() => {
   mocks.itemStoreState = { activeExampleKey: '' };
@@ -216,86 +224,29 @@ function makeNode(overrides: Partial<CodeSamplePanelItem> = {}): CodeSamplePanel
   };
 }
 
-describe('CodeSampleItem schema id selection for resolved examples', () => {
+describe('CodeSampleItem servers', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.useSchemaVariantSelectionMock.mockReturnValue(undefined);
-    mocks.useActiveVariantSchemaIdMock.mockReturnValue('schema.variant');
-    mocks.useResolvedExamplesMock.mockReturnValue([{}]);
+    mocks.useExamplePanelMock.mockReturnValue(examplePanel());
+    mocks.storeValue = { servers: [{ url: 'https://doc.example.com' }] };
   });
 
-  it('uses effective schema id for sequential media types', () => {
-    mocks.useMediaTypeContentMock.mockReturnValue({
-      mediaTypes: ['application/json-seq'],
-      activeMediaType: 'application/json-seq',
-      effectiveSchemaId: 'schema.base',
-      effectiveExampleIds: ['ex-1'],
-      onMediaTypeChange: vi.fn(),
-    });
+  const dropdownUrls = (node: CodeSamplePanelItem) =>
+    render(<CodeSampleItem node={node} />)
+      .getByTestId('server-dropdown')
+      .getAttribute('data-urls');
 
-    render(<CodeSampleItem node={makeNode()} />);
+  it('lists the document servers of the store when the panel has none of its own', () => {
+    expect(dropdownUrls(makeNode())).toBe('https://doc.example.com');
+  });
 
-    expect(mocks.useResolvedExamplesMock).toHaveBeenCalledWith(
-      'schema.base',
-      ['ex-1'],
-      'request',
-      'application/json-seq',
-      { t: 'request', schemaId: 'schema.base' },
+  it('lists the servers of the panel when it has its own', () => {
+    expect(dropdownUrls(makeNode({ servers: [{ url: 'https://op.example.com' }] }))).toBe(
+      'https://op.example.com',
     );
   });
 
-  it('uses discriminator-aware schema id for non-sequential media types', () => {
-    mocks.useMediaTypeContentMock.mockReturnValue({
-      mediaTypes: ['application/json'],
-      activeMediaType: 'application/json',
-      effectiveSchemaId: 'schema.base',
-      effectiveExampleIds: ['ex-1'],
-      onMediaTypeChange: vi.fn(),
-    });
-
-    render(<CodeSampleItem node={makeNode()} />);
-
-    expect(mocks.useResolvedExamplesMock).toHaveBeenCalledWith(
-      'schema.variant',
-      ['ex-1'],
-      'request',
-      'application/json',
-      { t: 'request', schemaId: 'schema.base' },
-    );
-  });
-
-  it('skips the variant selection when the media type has authored examples', () => {
-    mocks.useMediaTypeContentMock.mockReturnValue({
-      mediaTypes: ['application/json'],
-      activeMediaType: 'application/json',
-      effectiveSchemaId: 'schema.base',
-      effectiveExampleIds: ['ex-1', 'ex-2'],
-      onMediaTypeChange: vi.fn(),
-    });
-
-    render(<CodeSampleItem node={makeNode()} />);
-
-    expect(mocks.useSchemaVariantSelectionMock).toHaveBeenCalledWith(undefined, {
-      t: 'request',
-      schemaId: 'schema.base',
-    });
-  });
-
-  it('resolves the variant selection for a schema-only body', () => {
-    mocks.useMediaTypeContentMock.mockReturnValue({
-      mediaTypes: ['application/json'],
-      activeMediaType: 'application/json',
-      effectiveSchemaId: 'schema.base',
-      effectiveExampleIds: undefined,
-      onMediaTypeChange: vi.fn(),
-    });
-
-    render(<CodeSampleItem node={makeNode()} />);
-
-    expect(mocks.useSchemaVariantSelectionMock).toHaveBeenCalledWith('schema.base', {
-      t: 'request',
-      schemaId: 'schema.base',
-    });
+  it('lists no servers for a webhook', () => {
+    expect(dropdownUrls(makeNode({ isWebhook: true }))).toBe('');
   });
 });
 
@@ -304,29 +255,16 @@ describe('CodeSampleItem variant picker vs spec-provided examples', () => {
     options: [{ key: 'a', label: 'A' }],
     activeIdx: 0,
     onSelect: vi.fn(),
-    kind: 'discriminator',
+    kind: 'discriminator' as const,
     optionMeta: [{}],
   };
 
-  function mediaTypeContent(exampleIds: string[] | undefined) {
-    return {
-      mediaTypes: ['application/json'],
-      activeMediaType: 'application/json',
-      effectiveSchemaId: 'schema.base',
-      effectiveExampleIds: exampleIds,
-      onMediaTypeChange: vi.fn(),
-    };
+  function panelWith(exampleIds: string[] | undefined) {
+    return examplePanel({ schemaId: 'schema.base', exampleIds, variantSelection });
   }
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.useSchemaVariantSelectionMock.mockReturnValue(variantSelection);
-    mocks.useActiveVariantSchemaIdMock.mockReturnValue('schema.variant');
-    mocks.useResolvedExamplesMock.mockReturnValue([{}]);
-  });
-
   it('hides the discriminator picker when the spec provides its own examples (legacy behavior)', () => {
-    mocks.useMediaTypeContentMock.mockReturnValue(mediaTypeContent(['ex-1', 'ex-2']));
+    mocks.useExamplePanelMock.mockReturnValue(panelWith(['ex-1', 'ex-2']));
 
     const { queryByTestId } = render(<CodeSampleItem node={makeNode()} />);
 
@@ -335,7 +273,7 @@ describe('CodeSampleItem variant picker vs spec-provided examples', () => {
   });
 
   it('shows the discriminator picker when samples are generated (no spec examples)', () => {
-    mocks.useMediaTypeContentMock.mockReturnValue(mediaTypeContent(undefined));
+    mocks.useExamplePanelMock.mockReturnValue(panelWith(undefined));
 
     const { queryByTestId } = render(<CodeSampleItem node={makeNode()} />);
 
@@ -345,52 +283,35 @@ describe('CodeSampleItem variant picker vs spec-provided examples', () => {
 
 describe('CodeSampleItem payload example description', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.useSchemaVariantSelectionMock.mockReturnValue(undefined);
-    mocks.useActiveVariantSchemaIdMock.mockReturnValue(undefined);
-    mocks.useResolvedExamplesMock.mockReturnValue([{}, {}]);
     mocks.languageStateValue = {
       activeLanguage: 'payload',
       languages: [{ key: 'payload', lang: 'json', title: 'Payload' }],
     };
-    mocks.useMediaTypeContentMock.mockReturnValue({
-      mediaTypes: ['application/json'],
-      activeMediaType: 'application/json',
-      effectiveSchemaId: undefined,
-      effectiveExampleIds: ['ex-win', 'ex-loss'],
-      onMediaTypeChange: vi.fn(),
-    });
-    mocks.exampleStoreValue = {
-      'ex-win': {
-        id: 'ex-win',
-        key: 'winning',
-        value: {},
-        description: 'This is a **fictional** win.',
-      },
-      'ex-loss': {
-        id: 'ex-loss',
-        key: 'losing',
-        value: {},
-        description: 'This is a **fictional** loss.',
-      },
-    };
   });
 
-  afterEach(() => {
-    mocks.exampleStoreValue = {};
-  });
-
-  it('renders the description of the selected example below the example selector', () => {
-    const { getByTestId } = render(<CodeSampleItem node={makeNode()} />);
-
-    expect(getByTestId('example-description').getAttribute('data-description')).toBe(
-      'This is a **fictional** win.',
+  it('renders the description of the selected example and hands a pick to the panel state', () => {
+    const selectExample = vi.fn();
+    mocks.useExamplePanelMock.mockReturnValue(
+      examplePanel({
+        exampleIds: ['ex-win', 'ex-loss'],
+        selectedIdx: 1,
+        selectedExample: {
+          id: 'ex-loss',
+          key: 'losing',
+          value: {},
+          description: 'This is a **fictional** loss.',
+        },
+        selectExample,
+      }),
     );
-
-    fireEvent.click(getByTestId('select-example-1'));
+    const { getByTestId } = render(<CodeSampleItem node={makeNode()} />);
 
     expect(getByTestId('example-description').getAttribute('data-description')).toBe(
       'This is a **fictional** loss.',
     );
+
+    fireEvent.click(getByTestId('select-example-0'));
+
+    expect(selectExample).toHaveBeenCalledWith(0);
   });
 });

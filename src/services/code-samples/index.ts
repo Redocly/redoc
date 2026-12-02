@@ -1,3 +1,3 @@
 export type * from './source.js';
 
-export { convertSampleToString } from './convertSampleToString.js';
+export { convertSampleToString, convertSequentialSample } from './convertSampleToString.js';

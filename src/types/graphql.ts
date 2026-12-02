@@ -31,7 +31,7 @@ type BaseRequired = WithRequired<
   'jsonSamplesDepth' | 'samplesMaxInlineArgs' | 'fieldExpandLevel'
 >;
 
-export type GraphQLOptions = Omit<BaseRequired, 'layout'> & {
+export type GraphQLOptions = Omit<BaseRequired, 'layout' | 'navigation'> & {
   layout: LayoutVariant;
   info?: GraphQLInfo;
   menu?: GraphQLConfig['menu'];

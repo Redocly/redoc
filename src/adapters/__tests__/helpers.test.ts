@@ -5,6 +5,7 @@ import {
   resolveContent,
   resolveJsonPointer,
   resolveRef,
+  resolveRefOrValue,
   stableStringify,
   pickRenderableDescription,
 } from '../helpers.js';
@@ -101,27 +102,15 @@ describe('stableStringify', () => {
   });
 });
 
-describe('resolveRef ignoreNamedSchemas', () => {
-  const spec: Record<string, unknown> = {
-    components: {
-      schemas: {
-        IgnoredDemoSchema: {
-          type: 'string',
-          example: 'should-not-appear',
-        },
-      },
-    },
-  };
-
-  it('returns placeholder object when schema name is ignored', () => {
-    const ignore = new Set(['IgnoredDemoSchema']);
-    const result = resolveRef(spec, { $ref: '#/components/schemas/IgnoredDemoSchema' }, ignore);
-    expect(result).toEqual({ type: 'object', title: 'IgnoredDemoSchema' });
-  });
-
-  it('resolves full schema when name is not ignored', () => {
-    const result = resolveRef(spec, { $ref: '#/components/schemas/IgnoredDemoSchema' }, new Set());
-    expect(result).toEqual({ type: 'string', example: 'should-not-appear' });
+describe('resolveRef', () => {
+  it('always returns the real target of a component schema ref', () => {
+    const spec: Record<string, unknown> = {
+      components: { schemas: { Demo: { type: 'string', example: 'value' } } },
+    };
+    expect(resolveRef(spec, { $ref: '#/components/schemas/Demo' })).toEqual({
+      type: 'string',
+      example: 'value',
+    });
   });
 });
 
@@ -293,5 +282,18 @@ describe('resolveJsonPointer', () => {
   it('returns undefined for a primitive leaf or a missing path', () => {
     expect(resolveJsonPointer(spec, '#/info/title')).toBeUndefined();
     expect(resolveJsonPointer(spec, '#/paths/~1missing/get')).toBeUndefined();
+  });
+});
+
+describe('resolveRefOrValue', () => {
+  it('returns the referenced object, the value itself, or an unresolvable reference as is', () => {
+    const spec = { components: { schemas: { Pet: { type: 'object' } } } };
+    expect(resolveRefOrValue(spec, { $ref: '#/components/schemas/Pet' })).toEqual({
+      type: 'object',
+    });
+    expect(resolveRefOrValue(spec, { type: 'string' })).toEqual({ type: 'string' });
+    expect(resolveRefOrValue(spec, { $ref: '#/components/schemas/Missing' })).toEqual({
+      $ref: '#/components/schemas/Missing',
+    });
   });
 });

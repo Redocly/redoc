@@ -8,8 +8,6 @@ import { CopyButton } from '@redocly/theme/components/Buttons/CopyButton';
 import { DatabaseIcon } from '@redocly/theme/icons/DatabaseIcon/DatabaseIcon';
 import { KafkaIcon } from '@redocly/theme/icons/KafkaIcon/KafkaIcon';
 import { RabbitMQIcon } from '@redocly/theme/icons/RabbitMQIcon/RabbitMQIcon';
-import { useModalScrollLock } from '@redocly/theme/core/openapi';
-import { Portal } from '@redocly/theme/components/Portal/Portal';
 import { Panel } from '@redocly/theme/components/Panel/Panel';
 
 import { MoreDetailsButton } from '../../../common/MoreDetailsButton.js';
@@ -80,8 +78,6 @@ export function BrokerPanelItem({ node }: { node: BrokersNode }): ReactElement {
   const [selectedBroker, setSelectedBroker] = useState<BrokerData | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
-  useModalScrollLock(selectedBroker !== null);
-
   const handleOpenModal = useCallback(
     (broker: BrokerData) => {
       telemetry.sendServerModalOpenedMessage([
@@ -117,9 +113,7 @@ export function BrokerPanelItem({ node }: { node: BrokersNode }): ReactElement {
   );
 
   const modal = selectedBroker && (
-    <Portal mountId="api-content">
-      <BrokerModal broker={selectedBroker} onClose={handleCloseModal} panelLabel={panelLabel} />
-    </Portal>
+    <BrokerModal broker={selectedBroker} onClose={handleCloseModal} panelLabel={panelLabel} />
   );
 
   if (showMoreDetailsButton) {

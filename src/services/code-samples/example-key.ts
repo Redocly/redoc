@@ -18,3 +18,8 @@ export function findExampleIdByKey(
     exampleIds.find((id) => resolveExample(id)?.key === key) ?? exampleIds.find((id) => id === key)
   );
 }
+
+/** The spec key of an example, or its store id when it has none. */
+export function exampleName(example: { id: string; key?: string }): string {
+  return example.key ?? example.id;
+}

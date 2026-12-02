@@ -17,10 +17,16 @@ const RIGHT_PANEL_TESTID = 'right-panel';
 type ContentWrapperProps = {
   children: React.ReactNode;
   panels?: PanelNode[];
+  fullWidth?: boolean;
   sectionId?: string;
 };
 
-const ContentWrapperComponent = ({ children, panels, sectionId }: ContentWrapperProps) => {
+const ContentWrapperComponent = ({
+  children,
+  panels,
+  fullWidth,
+  sectionId,
+}: ContentWrapperProps) => {
   const layout = useAtomValue(layoutAtom);
   const isStacked = layout === LayoutVariant.STACKED;
   const rightPanel = useMemo(() => {
@@ -45,7 +51,12 @@ const ContentWrapperComponent = ({ children, panels, sectionId }: ContentWrapper
           )}
         </Row>
       ) : (
-        <MiddlePanel $isStacked={isStacked} data-testid={MIDDLE_PANEL_TESTID} {...sectionAttrProps}>
+        <MiddlePanel
+          $isStacked={isStacked}
+          $fullWidth={fullWidth}
+          data-testid={MIDDLE_PANEL_TESTID}
+          {...sectionAttrProps}
+        >
           {children}
         </MiddlePanel>
       )}
@@ -75,8 +86,9 @@ const Row = styled.div<{
 
 export const MiddlePanel = styled.div<{
   $isStacked?: boolean;
+  $fullWidth?: boolean;
 }>`
-  ${({ $isStacked }) => {
+  ${({ $isStacked, $fullWidth }) => {
     return css`
       display: flex;
       flex-direction: column;
@@ -95,6 +107,15 @@ export const MiddlePanel = styled.div<{
         padding-right: ${$isStacked ? 'var(--panel-gap-vertical)' : 'var(--panel-gap-horizontal)'};
         padding-top: 0;
         padding-bottom: ${$isStacked ? 'var(--spacing-vertical)' : 0};
+
+        ${
+          $fullWidth &&
+          !$isStacked &&
+          css`
+            width: 100%;
+            padding-right: calc(var(--panel-gap-horizontal) * 2);
+          `
+        }
       }
 
       @media screen and (max-width: ${breakpoints.small}) {

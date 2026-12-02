@@ -2,7 +2,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
-import { waitFor } from '@testing-library/react';
+import { Provider, createStore } from 'jotai';
+import { render, waitFor } from '@testing-library/react';
 
 import { RedoclyApiDocsStandalone } from '../RedoclyApiDocsStandalone.js';
 import { prepareApiDocs } from '../RedocStandalone.js';
@@ -64,8 +65,44 @@ describe('prepareApiDocs()', () => {
   });
 });
 
+describe('under a host jotai Provider', () => {
+  it('renders the docs from its own store and leaves the host store untouched', async () => {
+    const prepared = await prepareApiDocs({ spec: definition, basePath: '/' });
+    const hostStore = createStore();
+    const hostSet = vi.spyOn(hostStore, 'set');
+    const hostSub = vi.spyOn(hostStore, 'sub');
+
+    const { container, unmount } = render(
+      createElement(
+        Provider,
+        { store: hostStore },
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(RedoclyApiDocsStandalone, {
+            items: prepared.items,
+            store: prepared.store,
+            basePath: '/',
+            options: prepared.options,
+            telemetryConfig: { disabled: true },
+            spec: prepared.document,
+          }),
+        ),
+      ),
+    );
+
+    await waitFor(() => expect(container.textContent).toContain('List the things'));
+    expect(container.textContent).toContain('Hydrate Probe API');
+    expect(hostSet).not.toHaveBeenCalled();
+    expect(hostSub).not.toHaveBeenCalled();
+    unmount();
+  });
+});
+
 describe('standalone hydrate()', () => {
   let host: HTMLElement;
+  const sidebarHrefs = (): string[] =>
+    Array.from(host.querySelectorAll('.menu-content a[href]'), (a) => a.getAttribute('href') ?? '');
   let consoleError: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -97,6 +134,24 @@ describe('standalone hydrate()', () => {
     expect(host.contains(serverNode)).toBe(true);
     expect(consoleError).not.toHaveBeenCalled();
   });
+
+  it.each([false, true])(
+    'writes hash links over the server-rendered sidebar hrefs (deep link: %s)',
+    async (deepLink) => {
+      host.innerHTML = await renderServerMarkup();
+      const operationHref = sidebarHrefs().find((href) => href.endsWith('listthings'));
+      expect(operationHref).toMatch(/^\//);
+      if (deepLink) window.history.replaceState(null, '', `/#${operationHref}`);
+
+      await hydrate(definition, { disableTelemetry: true }, host);
+
+      // a deep link waits for React to regenerate the mismatched region
+      await waitFor(() => expect(sidebarHrefs()).toContain(`#${operationHref}`), { timeout: 5000 });
+      expect(sidebarHrefs().filter((href) => href.startsWith('/'))).toEqual([]);
+      expect(consoleError).not.toHaveBeenCalled();
+      window.history.replaceState(null, '', '/');
+    },
+  );
 
   it('client-renders into an empty element when no server markup exists', async () => {
     await hydrate(definition, { router: 'history', disableTelemetry: true }, host);

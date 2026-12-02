@@ -79,13 +79,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(minimalDocument, () =>
-        buildOperationContent(
-          'op1',
-          op,
-          minimalDocument,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: minimalDocument,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        }),
       );
 
       expect(findMessageLinksNode(content)).toEqual({
@@ -113,13 +114,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(document, () =>
-        buildOperationContent(
-          'user/signedup.send',
-          op,
-          document,
-          '/asyncapi/channels/user-signedup/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'user/signedup.send',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/channels/user-signedup/operations/op1',
+          channelLink: '/asyncapi/channels/user-signedup',
+          options: TEST_OPTIONS,
+        }),
       );
 
       expect(findMessageLinksNode(content)?.messages).toEqual([
@@ -148,13 +150,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(document, () =>
-        buildOperationContent(
-          'op',
-          op,
-          document,
-          '/asyncapi/channels/c/operations/op',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/channels/c/operations/op',
+          channelLink: '/asyncapi/channels/c',
+          options: TEST_OPTIONS,
+        }),
       );
 
       expect(findMessageLinksNode(content)?.messages?.map((m) => m.name)).toEqual(['a']);
@@ -180,13 +183,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(document, () =>
-        buildOperationContent(
-          'op1',
-          op,
-          document,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        }),
       );
 
       expect(findMessageLinksNode(content)?.messages).toEqual([
@@ -222,13 +226,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(document, () =>
-        buildOperationContent(
-          'op1',
-          op,
-          document,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        }),
       );
 
       expect(findMessageLinksNode(content)?.messages).toEqual([
@@ -257,13 +262,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(document, () =>
-        buildOperationContent(
-          'op1',
-          op,
-          document,
-          '/asyncapi/exchs/analytics/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/exchs/analytics/operations/op1',
+          channelLink: '/asyncapi/exchs/analytics',
+          options: TEST_OPTIONS,
+        }),
       );
 
       expect(findMessageLinksNode(content)?.messages).toEqual([
@@ -277,13 +283,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(minimalDocument, () =>
-        buildOperationContent(
-          'op1',
-          op,
-          minimalDocument,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: minimalDocument,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        }),
       );
 
       expect(findMessageLinksNode(content)).toBeUndefined();
@@ -297,13 +304,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       const content = withBuildContext(
         minimalDocument,
         () =>
-          buildOperationContent(
-            'op1',
-            op,
-            minimalDocument,
-            '/docs/asyncapi/rides/topics/ride-requests/operations/op1',
-            TEST_OPTIONS,
-          ),
+          buildOperationContent({
+            operationId: 'op1',
+            operation: op,
+            document: minimalDocument,
+            pageSlug: '/docs/asyncapi/rides/topics/ride-requests/operations/op1',
+            channelLink: '/docs/asyncapi/rides/topics/ride-requests',
+            options: TEST_OPTIONS,
+          }),
         { basePath: '/docs/asyncapi' },
       );
 
@@ -318,13 +326,15 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       const content = withBuildContext(
         minimalDocument,
         () =>
-          buildOperationContent(
-            'op1',
-            op,
-            minimalDocument,
-            '/asyncapi/schema/payments/topics/paymentsProcessing/operations/publishPayment',
-            TEST_OPTIONS,
-          ),
+          buildOperationContent({
+            operationId: 'op1',
+            operation: op,
+            document: minimalDocument,
+            pageSlug:
+              '/asyncapi/schema/payments/topics/paymentsProcessing/operations/publishPayment',
+            channelLink: '/asyncapi/schema/payments/topics/paymentsProcessing',
+            options: TEST_OPTIONS,
+          }),
         { basePath: '/asyncapi/schema' },
       );
 
@@ -348,13 +358,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
 
       const { content, storeCtx } = withBuildContext(document, () => {
         const storeCtx = asyncApiContext.get().storeCtx;
-        const content = buildOperationContent(
-          'op1',
-          op,
-          document,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        );
+        const content = buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        });
         return { content, storeCtx };
       });
 
@@ -380,13 +391,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(document, () =>
-        buildOperationContent(
-          'op1',
-          op,
-          document,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        }),
       );
 
       const [panel] = firstContainer(content).panels as OperationBindingNode[];
@@ -408,13 +420,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(document, () =>
-        buildOperationContent(
-          'op1',
-          op,
-          document,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        }),
       );
 
       const [panel] = firstContainer(content).panels as OperationBindingNode[];
@@ -438,13 +451,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
 
       const { content, storeCtx } = withBuildContext(document, () => {
         const storeCtx = asyncApiContext.get().storeCtx;
-        const content = buildOperationContent(
-          'op1',
-          op,
-          document,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        );
+        const content = buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        });
         return { content, storeCtx };
       });
 
@@ -475,13 +489,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
 
       const { content, storeCtx } = withBuildContext(document, () => {
         const storeCtx = asyncApiContext.get().storeCtx;
-        const content = buildOperationContent(
-          'op1',
-          op,
-          document,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        );
+        const content = buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        });
         return { content, storeCtx };
       });
 
@@ -526,13 +541,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(document, () =>
-        buildOperationContent(
-          'op1',
-          op,
-          document,
-          '/asyncapi/topics/orders/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/topics/orders/operations/op1',
+          channelLink: '/asyncapi/topics/orders',
+          options: TEST_OPTIONS,
+        }),
       );
 
       expect(JSON.stringify(firstContainer(content).children)).toContain(
@@ -567,13 +583,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
           type: 'userPassword',
           description: 'Broker user name and password.',
         };
-        return buildOperationContent(
-          'op1',
-          op,
-          document,
-          '/asyncapi/topics/orders/operations/op1',
-          TEST_OPTIONS,
-        );
+        return buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: document,
+          pageSlug: '/asyncapi/topics/orders/operations/op1',
+          channelLink: '/asyncapi/topics/orders',
+          options: TEST_OPTIONS,
+        });
       });
       const children = firstContainer(content).children;
       return {
@@ -637,13 +654,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(minimalDocument, () =>
-        buildOperationContent(
-          'op1',
-          op,
-          minimalDocument,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: minimalDocument,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        }),
       );
 
       const children = firstContainer(content).children;
@@ -657,13 +675,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
 
     it('omits the external-docs node when operation has no externalDocs', () => {
       const content = withBuildContext(minimalDocument, () =>
-        buildOperationContent(
-          'op1',
-          makeOperation(),
-          minimalDocument,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: makeOperation(),
+          document: minimalDocument,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        }),
       );
 
       expect(findExternalDocsNode(content)).toBeUndefined();
@@ -675,13 +694,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
       });
 
       const content = withBuildContext(minimalDocument, () =>
-        buildOperationContent(
-          'op1',
-          op,
-          minimalDocument,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: op,
+          document: minimalDocument,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        }),
       );
 
       expect(findExternalDocsNode(content)).toBeUndefined();
@@ -691,13 +711,14 @@ describe('buildOperationContent (AsyncAPI operation)', () => {
   describe('page actions', () => {
     it('sets showPageActions on the operation header', () => {
       const content = withBuildContext(minimalDocument, () =>
-        buildOperationContent(
-          'op1',
-          makeOperation(),
-          minimalDocument,
-          '/asyncapi/topics/rides/operations/op1',
-          TEST_OPTIONS,
-        ),
+        buildOperationContent({
+          operationId: 'op1',
+          operation: makeOperation(),
+          document: minimalDocument,
+          pageSlug: '/asyncapi/topics/rides/operations/op1',
+          channelLink: '/asyncapi/topics/rides',
+          options: TEST_OPTIONS,
+        }),
       );
 
       const header = firstContainer(content).children.find(

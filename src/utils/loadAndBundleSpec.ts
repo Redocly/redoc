@@ -5,6 +5,7 @@ import {
   detectSpec,
   YamlParseError,
   type Document,
+  type Source,
 } from '@redocly/openapi-core';
 
 import type { RedocConfig } from '@redocly/config';
@@ -12,8 +13,26 @@ import type { OpenAPIDefinition, ParsedDocument } from '../types/openapi.js';
 
 import { IS_BROWSER } from '@redocly/theme/core/openapi';
 
+import { bundleChangesNothing } from './bundleChangesNothing.js';
+import { fetchDefinition } from './definitionRequest.js';
 import { DefinitionLoadError, errorMessage } from './definitionLoadError.js';
 import { reportError } from '../telemetry/reportError.js';
+
+const JSON_START_PATTERN = /^\s*[[{]/;
+
+/** Parses a root document that starts like JSON with `JSON.parse`, the rest with the YAML parser. */
+class DefinitionResolver extends BaseResolver {
+  parseDocument(source: Source, isRoot = false): Document {
+    if (isRoot && JSON_START_PATTERN.test(source.body)) {
+      try {
+        return { source, parsed: JSON.parse(source.body) };
+      } catch {
+        return super.parseDocument(source, isRoot);
+      }
+    }
+    return super.parseDocument(source, isRoot);
+  }
+}
 
 export async function loadOpenapiConfig(): Promise<RedocConfig> {
   try {
@@ -40,9 +59,8 @@ export async function loadAndBundleDefinition(
 
   let lastStatus: number | undefined;
   if (IS_BROWSER) {
-    const browserFetch = (globalThis as unknown as { fetch: typeof fetch }).fetch;
-    const trackedFetch = async (...args: Parameters<typeof fetch>): Promise<Response> => {
-      const response = await browserFetch(...args);
+    const trackedFetch = async (url: string, init?: RequestInit): Promise<Response> => {
+      const response = await fetchDefinition(url, init);
       lastStatus = response.status;
       return response;
     };
@@ -50,7 +68,7 @@ export async function loadAndBundleDefinition(
   }
 
   // Shared with the bundle, so the fallback below reads the already-fetched root document.
-  const externalRefResolver = new BaseResolver(config.resolve);
+  const externalRefResolver = new DefinitionResolver(config.resolve);
   bundleOpts.externalRefResolver = externalRefResolver;
 
   if (typeof specUrlOrObject === 'object' && specUrlOrObject !== null) {
@@ -64,6 +82,11 @@ export async function loadAndBundleDefinition(
 
   let parsed: ParsedDocument;
   try {
+    const root = await readRoot(bundleOpts, externalRefResolver);
+    if (root instanceof Error) throw root;
+    if (bundleChangesNothing(root.parsed, detectSpec(root.parsed), config)) {
+      return root.parsed as ParsedDocument;
+    }
     ({
       bundle: { parsed },
     } = (await bundle(bundleOpts)) as { bundle: { parsed: ParsedDocument } });
@@ -95,18 +118,22 @@ async function readUnbundled(
   opts: Parameters<typeof bundle>[0],
   resolver: BaseResolver,
 ): Promise<ParsedDocument | undefined> {
-  const document =
-    opts.doc ??
-    (opts.ref === undefined
-      ? undefined
-      : await resolver.resolveDocument(opts.base ?? null, opts.ref, true));
-  if (document === undefined || document instanceof Error) return undefined;
+  const document = await readRoot(opts, resolver);
+  if (document instanceof Error) return undefined;
   try {
     detectSpec(document.parsed);
   } catch {
     return undefined;
   }
   return document.parsed as ParsedDocument;
+}
+
+/** The root document `bundle()` starts from, read once per resolver. */
+async function readRoot(
+  opts: Parameters<typeof bundle>[0],
+  resolver: BaseResolver,
+): Promise<Document | Error> {
+  return opts.doc ?? resolver.resolveDocument(opts.base ?? null, opts.ref as string, true);
 }
 
 function createParsedDocument(specUrlOrObject: Record<string, unknown>, absoluteRef: string) {

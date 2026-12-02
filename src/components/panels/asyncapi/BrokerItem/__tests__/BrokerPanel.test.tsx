@@ -6,14 +6,10 @@ import { TelemetryContext } from '../../../../../contexts/telemetry.js';
 import { BrokerPanelItem } from '../BrokerPanelItem.js';
 import { panelKind } from '../../../../../types/common.js';
 
-vi.mock('@redocly/theme/core/hooks', () => ({ useModalScrollLock: vi.fn() }));
 vi.mock('@redocly/theme/components/Panel/Panel', () => ({
   Panel: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@redocly/theme/components/Buttons/CopyButton', () => ({ CopyButton: () => null }));
-vi.mock('@redocly/theme/components/Portal/Portal', () => ({
-  Portal: ({ children }: any) => <>{children}</>,
-}));
 vi.mock('../BrokerModal.js', () => ({
   BrokerModal: ({ broker, onClose }: any) => (
     <div data-testid="broker-modal" data-broker={broker.name}>

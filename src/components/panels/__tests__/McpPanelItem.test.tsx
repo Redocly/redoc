@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { createThemeHooksStub } from '@redocly/theme/testing';
 
 import type { McpNode } from '../../../types/content.js';
 
@@ -8,10 +9,7 @@ import { panelKind } from '../../../types/common.js';
 import { McpPanelItem } from '../McpPanelItem.js';
 
 vi.mock('@redocly/theme/core/openapi', () => ({
-  useThemeHooks: () => ({
-    useTranslate: () => ({ translate: (_key: string, fallback: string) => fallback }),
-    useTranslationKeys: () => [],
-  }),
+  useThemeHooks: () => createThemeHooksStub(),
 }));
 
 vi.mock('@redocly/theme/components/Panel/Panel', () => ({
@@ -23,8 +21,16 @@ vi.mock('@redocly/theme/components/Panel/Panel', () => ({
 }));
 
 vi.mock('../ConnectMcpButton.js', () => ({
-  ConnectMcpButton: ({ actions, mcpUrl }: { actions: string[]; mcpUrl: string }) => (
-    <div data-testid="page-actions" data-mcp-url={mcpUrl}>
+  ConnectMcpButton: ({
+    actions,
+    mcpUrl,
+    mcpServerName,
+  }: {
+    actions: string[];
+    mcpUrl: string;
+    mcpServerName?: string;
+  }) => (
+    <div data-testid="page-actions" data-mcp-url={mcpUrl} data-mcp-server-name={mcpServerName}>
       {actions.map((a) => (
         <span key={a}>{a}</span>
       ))}
@@ -82,7 +88,7 @@ describe('McpPanelItem', () => {
     );
   });
 
-  it('renders PageActions for connect button with mcpUrl', () => {
+  it('renders PageActions for connect button with mcpUrl and mcpServerName', () => {
     const node = {
       title: 'MCP',
       children: [
@@ -90,6 +96,7 @@ describe('McpPanelItem', () => {
           kind: panelKind.CONNECT_MCP_BUTTON,
           title: 'Connect',
           mcpUrl: 'http://localhost:3001/mcp',
+          mcpServerName: 'Museum API',
           actions: ['mcp-cursor'],
         },
       ],
@@ -99,6 +106,7 @@ describe('McpPanelItem', () => {
 
     const pageActions = screen.getByTestId('page-actions');
     expect(pageActions).toHaveAttribute('data-mcp-url', 'http://localhost:3001/mcp');
+    expect(pageActions).toHaveAttribute('data-mcp-server-name', 'Museum API');
     expect(screen.getByText('mcp-cursor')).toBeInTheDocument();
   });
 });

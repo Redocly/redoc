@@ -6,18 +6,17 @@ import type {
 } from '../../../../types/asyncapi.js';
 import type { ApiDocsOptions } from '../../../../types/options.js';
 
-import { combineUrls } from '@redocly/theme/core/utils/urls';
-
 import { asString } from '../../../../utils/string.js';
 import { normalizeBadges } from '../../../../utils/normalize-badges.js';
 import { itemLabelsByProtocol } from '../../utils/get-protocol-labels.js';
 import { readRbacScope, rbacProp } from '../../../rbac.js';
+import { operationLink } from '../../routes.js';
 import { buildOperationContent } from './content.js';
 
 export function buildOperationItem({
   operationId,
   operation,
-  linkParts,
+  channelLink,
   channelBindings,
   document,
   options,
@@ -28,7 +27,7 @@ export function buildOperationItem({
 }: {
   operationId: string;
   operation: AsyncApiOperation;
-  linkParts: string[];
+  channelLink: string;
   channelBindings?: Record<string, unknown>;
   document: AsyncApiDefinition;
   options: ApiDocsOptions;
@@ -38,33 +37,29 @@ export function buildOperationItem({
   showDivider?: boolean;
 }): ApiItem {
   const labels = itemLabelsByProtocol(protocol ?? null, channelBindings);
-  const [firstPart, ...restParts] = linkParts;
-  let operationLink = firstPart ?? '';
-  for (const part of restParts) {
-    operationLink = combineUrls(operationLink, part);
-  }
-  operationLink = operationLink.toLowerCase();
+  const link = operationLink(channelLink, operationId);
   const label = asString(operation.title) ?? asString(operation.summary) ?? operationId;
 
   return {
     label,
     type: 'link',
-    link: operationLink,
-    routeSlug: operationLink,
+    link,
+    routeSlug: link,
     httpVerb: labels[operation.action] || '',
     badges: normalizeBadges(operation?.['x-badges']) ?? [],
     ...rbacProp(readRbacScope(operation)),
     content: processContent
-      ? buildOperationContent(
+      ? buildOperationContent({
           operationId,
           operation,
           document,
-          operationLink,
+          pageSlug: link,
+          channelLink,
           options,
           protocol,
           groupHeaderLabel,
           showDivider,
-        )
+        })
       : null,
   };
 }

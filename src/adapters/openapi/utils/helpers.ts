@@ -63,11 +63,6 @@ export function escapeHTMLAttrChars(str: string): string {
   return str.replace(/["\\]/g, '\\$&');
 }
 
-export function sanitizeItemId(id: string): string {
-  // we probably need to replace other symbols too
-  return id && id.replace(/#/g, '_').toLowerCase();
-}
-
 const DEFINITION_NAME_REGEX = /^#\/components\/(schemas|pathItems)\/([^/]+)$/;
 
 export function getDefinitionName(pointer?: string): string | undefined {

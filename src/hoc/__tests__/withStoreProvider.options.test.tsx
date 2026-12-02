@@ -69,4 +69,17 @@ describe('withStoreProvider option changes', () => {
 
     expect(screen.getByTestId('inspector')).toHaveTextContent(`1:second:${LayoutVariant.STACKED}`);
   });
+
+  it('ignores no named schema unless the options list one', () => {
+    const IgnoredSchemas = withStoreProvider((_props: InspectorProps) => {
+      const { ignoreNamedSchemas } = useAtomValue(globalOptionsAtom);
+      return <output data-testid="ignored">{[...ignoreNamedSchemas].join(',')}</output>;
+    });
+
+    render(
+      <IgnoredSchemas items={NO_ITEMS} store={EMPTY_STORE} options={{ specType: 'openapi' }} />,
+    );
+
+    expect(screen.getByTestId('ignored')).toBeEmptyDOMElement();
+  });
 });

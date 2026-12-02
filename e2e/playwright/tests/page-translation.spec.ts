@@ -77,7 +77,10 @@ test.describe('Page translation', () => {
     await openTranslated(page, GET_PET_PATH);
     const section = apiDocs.section(GET_PET_PATH).getSection();
 
-    await section.getByRole('tab', { name: '404' }).click();
+    await section
+      .locator('[data-response-codes-tablist]')
+      .getByRole('tab', { name: '404' })
+      .click();
 
     await expect(section.getByText('No pet matches this identifier.')).toBeVisible();
   });

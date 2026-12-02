@@ -36,12 +36,16 @@ vi.mock('@redocly/theme/components/PageActions/PageActionsMenuItem', () => ({
 
 afterEach(() => cleanup());
 
-function setup(actions: string[]) {
+function setup(actions: string[], mcpServerName?: string) {
   const telemetry = { sendConnectMcpClickedMessage: vi.fn() };
   const open = vi.spyOn(window, 'open').mockImplementation(() => null);
   render(
     <TelemetryContext.Provider value={telemetry as unknown as RedocTelemetry}>
-      <ConnectMcpButton actions={actions} mcpUrl="https://example.com/mcp" />
+      <ConnectMcpButton
+        actions={actions}
+        mcpUrl="https://mcp.example.com/mcp"
+        mcpServerName={mcpServerName}
+      />
     </TelemetryContext.Provider>,
   );
   return { telemetry, open };
@@ -74,11 +78,23 @@ describe('ConnectMcpButton (CE)', () => {
       option: 'cursor',
     });
     expect(open).toHaveBeenCalledWith(
-      expect.stringMatching(
-        /^cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install\?name=mcp-server/,
-      ),
+      expect.stringMatching(/^cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install\?/),
       '_blank',
     );
     expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it.each([
+    { name: 'its own name', mcpServerName: 'Museum API', installedName: 'museum-api' },
+    { name: 'the host of its URL', mcpServerName: undefined, installedName: 'mcp-example-com' },
+  ])('installs the server under $name', ({ mcpServerName, installedName }) => {
+    const { open } = setup(['mcp-cursor'], mcpServerName);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining(`/mcp/install?name=${installedName}&`),
+      '_blank',
+    );
   });
 });

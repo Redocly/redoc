@@ -1,4 +1,4 @@
-import { useState, useContext, useEffect, useMemo, useCallback } from 'react';
+import { useState, useContext, useMemo, useCallback } from 'react';
 import { styled } from 'styled-components';
 import { useAtomValue } from 'jotai';
 
@@ -6,8 +6,7 @@ import type { ReactElement } from 'react';
 import type { CallbackPayloadPanelItem } from '../../../types/content.js';
 
 import { CodeBlockPanel, StyledCodeBlock } from '../styled.js';
-import { useResolvedExamples, useExampleEntries } from '../../ItemContent/hooks.js';
-import { useBodySamplingSchemaId, useMediaTypeContent } from './hooks.js';
+import { useExamplePanel } from './hooks.js';
 import {
   ExampleDescription,
   ExampleSelector,
@@ -21,7 +20,8 @@ import { itemStoreFieldAtom } from '../../../jotai/itemStore.js';
 import { ItemIdContext } from '../../../hooks/useDeepLinkSection.js';
 import { getSyntaxHighlightLang } from '../../../utils/languages.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
-import { useCopyCodeTelemetry } from '../../../hooks/useCopyCodeTelemetry.js';
+import { useOperationEvents } from '../../../events/useOperationEvents.js';
+import { exampleName } from '../../../services/code-samples/example-key.js';
 
 const PAYLOAD_KEY = 'payload';
 
@@ -43,36 +43,9 @@ export function CallbackPayloadItem({
   const definitionSamples = node.definitionSamples;
 
   const isVisible = callbackName != null && selectedCallback === callbackName;
-  const {
-    mediaTypes,
-    activeMediaType,
-    effectiveSchemaId,
-    effectiveExampleIds,
-    encoding,
-    onMediaTypeChange,
-  } = useMediaTypeContent(node);
-
-  const variantSection = { t: 'request', cb: callbackName, schemaId: effectiveSchemaId };
-  const sampleSchemaId = useBodySamplingSchemaId(
-    effectiveSchemaId,
-    activeMediaType,
-    variantSection,
-  );
-  const resolved = useResolvedExamples(
-    sampleSchemaId,
-    effectiveExampleIds,
-    'response',
-    activeMediaType,
-    variantSection,
-  );
-  const exampleEntries = useExampleEntries(effectiveExampleIds);
-  const [selectedExampleIdx, setSelectedExampleIdx] = useState(0);
+  const panel = useExamplePanel(node);
+  const { content, selectedExample } = panel;
   const [activeKey, setActiveKey] = useState(PAYLOAD_KEY);
-
-  useEffect(() => setSelectedExampleIdx(0), [effectiveExampleIds, activeMediaType]);
-
-  const payload = resolved[selectedExampleIdx] ?? resolved[0];
-  const activeExampleEntry = exampleEntries[selectedExampleIdx];
 
   const languages = useMemo(() => {
     const items: { key: string; lang: string; title: string }[] = [
@@ -92,7 +65,11 @@ export function CallbackPayloadItem({
     return definitionSamples.find((ds) => `x-${ds.lang}` === activeKey);
   }, [activeKey, definitionSamples]);
 
-  const onCopy = useCopyCodeTelemetry('response');
+  const operation = {
+    method: (node.httpVerb ?? 'post').toUpperCase(),
+    path: node.path ?? 'Callback',
+  };
+  const events = useOperationEvents(operation);
 
   const onLanguageSelect = useCallback((key: string) => setActiveKey(key), []);
 
@@ -108,8 +85,9 @@ export function CallbackPayloadItem({
           <ServerDropdownWrap>
             <ServerDropdown
               servers={node.servers ?? []}
-              method={(node.httpVerb ?? 'post').toUpperCase()}
-              path={node.path ?? 'Callback'}
+              method={operation.method}
+              path={operation.path}
+              operation={operation}
             />
           </ServerDropdownWrap>
           <LanguageDropdown activeTab={activeKey} samples={languages} onChange={onLanguageSelect} />
@@ -123,31 +101,46 @@ export function CallbackPayloadItem({
           source={activeDefSample.source}
           header={{
             className: 'code-block-header',
-            controls: { copy: { onClick: onCopy(activeDefSample.lang) } },
+            controls: {
+              copy: {
+                onClick: () =>
+                  events.sampleCopied({
+                    type: 'callback',
+                    lang: activeDefSample.lang,
+                    label: activeDefSample.label,
+                  }),
+              },
+            },
           }}
         />
       ) : (
         <>
           <MediaTypeSelector
-            mediaTypes={mediaTypes}
-            value={activeMediaType}
-            onChange={onMediaTypeChange}
+            mediaTypes={panel.mediaTypes}
+            value={panel.activeMediaType}
+            onChange={panel.selectMediaType}
             label={translate('contentType', 'Payload media type')}
           />
           <ExampleSelector
-            exampleIds={effectiveExampleIds}
-            selectedIdx={selectedExampleIdx}
-            onSelect={setSelectedExampleIdx}
+            exampleIds={panel.exampleIds}
+            selectedIdx={panel.selectedIdx}
+            onSelect={panel.selectExample}
           />
           <ExampleDescription
-            key={activeExampleEntry?.id}
-            description={activeExampleEntry?.description}
+            key={selectedExample?.id}
+            description={selectedExample?.description}
           />
           <PayloadDisplay
-            payload={payload}
+            payload={panel.payload}
             emptyMessage="// No callback payload"
-            mediaType={activeMediaType}
-            encoding={encoding}
+            mediaType={panel.activeMediaType}
+            encoding={content?.encoding}
+            prefixEncoding={content?.prefixEncoding}
+            itemEncoding={content?.itemEncoding}
+            schemaId={panel.schemaId}
+            snippetType="callback"
+            operation={operation}
+            exampleId={selectedExample && exampleName(selectedExample)}
           />
         </>
       )}

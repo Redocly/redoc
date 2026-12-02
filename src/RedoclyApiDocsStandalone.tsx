@@ -45,11 +45,7 @@ const ThemeDataProvider = ({ children }: PropsWithChildren): ReactElement => {
   const dataTransferObject = useMemo(
     () =>
       ({
-        hooks: {
-          useCodeHighlight,
-          // useThemeConfig dereferences useCurrentProduct once a config exists.
-          ...(STANDALONE_THEME_CONFIG ? { useCurrentProduct: () => undefined } : {}),
-        },
+        hooks: { useCodeHighlight },
         ...(STANDALONE_THEME_CONFIG ? { config: STANDALONE_THEME_CONFIG } : {}),
       }) as ThemeDataTransferObject,
     [],
@@ -136,7 +132,6 @@ const RedoclyApiDocsStandalone = compose(
             </StickySidebar>
             <MainContent>
               <RedoclyApiDocsComponent
-                items={items}
                 basePath={basePath}
                 markdownAdapter={markdownAdapter}
                 telemetryConfig={telemetryConfig}

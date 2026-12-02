@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 
 import type { RouteIndex, RouteItem } from '../utils/routing.js';
@@ -10,6 +10,7 @@ import {
   hashToElementId,
   resolveLegacyHashToRoute,
   resolveUnmatchedUrl,
+  resolveUnsanitizedIdUrl,
   stripArrayMarkers,
   stripCallbacksSegment,
 } from '../utils/deep-link.js';
@@ -36,6 +37,7 @@ export function useApiDocsScroll({
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const activeSlug = activeRoute?.path;
+  const routes = useSameRoutes(routeIndex);
 
   useEffect(() => {
     if (!IS_BROWSER) return;
@@ -54,8 +56,9 @@ export function useApiDocsScroll({
 
     if (!(elementId && findElementByHashId(elementId))) {
       const targetRoute = activeSlug
-        ? resolveLegacyHashToRoute(hash, basePath, routeIndex)
-        : resolveUnmatchedUrl(pathname, hash, basePath, routeIndex);
+        ? (resolveUnsanitizedIdUrl(pathname, hash, basePath, routes) ??
+          resolveLegacyHashToRoute(hash, basePath, routes))
+        : resolveUnmatchedUrl(pathname, hash, basePath, routes);
       if (targetRoute && targetRoute !== pathname + hash) {
         navigate(targetRoute, { replace: true });
         return;
@@ -84,13 +87,27 @@ export function useApiDocsScroll({
     // The first section on the page is the top of the page: land there so whatever sits
     // above it (breadcrumbs, a custom sub-navigation) stays in view. Read from the routes:
     // before hydration the DOM starts at the active entry.
-    if (!elementId && activeSlug === routeIndex.rootPage?.path) {
+    if (!elementId && activeSlug === routes.rootPage?.path) {
       window.scrollTo(0, 0);
       return;
     }
 
     return keepAnchoredWhileLayoutSettles(createTargetResolver(elementId, activeSlug));
-  }, [location, navigationType, activeSlug, isHydrated, navigate, basePath, routeIndex]);
+  }, [location, navigationType, activeSlug, isHydrated, navigate, basePath, routes]);
+}
+
+/** `routeIndex`, or the earlier index while a rebuild keeps every route path. */
+function useSameRoutes(routeIndex: RouteIndex): RouteIndex {
+  const pathsKey = useMemo(
+    () => routeIndex.allRoutes.map((route) => route.path).join('\n'),
+    [routeIndex],
+  );
+  const [kept, setKept] = useState({ pathsKey, routeIndex });
+  if (kept.pathsKey !== pathsKey) {
+    setKept({ pathsKey, routeIndex });
+    return routeIndex;
+  }
+  return kept.routeIndex;
 }
 
 /** What to keep anchored, re-resolved on every layout tick.

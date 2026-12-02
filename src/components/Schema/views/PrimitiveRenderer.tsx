@@ -3,6 +3,7 @@ import type { PropertyType } from '../../../types/schema.js';
 
 import { AccessLabel, DeprecatedBadge, PrimitiveWrapper, Row } from '../styled.js';
 import { SchemaDescription } from '../SchemaDescription.js';
+import { SchemaExternalDocs } from '../SchemaExternalDocs.js';
 import { SchemaEnumValues } from './SchemaEnumValues.js';
 import { SchemaEnumDescriptions } from './SchemaEnumDescriptions.js';
 import { PropertyTypeLabel } from './PropertyTypeLabel.js';
@@ -27,6 +28,7 @@ export function PrimitiveRenderer({ property }: { property: PropertyType }): Rea
         {afterBadges.map(renderPropertyBadge)}
       </Row>
       <SchemaDescription value={property.description} />
+      <SchemaExternalDocs externalDocs={property.externalDocs} />
       {enumDescriptions ? (
         <SchemaEnumDescriptions values={enumDescriptions} />
       ) : enumArray && enumArray.length > 0 ? (

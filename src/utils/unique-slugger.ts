@@ -1,4 +1,4 @@
-import { encodeBackSlashes, safeSlugify } from './string.js';
+import { safeSlugify, sanitizeItemId } from './string.js';
 import { joinWithSeparator } from './url.js';
 
 export type UniqueSlugger = ((name: string, parentSlug?: string, key?: string) => string) & {
@@ -7,7 +7,7 @@ export type UniqueSlugger = ((name: string, parentSlug?: string, key?: string) =
 
 type RoutedItem = { link?: string; previousRouteSlug?: string; items?: readonly RoutedItem[] };
 
-const toSegment = (name: string): string => encodeBackSlashes(safeSlugify(name).toLowerCase());
+const toSegment = (name: string): string => sanitizeItemId(safeSlugify(name));
 
 export function createUniqueSlugger(knownNames: Iterable<string> = []): UniqueSlugger {
   const slugByKey = new Map<string, string>();

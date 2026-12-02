@@ -4,13 +4,12 @@ import { createStore, Provider } from 'jotai';
 import '@testing-library/jest-dom/vitest';
 
 import type { ReactNode } from 'react';
-import type * as ExampleItemHooks from '../hooks.js';
+import type * as ItemContentHooks from '../../../ItemContent/hooks.js';
 import type { PayloadExamplesPanelItem } from '../../../../types/content.js';
 
 import { globalStoreAtom } from '../../../../jotai/store.js';
 import { normalizeOptions } from '../../../../options/normalizeOptions.js';
 import { PayloadExampleItem } from '../PayloadExampleItem.js';
-import { useSchemaVariantSelection } from '../hooks.js';
 import { useExampleEntries, useResolvedExamples } from '../../../ItemContent/hooks.js';
 
 vi.mock('../../styled.js', () => ({
@@ -37,14 +36,8 @@ vi.mock('../selectors.js', () => ({
   PanelDropdownSelect: () => null,
 }));
 
-// Passthrough wrap so tests can assert which schema id (or undefined) reaches
-// the variant-selection hook without changing its behavior.
-vi.mock('../hooks.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof ExampleItemHooks>();
-  return { ...actual, useSchemaVariantSelection: vi.fn(actual.useSchemaVariantSelection) };
-});
-
-vi.mock('../../../ItemContent/hooks.js', () => ({
+vi.mock('../../../ItemContent/hooks.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof ItemContentHooks>()),
   useExampleKeyFromHash: vi.fn(),
   useResolvedExamples: vi.fn(() => [{}]),
   useExampleEntries: vi.fn(() => []),
@@ -77,34 +70,9 @@ function renderPayloadExampleItem(node: PayloadExamplesPanelItem) {
   );
 }
 
-describe('PayloadExampleItem variant picker gating', () => {
-  it('skips the variant selection when the payload has authored examples', () => {
-    renderPayloadExampleItem({
-      kind: 'payload',
-      examples: [],
-      schemaId: 'schema-payload',
-      exampleIds: ['ex-1', 'ex-2'],
-      mediaTypes: ['application/json'],
-    } as unknown as PayloadExamplesPanelItem);
-
-    expect(vi.mocked(useSchemaVariantSelection)).toHaveBeenLastCalledWith(undefined);
-  });
-
-  it('resolves the variant selection for a schema-only payload', () => {
-    renderPayloadExampleItem({
-      kind: 'payload',
-      examples: [],
-      schemaId: 'schema-payload',
-      mediaTypes: ['application/json'],
-    } as unknown as PayloadExamplesPanelItem);
-
-    expect(vi.mocked(useSchemaVariantSelection)).toHaveBeenLastCalledWith('schema-payload');
-  });
-});
-
 describe('PayloadExampleItem example headers', () => {
   it('shows the header values of the selected example above its payload', () => {
-    vi.mocked(useExampleEntries).mockReturnValueOnce([
+    vi.mocked(useExampleEntries).mockReturnValue([
       { id: 'ex-1', value: {}, headers: { correlation: 'c-7' } },
     ]);
     renderPayloadExampleItem({
@@ -116,6 +84,7 @@ describe('PayloadExampleItem example headers', () => {
 
     expect(screen.getByText('Headers')).toBeInTheDocument();
     expect(screen.getByText('{"correlation":"c-7"}')).toBeInTheDocument();
+    vi.mocked(useExampleEntries).mockReset().mockReturnValue([]);
   });
 
   it('shows the schema sample for a headers-only example instead of the first example', () => {

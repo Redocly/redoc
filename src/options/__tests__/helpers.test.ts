@@ -11,6 +11,7 @@ import {
   normalizeScrollYOffset,
   normalizeCodeSamples,
   normalizeDownloadUrls,
+  normalizeNavigation,
 } from '../helpers.js';
 import { DEFAULT_LANGUAGES } from '../../utils/languages.js';
 
@@ -242,6 +243,31 @@ describe('normalizeDownloadUrls', () => {
     ]);
     expect(normalizeDownloadUrls(42, 'openapi')).toEqual([]);
     expect(warn).toHaveBeenCalledTimes(3);
+    warn.mockRestore();
+  });
+});
+
+describe('normalizeNavigation', () => {
+  it.each([
+    ['nothing set', undefined, {}],
+    ['an object', { actions: { hide: true } }, { hide: true }],
+    ['hide turned off', { actions: { hide: false } }, { hide: false }],
+    [
+      'a list of actions',
+      { actions: { items: ['claude', 'copy'] } },
+      { items: ['claude', 'copy'] },
+    ],
+    ['a JSON attribute value', '{"actions":{"hide":true}}', { hide: true }],
+    ['items that are not strings', { actions: { items: ['copy', 7, null] } }, { items: ['copy'] }],
+    ['actions that is not an object', { actions: 'copy' }, {}],
+  ])('reads %s', (_, value, actions) => {
+    expect(normalizeNavigation(value)).toEqual({ actions });
+  });
+
+  it('keeps the defaults for malformed JSON, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(normalizeNavigation('{"actions":')).toEqual({ actions: {} });
+    expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
 });

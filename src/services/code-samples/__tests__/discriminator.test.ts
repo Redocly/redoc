@@ -2275,4 +2275,54 @@ describe('applyActiveVariantsToStore (variant property referencing part of the h
       b: { $ref: '#/components/schemas/__original__Shape/oneOf/1/properties/b' },
     });
   });
+
+  // A bundler inlines a `$ref` in an extension as a shallow copy of its target.
+  const teaProperties = (kind: Record<string, unknown>): Record<string, unknown> => {
+    const properties: Record<string, unknown> = { kind };
+    properties['leaf'] = { type: 'string', 'x-link': { target: { type: 'object', properties } } };
+    return properties;
+  };
+
+  it('samples a variant whose extension holds a copy of the schema that contains it', () => {
+    const kind = { $ref: '#/components/schemas/Drink/properties/kind' };
+    const resolved = applyActiveVariantsToStore({
+      schemaStore: {
+        ...store(kind),
+        'components/schemas/Tea': entry('components/schemas/Tea', {
+          type: 'object',
+          properties: teaProperties(kind),
+        }),
+      },
+      activeDiscriminator: { kind: 1 },
+    });
+
+    const [, variant, stamp] = resolved['components/schemas/Drink'].allOf as Array<
+      Record<string, any>
+    >;
+    expect(Object.keys(variant.properties)).toEqual(['kind', 'leaf']);
+    expect(stamp.properties.kind).toEqual({ enum: ['tea'] });
+  });
+
+  it('points refs into the rewritten host at its copy when an extension holds a copy of its parent', () => {
+    const kind = { $ref: '#/components/schemas/Drink/properties/kind' };
+    const resolved = applyActiveVariantsToStore({
+      schemaStore: {
+        ...store(kind),
+        'components/schemas/Tea': entry('components/schemas/Tea', {
+          allOf: [
+            { $ref: '#/components/schemas/Drink' },
+            { type: 'object', properties: teaProperties(kind) },
+          ],
+        }),
+      },
+      activeDiscriminator: { kind: 1 },
+    });
+
+    expect(resolved['components/schemas/__original__Drink']).toBeDefined();
+    const leaf = (resolved['components/schemas/Drink'].allOf as Array<Record<string, any>>)[1]
+      .properties.leaf;
+    expect(leaf['x-link'].target.properties.kind).toEqual({
+      $ref: '#/components/schemas/__original__Drink/properties/kind',
+    });
+  });
 });

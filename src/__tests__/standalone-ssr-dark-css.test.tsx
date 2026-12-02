@@ -67,21 +67,23 @@ describe('server-rendered style tags', () => {
     const leaking = all.filter(
       (selector) =>
         !selector.startsWith('.') &&
-        !selector.startsWith(':is(.redoc') &&
         !selector.startsWith(':where(.redoc') &&
-        !selector.startsWith(':where(body >') &&
-        !selector.startsWith(':where(:root:has(.redoc.dark) body >') &&
         !/^:where\(:root(:has\(\.redoc\.dark\))?\)$/.test(selector) &&
         !/^html(\.dark:not\(:has\(\.redoc\)\)|:has\(\.redoc\.dark\)) \./.test(selector),
     );
 
-    expect(all).toContain(
-      ":where(.redoc, body > :has(> [data-component-name='Dropdown/DropdownMenu'])) button",
-    );
-    expect(all).toContain(
-      ":is(.redoc, :where(body > :has(> [data-component-name='Dropdown/DropdownMenu']))) *",
-    );
+    expect(all).toContain(':where(.redoc) button');
+    expect(all).toContain('.redoc *');
     expect(leaking).toEqual([]);
+  });
+
+  it('keep :has() out of descendant rules with a universal subject', async () => {
+    const universal = selectors(await serverStyleTags()).filter((selector) =>
+      /[^\s>+~]\s+\*?(::?[\w-]+(\([^)]*\))?)*$/.test(selector),
+    );
+
+    expect(universal).toContain('.redoc *');
+    expect(universal.filter((selector) => selector.includes(':has('))).toEqual([]);
   });
 
   it('put only custom properties on the page root', async () => {
@@ -94,7 +96,7 @@ describe('server-rendered style tags', () => {
 
     expect(rootDeclarations.length).toBeGreaterThan(100);
     expect(rootDeclarations.filter((declaration) => !declaration.startsWith('--'))).toEqual([]);
-    expect(css).toContain('.redoc.dark,');
+    expect(css).toContain('.redoc.dark{color-scheme:dark;}');
   });
 
   it('restore browser defaults that host CSS resets would otherwise change', async () => {

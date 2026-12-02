@@ -1,13 +1,6 @@
 import { hasRbacScope } from '../../../../adapters/rbac.js';
 
-import type {
-  BrokersPanelItem,
-  ChannelAddressNode,
-  ContainerNode,
-  ContentNode,
-  ItemContentNode,
-  MessageBindingPanelItem,
-} from '../../../../types/content.js';
+import type { ContainerNode, ContentNode, ItemContentNode } from '../../../../types/content.js';
 import type { ExtractContext, Extractor } from './context.js';
 
 import { nodeTypes, panelKind } from '../../../../types/common.js';
@@ -61,7 +54,7 @@ function extractMessageFields(message: Message, ctx: ExtractContext): void {
         schemaId: message.schemaId,
         place: MESSAGE_PAYLOAD_PLACE,
         paramsMap: ctx.paramsMap,
-        slug: ctx.slug,
+        link: ctx.link,
         mediaType: message.contentType,
         visited: msgVisited,
       },
@@ -74,7 +67,7 @@ function extractMessageFields(message: Message, ctx: ExtractContext): void {
         schemaId: message.headerSchemaId,
         place: MESSAGE_HEADERS_PLACE,
         paramsMap: ctx.paramsMap,
-        slug: ctx.slug,
+        link: ctx.link,
         visited: msgVisited,
       },
       scope,
@@ -87,7 +80,7 @@ export function extractMessageBindingFields(container: ContainerNode, ctx: Extra
   for (const panel of container.panels ?? []) {
     for (const child of panel.children ?? []) {
       if (child.kind !== panelKind.MESSAGE_BINDING) continue;
-      const bindings = (child as MessageBindingPanelItem).bindingsByMessageKey ?? {};
+      const bindings = child.bindingsByMessageKey ?? {};
       for (const [messageKey, binding] of Object.entries(bindings)) {
         if (!binding?.keySchemaId) continue;
         ctx.walker.extractSchemaFields(
@@ -95,7 +88,7 @@ export function extractMessageBindingFields(container: ContainerNode, ctx: Extra
             schemaId: binding.keySchemaId,
             place: MESSAGE_BINDINGS_PLACE,
             paramsMap: ctx.paramsMap,
-            slug: ctx.slug,
+            link: ctx.link,
             visited: new Set<string>(),
           },
           { ...ctx.scope, messageKey },
@@ -108,9 +101,9 @@ export function extractMessageBindingFields(container: ContainerNode, ctx: Extra
 /** The channel address, rendered under the channel title; sits inside the page container. */
 export function extractChannelAddress(children: ContentNode[]): string | undefined {
   for (const node of children) {
-    if (node.nodeType === nodeTypes.CHANNEL_ADDRESS) return (node as ChannelAddressNode).address;
+    if (node.nodeType === nodeTypes.CHANNEL_ADDRESS) return node.address;
     if (node.nodeType === nodeTypes.CONTAINER) {
-      const address = extractChannelAddress((node as ContainerNode).children);
+      const address = extractChannelAddress(node.children);
       if (address) return address;
     }
   }
@@ -122,7 +115,7 @@ export function extractServerFields(container: ContainerNode, ctx: ExtractContex
   for (const panel of container.panels ?? []) {
     for (const child of panel.children ?? []) {
       if (child.kind !== panelKind.BROKERS) continue;
-      for (const broker of (child as BrokersPanelItem).brokers) {
+      for (const broker of child.brokers) {
         if (hasRbacScope(broker) || !broker.name) continue;
         addRow(
           ctx,

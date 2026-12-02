@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo } from 'react';
 import { styled } from 'styled-components';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { useAtom, useSetAtom } from 'jotai';
 
 import type { ReactElement } from 'react';
 import type { ItemContentNode } from '../../../types/content.js';
@@ -13,7 +13,7 @@ import { getDeepLinkId } from '../../../utils/deep-link.js';
 import { accessFilterOf } from '../../../utils/access-filter.js';
 import { BodyMimeTypeField } from './BodyMimeTypeField.js';
 import { activeMediaTypeAtom } from '../../../jotai/app.js';
-import { itemStoreAtom, itemStoreFieldAtom } from '../../../jotai/itemStore.js';
+import { itemStoreAtom } from '../../../jotai/itemStore.js';
 import {
   DeepLinkSectionContext,
   ItemIdContext,
@@ -21,22 +21,24 @@ import {
 } from '../../../hooks/useDeepLinkSection.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { isRecord } from '../../../adapters/helpers.js';
-import { useKeyFromHash, useMediaTypeFromHash, useResponseSectionDeepLink } from '../hooks.js';
+import {
+  useActiveResponseCode,
+  useKeyFromHash,
+  useMediaTypeFromHash,
+  useResponseSectionDeepLink,
+} from '../hooks.js';
 import { useUrlHashReassert } from '../../../hooks/useUrlHashReassert.js';
 
 export function ResponsesSection({ node }: { node: ItemContentNode }): ReactElement {
   const responses = node.responses;
   const translate = useSpecTranslate();
   const itemId = useContext(ItemIdContext);
-  const storedCode = useAtomValue(
-    itemStoreFieldAtom({ itemId: itemId ?? '', key: 'activeResponseCode' }),
-  );
   const setItemState = useSetAtom(itemStoreAtom(itemId ?? ''));
-  const responseCodes = useMemo(() => responses?.map((r) => r.code), [responses]);
+  const responseCodes = useMemo(() => responses?.map((r) => r.code) ?? [], [responses]);
   const codeFromUrl = useKeyFromHash(itemId ?? undefined, responseCodes, 'c');
   const reassert = useUrlHashReassert();
 
-  const activeCode = storedCode || codeFromUrl || responses?.[0]?.code || '';
+  const activeCode = useActiveResponseCode(itemId ?? '', responseCodes) ?? '';
 
   useEffect(() => {
     if (codeFromUrl) {

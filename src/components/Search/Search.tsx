@@ -21,7 +21,7 @@ export type SearchProps = {
   document?: Record<string, unknown>;
 };
 
-function SearchContent({ items, store, basePath, document }: SearchProps): JSX.Element {
+export function Search({ items, store, basePath, document }: SearchProps): JSX.Element {
   const telemetry = useTelemetry();
   const { isOpen, onOpen, onClose } = useSearchDialog();
   const { search, isReady, ensureIndex } = useSearchEngine(items, store, basePath, document);
@@ -65,16 +65,12 @@ function SearchContent({ items, store, basePath, document }: SearchProps): JSX.E
           ]);
         }}
       />
-      {isOpen && <SearchDialog onClose={onClose} search={search} isReady={isReady} />}
+      {isOpen && (
+        <SearchSessionProvider>
+          <SearchDialog onClose={onClose} search={search} isReady={isReady} />
+        </SearchSessionProvider>
+      )}
     </SearchWrapper>
-  );
-}
-
-export function Search(props: SearchProps): JSX.Element {
-  return (
-    <SearchSessionProvider>
-      <SearchContent {...props} />
-    </SearchSessionProvider>
   );
 }
 

@@ -441,15 +441,33 @@ async function hrefs(results: Locator): Promise<string[]> {
   ).map((href) => href.toLowerCase());
 }
 
+const CASES_PER_TEST = 14;
+
 function runCases(pageUrl: string, cases: Case[]): void {
-  for (const { part, query, expectHref, exactHref, notHref } of cases) {
-    test(`${part}: "${query}"`, async ({ page }) => {
+  for (let start = 0; start < cases.length; start += CASES_PER_TEST) {
+    const batch = cases.slice(start, start + CASES_PER_TEST);
+    const label =
+      cases.length > CASES_PER_TEST
+        ? `cases ${start + 1}–${start + batch.length}`
+        : `all ${batch.length} cases`;
+
+    test(label, async ({ page }) => {
       await new StandalonePage(page).goto(pageUrl);
-      const results = await new Search(page).expectHitsFor(query);
-      const [first] = await hrefs(results);
-      for (const fragment of expectHref) expect(first).toContain(fragment.toLowerCase());
-      if (exactHref) expect(first).toBe(exactHref);
-      if (notHref) expect(first).not.toContain(notHref);
+      const search = new Search(page);
+      await search.open();
+
+      for (const { part, query, expectHref, exactHref, notHref } of batch) {
+        await test.step(`${part}: "${query}"`, async () => {
+          await search.searchFor('');
+          await expect(search.results).toHaveCount(0);
+          await search.searchFor(query);
+          await expect(search.results.first()).toBeVisible();
+          const [first] = await hrefs(search.results);
+          for (const fragment of expectHref) expect(first).toContain(fragment.toLowerCase());
+          if (exactHref) expect(first).toBe(exactHref);
+          if (notHref) expect(first).not.toContain(notHref);
+        });
+      }
     });
   }
 }

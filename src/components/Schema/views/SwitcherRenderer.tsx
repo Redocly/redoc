@@ -20,6 +20,7 @@ import {
   AccessLabel,
 } from '../styled.js';
 import { SchemaDescription } from '../SchemaDescription.js';
+import { SchemaExternalDocs } from '../SchemaExternalDocs.js';
 import { SchemaEnumValues } from './SchemaEnumValues.js';
 import { SchemaEnumDescriptions } from './SchemaEnumDescriptions.js';
 import { getSchemaEnumRowLabel } from '../utils.js';
@@ -185,6 +186,7 @@ function OneOfSwitcher({
           ...property,
           type: getMergedVariantType(property, opt),
           description: undefined,
+          externalDocs: undefined,
           switcher: opt.switcher,
           properties: opt.properties,
           items: opt.items,
@@ -249,8 +251,12 @@ function OneOfSwitcher({
         />
       </SwitcherWrapper>
       <SchemaDescription value={property.description} />
+      <SchemaExternalDocs externalDocs={property.externalDocs} />
       {opt?.description && opt.description !== property.description ? (
         <SchemaDescription value={opt.description} />
+      ) : null}
+      {opt?.externalDocs && opt.externalDocs.url !== property.externalDocs?.url ? (
+        <SchemaExternalDocs externalDocs={opt.externalDocs} />
       ) : null}
       {mergedProperty ? (
         wrappedVariantBody

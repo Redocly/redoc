@@ -112,11 +112,12 @@ function GroupPageComponent({
           itemPath={itemPath}
         />
       ))}
-      {!isExpanded && isExpandable && (
+      {isExpandable && (
         <ShowButton
           type="button"
           variant="text"
           size="medium"
+          hidden={isExpanded}
           onClick={() => navigate(url, { state: { expandInPlace: true } })}
         >
           + {showMoreLabel}
@@ -164,6 +165,10 @@ const GroupPageWrapper = styled.div<{ $isExpanded: boolean; $isExpandable: boole
 const ShowButton = styled(Button)`
   margin: var(--spacing-md) var(--spacing-xl) var(--spacing-xxs);
   width: calc(100% - var(--spacing-xl) * 2);
+
+  &[hidden] {
+    display: none;
+  }
 
   @media screen and (min-width: ${breakpoints.medium}) {
     --button-margin-md: calc(var(--spacing-xl) * 2);

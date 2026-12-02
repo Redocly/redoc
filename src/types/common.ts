@@ -122,6 +122,7 @@ export const nodeTypes = {
   EMPTY_MESSAGE: 'empty-message',
   ITEM: 'item-content',
   SECURITY: 'security',
+  SECURITY_REFS: 'security-refs',
   MARKDOC: 'markdoc',
   ADMONITION: 'admonition',
   OVERVIEW_SECTION_WRAPPER: 'overview-section-wrapper',

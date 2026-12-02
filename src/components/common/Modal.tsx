@@ -6,9 +6,11 @@ import type { ReactElement, ReactNode } from 'react';
 import { Button } from '@redocly/theme/components/Button/Button';
 import { Typography } from '@redocly/theme/components/Typography/Typography';
 import { CloseIcon } from '@redocly/theme/icons/CloseIcon/CloseIcon';
-import { useFocusTrap } from '@redocly/theme/core/openapi';
+import { useFocusTrap, useModalScrollLock } from '@redocly/theme/core/openapi';
 
 import { useModalDismiss } from '../../hooks/useModalDismiss.js';
+import { IS_BROWSER } from '../../utils/environments.js';
+import { BodyPortal } from './BodyPortal.js';
 
 type ModalProps = {
   icon: ReactNode;
@@ -46,8 +48,9 @@ export function Modal({
   }, []);
 
   useFocusTrap(dialogRef);
+  useModalScrollLock(true);
 
-  return (
+  const modal = (
     <Overlay data-component-name={componentName}>
       <Dialog ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <CloseButton
@@ -70,6 +73,8 @@ export function Modal({
       </Dialog>
     </Overlay>
   );
+
+  return IS_BROWSER ? <BodyPortal>{modal}</BodyPortal> : modal;
 }
 
 const Overlay = styled.div`

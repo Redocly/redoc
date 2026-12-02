@@ -3,12 +3,18 @@ import { atomFamily } from 'jotai-family';
 import * as Sampler from 'openapi-sampler';
 
 import type { ExampleEntry } from '../types/store.js';
+import type { FormFieldEncoding } from '../utils/form-urlencoded.js';
 
 import { schemaKind } from '../types/common.js';
-import { convertSampleToString } from '../services/code-samples/index.js';
+import { convertSequentialSample } from '../services/code-samples/index.js';
 import { applyActiveVariantsToStore } from '../services/code-samples/discriminator.js';
 import { toSamplerSpec } from '../services/code-samples/sampler-spec.js';
-import { isSequentialMediaType } from '../utils/media-type.js';
+import { isRecord } from '../utils/is-record.js';
+import {
+  isPositionalMultipartMediaType,
+  isSequentialMediaType,
+  mediaTypeEssence,
+} from '../utils/media-type.js';
 import { storeAtom, globalOptionsAtom, samplerOpenapiVersionAtom } from './store.js';
 import { schemaStoreAtom } from './schema.js';
 import { activeDiscriminatorSelectAtom, activeOneOfSelectAtom } from './itemStore.js';
@@ -71,6 +77,9 @@ type ExampleAtomKeyParts = {
   schemaId: string;
   context?: 'request' | 'response';
   mediaType?: string;
+  prefixEncoding?: FormFieldEncoding[];
+  itemEncoding?: FormFieldEncoding;
+  isItemSchema?: boolean;
 };
 
 const EMPTY_KEY = '';
@@ -80,6 +89,9 @@ export function buildExampleAtomKey(
   context?: 'request' | 'response',
   mediaType?: string,
   itemId?: string,
+  prefixEncoding?: FormFieldEncoding[],
+  itemEncoding?: FormFieldEncoding,
+  isItemSchema?: boolean,
 ): string {
   if (!schemaId) return EMPTY_KEY;
   return JSON.stringify({
@@ -87,6 +99,9 @@ export function buildExampleAtomKey(
     schemaId,
     context: context ?? '',
     mediaType: mediaType ?? '',
+    ...(prefixEncoding && { prefixEncoding }),
+    ...(itemEncoding && { itemEncoding }),
+    ...(isItemSchema && { isItemSchema }),
   });
 }
 
@@ -103,6 +118,9 @@ function parseExampleAtomKey(paramKey: string): ExampleAtomKeyParts | undefined 
       schemaId: parsed.schemaId,
       context: ctx === 'request' || ctx === 'response' ? ctx : undefined,
       mediaType: mt || undefined,
+      ...(Array.isArray(parsed.prefixEncoding) && { prefixEncoding: parsed.prefixEncoding }),
+      ...(isRecord(parsed.itemEncoding) && { itemEncoding: parsed.itemEncoding }),
+      ...(parsed.isItemSchema === true && { isItemSchema: true }),
     };
   } catch {
     return undefined;
@@ -114,8 +132,10 @@ export const generatedExampleAtom = atomFamily((paramKey: string) => {
 
   return atom<unknown>((get) => {
     if (!parts) return undefined;
-    const { itemId, schemaId, context, mediaType } = parts;
-    const entry = get(schemaStoreAtom)[schemaId];
+    const { itemId, schemaId, context, mediaType, prefixEncoding, itemEncoding, isItemSchema } =
+      parts;
+    const schemaStore = get(schemaStoreAtom);
+    const entry = schemaStore[schemaId];
     if (!entry || entry.kind !== schemaKind.JSON_SCHEMA) return undefined;
 
     const spec = get(itemSpecForSamplerAtom(itemId));
@@ -123,8 +143,7 @@ export const generatedExampleAtom = atomFamily((paramKey: string) => {
     const schemaForSampling = get(resolvedStoreForSamplerAtom(itemId))[schemaId] ?? entry.data;
     const { onlyRequiredInSamples, generatedSamplesMaxDepth } = get(globalOptionsAtom);
 
-    const normalizedMediaType = mediaType?.toLowerCase();
-    const isXml = normalizedMediaType ? normalizedMediaType.includes('xml') : false;
+    const isXml = mediaType ? mediaTypeEssence(mediaType).includes('xml') : false;
 
     const skipNonRequired = context !== 'response' && onlyRequiredInSamples;
 
@@ -137,45 +156,25 @@ export const generatedExampleAtom = atomFamily((paramKey: string) => {
       };
 
       const sample = sampleSchema(schemaForSampling, spec, sampleContext);
-      if (sample === null || sample === undefined) return sample;
-
-      if (normalizedMediaType && isSequentialMediaType(normalizedMediaType)) {
-        return toSequentialSample(entry.data, sample, spec, sampleContext, normalizedMediaType);
-      }
-      return sample;
+      if (!mediaType || !isSequentialMediaType(mediaType)) return sample;
+      if (sample == null && !isPositionalMultipartMediaType(mediaType)) return sample;
+      return convertSequentialSample(
+        sample,
+        mediaType,
+        entry.data,
+        (variant) => sampleSchema(variant, spec, sampleContext),
+        {
+          prefixEncoding,
+          itemEncoding,
+          isItemSchema,
+          resolveSchema: (ref) => schemaStore[ref]?.data,
+        },
+      );
     } catch {
       return undefined;
     }
   });
 });
-
-function toSequentialSample(
-  schema: Record<string, unknown>,
-  fallbackSample: unknown,
-  spec: Record<string, unknown>,
-  sampleContext: SampleContext,
-  mediaType: string,
-): unknown {
-  const variants = getOneOfVariants(schema);
-  if (variants.length > 0) {
-    const streamItems = variants
-      .map((variantSchema) => sampleSchema(variantSchema, spec, sampleContext))
-      .filter((item) => item !== null && item !== undefined);
-    if (streamItems.length > 0) {
-      return convertSampleToString(streamItems, mediaType, schema, false);
-    }
-  }
-  return convertSampleToString(fallbackSample, mediaType, schema, true);
-}
-
-function getOneOfVariants(schema: Record<string, unknown>): Record<string, unknown>[] {
-  const maybeOneOf = schema.oneOf;
-  if (!Array.isArray(maybeOneOf)) return [];
-  return maybeOneOf.filter(
-    (variant): variant is Record<string, unknown> =>
-      typeof variant === 'object' && variant !== null,
-  );
-}
 
 function sampleSchema(
   schema: Record<string, unknown>,

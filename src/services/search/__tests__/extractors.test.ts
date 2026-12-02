@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type {
   ContainerNode,
   ContentNode,
-  InfoMetadataNode,
   ItemContentNode,
   SecurityNode,
 } from '../../../types/content.js';
@@ -11,6 +10,7 @@ import type { ExtractContext } from '../indexer/extractors/index.js';
 
 import { nodeTypes, panelKind } from '../../../types/common.js';
 import { extractFullText } from '../../../adapters/utils/markdoc.js';
+import { deepLinkBuilder } from '../../../utils/deep-link.js';
 import { SchemaWalker } from '../indexer/schema-walker.js';
 import {
   extractorsFor,
@@ -31,6 +31,7 @@ function makeNode(overrides: Partial<ItemContentNode>): ItemContentNode {
 function makeContext(overrides: Partial<ExtractContext> = {}): ExtractContext {
   return {
     slug: 'pets/list',
+    link: deepLinkBuilder('pets/list'),
     scope: {},
     paramsMap: {},
     visited: new Set(),
@@ -355,7 +356,7 @@ describe('extractSecurityRows', () => {
           },
           { schemes: [{ name: 'Bearer', type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }] },
         ],
-      } as SecurityNode,
+      },
       ctx,
     );
 
@@ -371,6 +372,33 @@ describe('extractSecurityRows', () => {
       { name: 'Bearer', description: 'http bearer JWT', place: 'security' },
     ]);
   });
+
+  const refsNode: SecurityNode = {
+    nodeType: nodeTypes.SECURITY_REFS,
+    requirements: [{ schemes: [{ id: 'Bearer', scopes: ['orders:read'] }] }],
+  };
+  const rows = (ctx: ExtractContext) =>
+    Object.values(ctx.paramsMap).map(({ name, description }) => ({ name, description }));
+
+  it('reads the type line of a referenced scheme from the security scheme store', () => {
+    const ctx = makeContext({
+      securitySchemeStore: {
+        Bearer: { id: 'Bearer', type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      },
+    });
+    extractSecurityRows(refsNode, ctx);
+
+    expect(rows(ctx)).toEqual([
+      { name: 'Bearer', description: 'http bearer JWT scopes: orders:read' },
+    ]);
+  });
+
+  it('keeps the name and scopes of a referenced scheme without a security scheme store', () => {
+    const ctx = makeContext();
+    extractSecurityRows(refsNode, ctx);
+
+    expect(rows(ctx)).toEqual([{ name: 'Bearer', description: 'scopes: orders:read' }]);
+  });
 });
 
 describe('extractInfoMetadataRows', () => {
@@ -383,7 +411,7 @@ describe('extractInfoMetadataRows', () => {
           { key: 'owner', value: 'ledger-team' },
           { key: 'tags', value: 'websocket, realtime' },
         ],
-      } as InfoMetadataNode,
+      },
       ctx,
     );
 

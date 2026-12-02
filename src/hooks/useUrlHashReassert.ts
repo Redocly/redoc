@@ -23,6 +23,15 @@ function getReassertServerSnapshot(): number {
   return 0;
 }
 
-export function useUrlHashReassert(): number {
-  return useSyncExternalStore(subscribeReassert, getReassertCount, getReassertServerSnapshot);
+function subscribeNothing(): () => void {
+  return () => {};
+}
+
+/** `enabled: false` returns `0` and subscribes to nothing. */
+export function useUrlHashReassert(enabled = true): number {
+  return useSyncExternalStore(
+    enabled ? subscribeReassert : subscribeNothing,
+    enabled ? getReassertCount : getReassertServerSnapshot,
+    getReassertServerSnapshot,
+  );
 }

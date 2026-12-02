@@ -4,7 +4,7 @@ import { JsonPointer } from '../../adapters/openapi/utils/JsonPointer.js';
 import { isNonNavTag } from '../../adapters/openapi/utils/helpers.js';
 import { mcpEntities } from '../../adapters/openapi/utils/mcp.js';
 import { SUPPORTED_MCP_TYPES } from '../../adapters/openapi/constants.js';
-import { getSchemaNamesForTags } from '../../adapters/openapi/utils/schema-tags.js';
+import { indexSchemaNamesByTag } from '../../adapters/openapi/utils/schema-tags.js';
 import { isOperationName } from '../../utils/http-methods.js';
 import { encodeJsonPointerSegment } from '../../utils/refPointer.js';
 import { DEFAULT_WEBHOOKS_TAG_NAME } from '../../constants/openapi.js';
@@ -140,7 +140,8 @@ function buildDraft(
     for (const tagName of tagNames) keptTagNames.add(tagName);
     keptPaths = collectTaggedOperations(document, document.paths, tagNames, false);
     keptWebhooks = collectTaggedOperations(document, webhooksMap, tagNames, true);
-    schemaSeeds = getSchemaNamesForTags(tagNames, document, options.schemaDefinitionsTagName).map(
+    const schemaNamesByTag = indexSchemaNamesByTag(document, options.schemaDefinitionsTagName);
+    schemaSeeds = [...new Set([...tagNames].flatMap((tag) => schemaNamesByTag.get(tag) ?? []))].map(
       schemaRef,
     );
     mcp = mcpEntitiesOfTags(document, tagNames);

@@ -1,4 +1,4 @@
-import type { SecurityNode, SecuritySchemeDetail } from '../../types/content.js';
+import type { SecurityRequirementDetail, SecuritySchemeDetail } from '../../types/content.js';
 
-export type SecurityRequirements = SecurityNode['requirements'];
+export type SecurityRequirements = SecurityRequirementDetail[];
 export type SecurityScheme = SecuritySchemeDetail;

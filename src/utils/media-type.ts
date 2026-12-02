@@ -8,9 +8,33 @@ const SEQUENTIAL_MEDIA_TYPES: ReadonlySet<string> = new Set([
   MediaTypes.MULTIPART_MIXED,
 ]);
 
+export function mediaTypeEssence(contentType: string): string {
+  return contentType.split(';')[0].trim().toLowerCase();
+}
+
+export function matchesMediaTypeRange(contentType: string, range: string): boolean {
+  const type = mediaTypeEssence(contentType);
+  const pattern = mediaTypeEssence(range);
+  if (pattern === '*/*' || pattern === type) return true;
+  return pattern.endsWith('/*') && type.startsWith(pattern.slice(0, -1));
+}
+
+export function isPositionalMultipartMediaType(contentType: string | undefined): boolean {
+  if (!contentType) return false;
+  const essence = mediaTypeEssence(contentType);
+  return essence.startsWith('multipart/') && essence !== MediaTypes.MULTIPART;
+}
+
 export function isSequentialMediaType(contentType: string | undefined): boolean {
   if (!contentType) return false;
-  return SEQUENTIAL_MEDIA_TYPES.has(contentType.toLowerCase());
+  return (
+    SEQUENTIAL_MEDIA_TYPES.has(mediaTypeEssence(contentType)) ||
+    isPositionalMultipartMediaType(contentType)
+  );
+}
+
+export function usesItemSchema(media: { schema?: unknown; itemSchema?: unknown }): boolean {
+  return media.schema === undefined && media.itemSchema !== undefined;
 }
 
 export function isJsonLikeMediaType(contentType: string | undefined): boolean {
@@ -23,13 +47,14 @@ export function langFromMime(contentType: string | undefined): string {
 
   const normalized = contentType.toLowerCase();
 
-  if (normalized.includes('xml')) return 'xml';
+  if (mediaTypeEssence(normalized).includes('xml')) return 'xml';
   if (normalized.includes('application/json-seq')) return 'json-seq';
   if (normalized.includes('application/jsonl') || normalized.includes('application/x-ndjson')) {
     return 'jsonl';
   }
-  if (normalized.includes('multipart/mixed')) return 'multipart-mixed';
+  if (mediaTypeEssence(normalized).startsWith('multipart/')) return 'multipart-mixed';
   if (normalized.includes('text/event-stream')) return 'yaml';
+  if (mediaTypeEssence(normalized).includes('yaml')) return 'yaml';
   if (isCsvMediaType(normalized)) return 'text';
   if (normalized.includes('json')) return 'json';
 

@@ -1,6 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { useState } from 'react';
 import '@testing-library/jest-dom/vitest';
+import { createThemeHooksStub } from '@redocly/theme/testing';
 
 import type { PanelItem, PanelNode } from '../../../types/content.js';
 import type { OpenAPIDefinition } from '../../../types/openapi.js';
@@ -12,7 +14,7 @@ import { ContentWrapper } from '../../common/ContentWrapper.js';
 
 vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  ...(await import('../../__tests__/themeHooksMock.js')).themeHooksMock(),
+  useThemeHooks: () => createThemeHooksStub(),
 }));
 
 const document = {
@@ -132,5 +134,31 @@ describe('PanelMapper dispatch through ContentWrapper', () => {
     renderPanel([]);
 
     expect(screen.getByTestId('right-panel')).toBeEmptyDOMElement();
+  });
+
+  it('renders the panel when a mounted mix of kinds becomes a single kind', () => {
+    const download = { kind: panelKind.DOWNLOAD, label: 'openapi.yaml', url: '/openapi.yaml' };
+    const mixed = {
+      children: [download, { kind: panelKind.REFERENCES, references: [] }],
+    } as unknown as PanelNode;
+    const single = { children: [download] } as unknown as PanelNode;
+    function Host() {
+      const [panel, setPanel] = useState(mixed);
+      return (
+        <>
+          <button onClick={() => setPanel(single)}>Single</button>
+          <ContentWrapper panels={[panel]}>middle</ContentWrapper>
+        </>
+      );
+    }
+    const onError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderWithFixture(<Host />, fixture);
+    expect(screen.getByTestId('right-panel')).toBeEmptyDOMElement();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Single' }));
+
+    expect(screen.getByText('openapi.yaml')).toBeInTheDocument();
+    expect(onError).not.toHaveBeenCalled();
+    onError.mockRestore();
   });
 });

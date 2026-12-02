@@ -1,5 +1,5 @@
 import { isRecord } from './is-record.js';
-import { serializeParameterValue } from './serialize-parameter.js';
+import { serializeParameter } from './serialize-parameter.js';
 import { jsonToXml } from './xml.js';
 
 export type FormFieldEncoding = {
@@ -9,16 +9,24 @@ export type FormFieldEncoding = {
   allowReserved?: boolean;
   headers?: Record<string, string>;
   xmlName?: string;
+  partName?: string;
+  fileName?: string;
+  prefixEncoding?: FormFieldEncoding[];
+  itemEncoding?: FormFieldEncoding;
+  encoding?: Record<string, FormFieldEncoding>;
 };
 
 const RESERVED_ESCAPE_RE = /%(?:3A|2F|3F|40|24|2C|3B)/gi;
 
-const STYLE_DELIMITER_RE = /[|[\]]/g;
-
 const ESCAPED_TRIPLE_RE = /%25(?=[0-9A-F]{2})/gi;
 
 export function pickFormEncoding(
-  encoding: Record<string, Omit<FormFieldEncoding, 'headers'> | null> | undefined,
+  encoding:
+    | Record<
+        string,
+        Pick<FormFieldEncoding, 'contentType' | 'style' | 'explode' | 'allowReserved'> | null
+      >
+    | undefined,
 ): Record<string, FormFieldEncoding> | undefined {
   if (!encoding) return undefined;
   return Object.fromEntries(
@@ -45,10 +53,18 @@ export function formUrlEncodeValue(
       const fieldEncoding = encoding[field] ?? {};
       const { contentType, style, explode, allowReserved } = fieldEncoding;
       if (hasSerializationStyle(fieldEncoding)) {
-        const text = serializeParameterValue(
+        const styledValue = definedValue(fieldValue);
+        const commaDelimited =
+          (style ?? 'form') === 'form' && explode === false && typeof styledValue === 'object';
+        const text = serializeParameter(
           { name: field, in: 'query', style, explode },
-          definedValue(fieldValue),
-        ).replace(STYLE_DELIMITER_RE, encodeURIComponent);
+          commaDelimited ? encodeItems(styledValue) : styledValue,
+        )
+          .map(
+            (pair) =>
+              `${encodeURIComponent(pair.name)}=${commaDelimited ? pair.value : encodeURIComponent(pair.value)}`,
+          )
+          .join('&');
         return allowReserved
           ? text.replace(RESERVED_ESCAPE_RE, decodeURIComponent).replace(ESCAPED_TRIPLE_RE, '%')
           : text;
@@ -65,6 +81,17 @@ export function formUrlEncodeValue(
     })
     .filter(Boolean)
     .join('&');
+}
+
+function encodeItems(value: unknown): unknown {
+  const encode = (item: unknown) => encodeURIComponent(stringifyFormFieldValue(item));
+  if (Array.isArray(value)) return value.map(encode);
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [encode(key), encode(item)]),
+    );
+  }
+  return value;
 }
 
 export function serializeFormValue(

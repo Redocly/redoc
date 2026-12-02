@@ -15,6 +15,7 @@ import { markdocParser } from '../../components/markdoc/markdocParser.js';
 import { buildMarkdownSectionItem, extractMarkdownSections } from '../../adapters/utils/markdoc.js';
 import { resolveLegacyHashToRoute } from '../deep-link.js';
 import {
+  buildApiDocsRouteIndex,
   buildRouteIndex,
   buildTopLevelEntries,
   buildEagerSlugs,
@@ -28,10 +29,18 @@ import {
   makeGroupItem,
   makeGroupWithoutLink,
   makeSeparatorItem,
-  makeRouteItem,
-  makeTagWithItems,
-  runCollect,
 } from './routing.utils.js';
+
+function routesAndTags(items: ApiItem[]): {
+  allRoutes: RouteItem[];
+  tagsWithItems: TagWithItems[];
+} {
+  const index = buildApiDocsRouteIndex(items);
+  return {
+    allRoutes: index.allRoutes,
+    tagsWithItems: index.tags.flatMap((tag) => index.tagByPath.get(tag.path) ?? []),
+  };
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -58,41 +67,18 @@ beforeAll(async () => {
   apiItems = items;
 });
 
-describe('collectRoutesRecursively', () => {
-  it('should produce empty results for an empty input', () => {
-    const { allRoutes, tagsWithItems } = runCollect([]);
-    expect(allRoutes).toHaveLength(0);
-    expect(tagsWithItems).toHaveLength(0);
-  });
-
+describe('buildApiDocsRouteIndex: routes and tags', () => {
   describe('link items', () => {
     it('should add a link item to allRoutes', () => {
-      const { allRoutes } = runCollect([makeLinkItem('/ops/list', 'List')]);
+      const { allRoutes } = routesAndTags([makeLinkItem('/ops/list', 'List')]);
       expect(allRoutes).toHaveLength(1);
       expect(allRoutes[0].path).toBe('/ops/list');
       expect(allRoutes[0].label).toBe('List');
     });
 
     it('should not add a link item to tagsWithItems', () => {
-      const { tagsWithItems } = runCollect([makeLinkItem('/ops/list', 'List')]);
+      const { tagsWithItems } = routesAndTags([makeLinkItem('/ops/list', 'List')]);
       expect(tagsWithItems).toHaveLength(0);
-    });
-
-    it('should add a link item to parentTag.items when parentTag is provided', () => {
-      const allRoutes: RouteItem[] = [];
-      const tagsWithItems: TagWithItems[] = [];
-      const parentTag: TagWithItems = { tag: makeRouteItem('/parent'), items: [] };
-
-      collectRoutesRecursively({
-        apiItems: [makeLinkItem('/parent/child', 'Child')],
-        allRoutes,
-        tagsWithItems,
-        parentTag,
-      });
-
-      expect(allRoutes).toHaveLength(1);
-      expect(parentTag.items).toHaveLength(1);
-      expect(parentTag.items[0].path).toBe('/parent/child');
     });
 
     it('should preserve badge and deprecated fields from link items', () => {
@@ -106,14 +92,16 @@ describe('collectRoutesRecursively', () => {
         badges: [badge],
         deprecated: true,
       };
-      const { allRoutes } = runCollect([item]);
+      const { allRoutes } = routesAndTags([item]);
       expect(allRoutes[0].badges).toEqual([badge]);
       expect(allRoutes[0].deprecated).toBe(true);
     });
 
     it('should carry the previous id of a renamed section as previousPath', () => {
       const [heading] = extractMarkdownSections(markdocParser('# Header with **bold**\n'));
-      const { allRoutes } = runCollect([buildMarkdownSectionItem({ heading, basePath: '/docs' })]);
+      const { allRoutes } = routesAndTags([
+        buildMarkdownSectionItem({ heading, basePath: '/docs' }),
+      ]);
       expect(allRoutes[0].path).toBe('/docs/section/header-with-bold');
       expect(allRoutes[0].previousPath).toBe('/docs/section/header-with');
     });
@@ -121,7 +109,7 @@ describe('collectRoutesRecursively', () => {
 
   describe('group items with link', () => {
     it('should add a group with non-null content to tagsWithItems when there is no parentTag', () => {
-      const { allRoutes, tagsWithItems } = runCollect([
+      const { allRoutes, tagsWithItems } = routesAndTags([
         makeGroupItem('/pets', 'Pets', [], makeGroupContent()),
       ]);
       expect(allRoutes).toHaveLength(1);
@@ -131,28 +119,33 @@ describe('collectRoutesRecursively', () => {
     });
 
     it('should not add a group with null content to tagsWithItems', () => {
-      const { allRoutes, tagsWithItems } = runCollect([
+      const { allRoutes, tagsWithItems } = routesAndTags([
         makeGroupItem('/section/intro', 'Intro', [], null),
       ]);
       expect(allRoutes).toHaveLength(1);
       expect(tagsWithItems).toHaveLength(0);
     });
 
-    it('should add a group to parentTag.items instead of tagsWithItems when nested', () => {
-      const allRoutes: RouteItem[] = [];
-      const tagsWithItems: TagWithItems[] = [];
-      const parentTag: TagWithItems = { tag: makeRouteItem('/parent'), items: [] };
+    it('should add a nested group to its parent tag items instead of the top-level tags', () => {
+      const { tagsWithItems } = routesAndTags([
+        makeGroupItem('/parent', 'Parent', [
+          makeGroupItem('/parent/sub', 'Sub', [], makeGroupContent()),
+        ]),
+      ]);
 
-      collectRoutesRecursively({
-        apiItems: [makeGroupItem('/parent/sub', 'Sub', [], makeGroupContent())],
-        allRoutes,
-        tagsWithItems,
-        parentTag,
-      });
+      expect(tagsWithItems.map((t) => t.tag.path)).toEqual(['/parent']);
+      expect(tagsWithItems[0].items.map((r) => r.path)).toEqual(['/parent/sub']);
+    });
 
-      expect(tagsWithItems).toHaveLength(0);
-      expect(parentTag.items).toHaveLength(1);
-      expect(parentTag.items[0].path).toBe('/parent/sub');
+    it('should map an item under a sub-group to the sub-group tag', () => {
+      const index = buildApiDocsRouteIndex([
+        makeGroupItem('/parent', 'Parent', [
+          makeGroupItem('/parent/sub', 'Sub', [makeLinkItem('/parent/sub/op', 'Op')]),
+        ]),
+      ]);
+
+      expect(index.itemToParentTag.get('/parent/sub/op')?.tag.path).toBe('/parent/sub');
+      expect(index.itemToParentTag.get('/parent/sub')?.tag.path).toBe('/parent');
     });
 
     it('should recursively collect child link items into the group tag', () => {
@@ -160,7 +153,9 @@ describe('collectRoutesRecursively', () => {
         makeLinkItem('/pets/list', 'List Pets'),
         makeLinkItem('/pets/create', 'Create Pet'),
       ];
-      const { allRoutes, tagsWithItems } = runCollect([makeGroupItem('/pets', 'Pets', children)]);
+      const { allRoutes, tagsWithItems } = routesAndTags([
+        makeGroupItem('/pets', 'Pets', children),
+      ]);
 
       expect(allRoutes).toHaveLength(3);
       expect(tagsWithItems[0].items).toHaveLength(2);
@@ -175,32 +170,8 @@ describe('collectRoutesRecursively', () => {
         routeSlug: '/custom-slug/list',
         content: makeContent(),
       };
-      const { allRoutes } = runCollect([item]);
+      const { allRoutes } = routesAndTags([item]);
       expect(allRoutes[0].path).toBe('/custom-slug/list');
-    });
-
-    it('should decode uppercase %5C and lowercase %5c backslash encodings to the same literal backslash path', () => {
-      const itemWithUppercase: ApiItem = {
-        type: 'link',
-        link: '/menu/op%5Cname',
-        label: 'Op',
-        routeSlug: '/menu/op%5Cname',
-        content: makeContent(),
-      };
-      const itemWithLowercase: ApiItem = {
-        type: 'link',
-        link: '/menu/op%5cname',
-        label: 'Op',
-        routeSlug: '/menu/op%5cname',
-        content: makeContent(),
-      };
-
-      const { allRoutes: upper } = runCollect([itemWithUppercase]);
-      const { allRoutes: lower } = runCollect([itemWithLowercase]);
-
-      expect(upper[0].path).toBe('/menu/op\\name');
-      expect(lower[0].path).toBe('/menu/op\\name');
-      expect(upper[0].path).toBe(lower[0].path);
     });
 
     it('should decode other percent-encoded characters in routeSlug', () => {
@@ -211,40 +182,36 @@ describe('collectRoutesRecursively', () => {
         routeSlug: '/ops/caf%C3%A9',
         content: makeContent(),
       };
-      const { allRoutes } = runCollect([item]);
+      const { allRoutes } = routesAndTags([item]);
       expect(allRoutes[0].path).toBe('/ops/café');
     });
   });
 
   describe('group items without link', () => {
     it('should not add a route for a group without a link', () => {
-      const { allRoutes } = runCollect([makeGroupWithoutLink('Unlinkable Group')]);
+      const { allRoutes } = routesAndTags([makeGroupWithoutLink('Unlinkable Group')]);
       expect(allRoutes).toHaveLength(0);
     });
 
-    it('should pass child items through with the same parentTag', () => {
-      const allRoutes: RouteItem[] = [];
-      const tagsWithItems: TagWithItems[] = [];
-      const parentTag: TagWithItems = { tag: makeRouteItem('/parent'), items: [] };
-
-      collectRoutesRecursively({
-        apiItems: [
+    it('should pass child items through to the enclosing tag', () => {
+      const { allRoutes, tagsWithItems } = routesAndTags([
+        makeGroupItem('/parent', 'Parent', [
           makeGroupWithoutLink('Wrapper', [
             makeLinkItem('/parent/child-a', 'Child A'),
             makeLinkItem('/parent/child-b', 'Child B'),
           ]),
-        ],
-        allRoutes,
-        tagsWithItems,
-        parentTag,
-      });
+        ]),
+      ]);
 
-      expect(allRoutes).toHaveLength(2);
-      expect(parentTag.items.map((r) => r.path)).toEqual(['/parent/child-a', '/parent/child-b']);
+      expect(allRoutes).toHaveLength(3);
+      expect(tagsWithItems[0].items.map((r) => r.path)).toEqual([
+        '/parent/child-a',
+        '/parent/child-b',
+      ]);
     });
 
     it('should hoist top-level children of a linkless group into tagsWithItems', () => {
-      const { tagsWithItems } = runCollect([
+      const { tagsWithItems } = routesAndTags([
         makeGroupWithoutLink('Wrapper', [
           makeGroupItem('/dogs', 'Dogs'),
           makeGroupItem('/cats', 'Cats'),
@@ -256,13 +223,13 @@ describe('collectRoutesRecursively', () => {
 
   describe('separator items', () => {
     it('should ignore separators that have no items', () => {
-      const { allRoutes, tagsWithItems } = runCollect([makeSeparatorItem()]);
+      const { allRoutes, tagsWithItems } = routesAndTags([makeSeparatorItem()]);
       expect(allRoutes).toHaveLength(0);
       expect(tagsWithItems).toHaveLength(0);
     });
 
     it('should recursively process separator child items with the same parentTag', () => {
-      const { allRoutes, tagsWithItems } = runCollect([
+      const { allRoutes, tagsWithItems } = routesAndTags([
         makeSeparatorItem([makeGroupItem('/dogs', 'Dogs'), makeGroupItem('/cats', 'Cats')]),
       ]);
       expect(allRoutes).toHaveLength(2);
@@ -280,7 +247,7 @@ describe('collectRoutesRecursively', () => {
         ]),
       ];
 
-      const { allRoutes, tagsWithItems } = runCollect(items);
+      const { allRoutes, tagsWithItems } = routesAndTags(items);
 
       expect(allRoutes.map((r) => r.path)).toEqual([
         '/',
@@ -303,7 +270,7 @@ describe('collectRoutesRecursively', () => {
         makeGroupItem('/gamma', 'Gamma', []),
       ];
 
-      const { allRoutes, tagsWithItems } = runCollect(items);
+      const { allRoutes, tagsWithItems } = routesAndTags(items);
 
       expect(allRoutes.map((r) => r.path)).toEqual(['/', '/alpha', '/alpha/a1', '/beta', '/gamma']);
       expect(tagsWithItems.map((t) => t.tag.path)).toEqual(['/alpha', '/beta', '/gamma']);
@@ -311,20 +278,8 @@ describe('collectRoutesRecursively', () => {
   });
 
   describe('with items built from openapi-3-1.yaml', () => {
-    it('should produce routes for all navigable items', () => {
-      const { allRoutes, tagsWithItems } = runCollect(apiItems);
-
-      expect(allRoutes.length).toBeGreaterThan(0);
-      expect(tagsWithItems.length).toBeGreaterThan(0);
-
-      for (const route of allRoutes) {
-        expect(typeof route.path).toBe('string');
-        expect(route.path.length).toBeGreaterThan(0);
-      }
-    });
-
     it('should produce the expected top-level tags from openapi-3-1.yaml', () => {
-      const { tagsWithItems } = runCollect(apiItems);
+      const { tagsWithItems } = routesAndTags(apiItems);
       const tagPaths = tagsWithItems.map((t) => t.tag.path);
 
       expect(tagPaths).toContain('/menu');
@@ -335,7 +290,7 @@ describe('collectRoutesRecursively', () => {
     });
 
     it('should not include section groups (null content) in tagsWithItems', () => {
-      const { tagsWithItems } = runCollect(apiItems);
+      const { tagsWithItems } = routesAndTags(apiItems);
       const tagPaths = tagsWithItems.map((t) => t.tag.path);
 
       // Section groups (null content) must be excluded; no tag path should be a section path.
@@ -343,7 +298,7 @@ describe('collectRoutesRecursively', () => {
     });
 
     it('should associate child items with their parent tag', () => {
-      const { tagsWithItems } = runCollect(apiItems);
+      const { tagsWithItems } = routesAndTags(apiItems);
       const menuTag = tagsWithItems.find((t) => t.tag.path === '/menu');
 
       expect(menuTag).toBeDefined();
@@ -356,7 +311,7 @@ describe('collectRoutesRecursively', () => {
   });
 });
 
-describe('buildRouteIndex', () => {
+describe('buildApiDocsRouteIndex: lookup maps', () => {
   it('routes each tag whose name slugifies like another tag to its own operations', async () => {
     const document = {
       openapi: '3.1.0',
@@ -386,9 +341,7 @@ describe('buildRouteIndex', () => {
       options: { specType: 'openapi', downloadUrls: [], metadata: {} },
       markdownParser: markdocParser,
     });
-    const { allRoutes, tagsWithItems, allTagsWithItems } = runCollect(items);
-
-    const maps = buildRouteIndex(allRoutes, tagsWithItems, '/', allTagsWithItems);
+    const maps = buildApiDocsRouteIndex(items);
 
     expect(maps.tags.map((t) => [t.label, t.path])).toEqual([
       ['demo数据', '/demo'],
@@ -405,8 +358,8 @@ describe('buildRouteIndex', () => {
     );
   });
 
-  it('should return empty maps when called with empty arrays', () => {
-    const maps = buildRouteIndex([], [], '/');
+  it('should return an empty index for no items', () => {
+    const maps = buildApiDocsRouteIndex([]);
     expect(maps.allRoutes).toHaveLength(0);
     expect(maps.tagByPath.size).toBe(0);
     expect(maps.itemToParentTag.size).toBe(0);
@@ -415,105 +368,52 @@ describe('buildRouteIndex', () => {
     expect(maps.tags).toHaveLength(0);
   });
 
-  describe('tagByPath', () => {
-    it('should map each tag path to its TagWithItems entry', () => {
-      const petsTag = makeTagWithItems('/pets');
-      const ordersTag = makeTagWithItems('/orders');
-      const maps = buildRouteIndex([], [petsTag, ordersTag], '/');
-
-      expect(maps.tagByPath.get('/pets')).toBe(petsTag);
-      expect(maps.tagByPath.get('/orders')).toBe(ordersTag);
-    });
-  });
-
-  describe('itemToParentTag', () => {
-    it('should map each item path to its parent TagWithItems', () => {
-      const child1 = makeRouteItem('/pets/list');
-      const child2 = makeRouteItem('/pets/create');
-      const petsTag = makeTagWithItems('/pets', [child1, child2]);
-      const maps = buildRouteIndex([], [petsTag], '/');
-
-      expect(maps.itemToParentTag.get('/pets/list')).toBe(petsTag);
-      expect(maps.itemToParentTag.get('/pets/create')).toBe(petsTag);
-    });
-
-    it('should map items from multiple tags independently', () => {
-      const petItem = makeRouteItem('/pets/list');
-      const orderItem = makeRouteItem('/orders/list');
-      const petsTag = makeTagWithItems('/pets', [petItem]);
-      const ordersTag = makeTagWithItems('/orders', [orderItem]);
-      const maps = buildRouteIndex([], [petsTag, ordersTag], '/');
-
-      expect(maps.itemToParentTag.get('/pets/list')).toBe(petsTag);
-      expect(maps.itemToParentTag.get('/orders/list')).toBe(ordersTag);
-    });
-  });
-
   describe('routeIndexByPath', () => {
     it('should map each route path to its index in allRoutes', () => {
-      const routes = [makeRouteItem('/'), makeRouteItem('/pets'), makeRouteItem('/orders')];
-      const maps = buildRouteIndex(routes, [], '/');
+      const maps = buildApiDocsRouteIndex([
+        makeLinkItem('/', 'Overview'),
+        makeLinkItem('/pets', 'Pets'),
+        makeLinkItem('/orders', 'Orders'),
+      ]);
 
       expect(maps.routeIndexByPath.get('/')).toBe(0);
       expect(maps.routeIndexByPath.get('/pets')).toBe(1);
       expect(maps.routeIndexByPath.get('/orders')).toBe(2);
+      expect(maps.routeIndexByPath.size).toBe(3);
     });
 
-    it('should also index decoded versions of percent-encoded paths', () => {
-      const encoded = '/pets/%C3%A9l%C3%A8ve';
-      const decoded = '/pets/élève';
-      const route = makeRouteItem(encoded, 'Eleve');
-      const maps = buildRouteIndex([route], [], '/');
+    it('should also index the decoded form of a path that is still percent-encoded', () => {
+      const maps = buildApiDocsRouteIndex([makeLinkItem('/pets/%25C3%25A9l%25C3%25A8ve', 'Eleve')]);
 
-      expect(maps.routeIndexByPath.get(encoded)).toBe(0);
-      expect(maps.routeIndexByPath.get(decoded)).toBe(0);
-    });
-
-    it('should store exactly one entry for a plain path with a non-matching basePath', () => {
-      const route = makeRouteItem('/pets/simple');
-      const maps = buildRouteIndex([route], [], '/other');
-
-      expect(maps.routeIndexByPath.get('/pets/simple')).toBe(0);
-      expect(maps.routeIndexByPath.size).toBe(1);
-    });
-
-    it('indexes routes under their full path regardless of basePath', () => {
-      const route = makeRouteItem('/docs/pets', 'Pets');
-      const maps = buildRouteIndex([route], [], '/docs');
-
-      expect(maps.routeIndexByPath.get('/docs/pets')).toBe(0);
-    });
-
-    it('should find a route that contains a literal backslash in its path', () => {
-      const route = makeRouteItem('/menu/op\\name', 'Op');
-      const maps = buildRouteIndex([route], [], '/');
-
-      expect(maps.routeIndexByPath.get('/menu/op\\name')).toBe(0);
+      expect(maps.routeIndexByPath.get('/pets/%c3%a9l%c3%a8ve')).toBe(0);
+      expect(maps.routeIndexByPath.get('/pets/élève')).toBe(0);
     });
   });
 
-  describe('rootPage and tags', () => {
-    it('should set rootPage to the first element of allRoutes', () => {
-      const routes = [makeRouteItem('/'), makeRouteItem('/pets')];
-      const maps = buildRouteIndex(routes, [], '/');
-      expect(maps.rootPage).toBe(routes[0]);
+  it('keeps the deprecated collect-and-build pair equal to the one call', () => {
+    const items: ApiItem[] = [
+      makeLinkItem('/', 'Overview'),
+      makeGroupItem('/pets', 'Pets', [
+        makeGroupItem('/pets/sub', 'Sub', [makeLinkItem('/pets/sub/op', 'Op')]),
+      ]),
+    ];
+    const allRoutes: RouteItem[] = [];
+    const tagsWithItems: TagWithItems[] = [];
+    const allTagsWithItems: TagWithItems[] = [];
+    collectRoutesRecursively({
+      apiItems: items,
+      allRoutes,
+      tagsWithItems,
+      parentTag: null,
+      allTagsWithItems,
     });
 
-    it('should set rootPage to undefined when allRoutes is empty', () => {
-      const maps = buildRouteIndex([], [], '/');
-      expect(maps.rootPage).toBeUndefined();
-    });
-
-    it('should expose tags as an ordered array of tag RouteItems', () => {
-      const alpha = makeTagWithItems('/alpha');
-      const beta = makeTagWithItems('/beta');
-      const maps = buildRouteIndex([], [alpha, beta], '/');
-
-      expect(maps.tags).toEqual([alpha.tag, beta.tag]);
-    });
+    expect(buildRouteIndex(allRoutes, tagsWithItems, '/', allTagsWithItems)).toEqual(
+      buildApiDocsRouteIndex(items),
+    );
   });
 
-  describe('integration: collectRoutesRecursively → buildRouteIndex', () => {
+  describe('integration', () => {
     it('should build consistent maps from a realistic item tree', () => {
       const items: ApiItem[] = [
         makeLinkItem('/', 'Overview'),
@@ -524,10 +424,7 @@ describe('buildRouteIndex', () => {
         makeGroupItem('/orders', 'Orders', [makeLinkItem('/orders/list', 'List Orders')]),
       ];
 
-      const allRoutes: RouteItem[] = [];
-      const tagsWithItems: TagWithItems[] = [];
-      collectRoutesRecursively({ apiItems: items, allRoutes, tagsWithItems, parentTag: null });
-      const maps = buildRouteIndex(allRoutes, tagsWithItems, '/');
+      const maps = buildApiDocsRouteIndex(items);
 
       expect(maps.rootPage?.path).toBe('/');
       expect(maps.tags.map((t) => t.path)).toEqual(['/pets', '/orders']);
@@ -554,55 +451,39 @@ describe('buildRouteIndex', () => {
         content: makeContent(),
       };
 
-      const { allRoutes: upper, tagsWithItems: twi1 } = runCollect([itemWithUppercase]);
-      const { allRoutes: lower, tagsWithItems: twi2 } = runCollect([itemWithLowercase]);
-
-      expect(upper[0].path).toBe('/menu/op\\with-backslash');
-      expect(lower[0].path).toBe('/menu/op\\with-backslash');
-
-      expect(
-        buildRouteIndex(upper, twi1, '/').routeIndexByPath.get('/menu/op\\with-backslash'),
-      ).toBe(0);
-      expect(
-        buildRouteIndex(lower, twi2, '/').routeIndexByPath.get('/menu/op\\with-backslash'),
-      ).toBe(0);
+      for (const item of [itemWithUppercase, itemWithLowercase]) {
+        const maps = buildApiDocsRouteIndex([item]);
+        expect(maps.allRoutes[0].path).toBe('/menu/op\\with-backslash');
+        expect(maps.routeIndexByPath.get('/menu/op\\with-backslash')).toBe(0);
+      }
     });
 
     it('should build correct maps from items generated from openapi-3-1.yaml', () => {
-      const allRoutes: RouteItem[] = [];
-      const tagsWithItems: TagWithItems[] = [];
-      collectRoutesRecursively({
-        apiItems,
-        allRoutes,
-        tagsWithItems,
-        parentTag: null,
-      });
-      const maps = buildRouteIndex(allRoutes, tagsWithItems, '/');
+      const maps = buildApiDocsRouteIndex(apiItems);
 
       expect(maps.rootPage?.path).toBe('/');
-      expect(maps.allRoutes).toBe(allRoutes);
-      expect(maps.tags).toHaveLength(tagsWithItems.length);
+      expect(maps.tags.length).toBeGreaterThan(0);
 
-      for (const tagData of tagsWithItems) {
-        expect(maps.tagByPath.get(tagData.tag.path)).toBe(tagData);
-      }
-
-      for (const tagData of tagsWithItems) {
-        for (const item of tagData.items) {
-          expect(maps.itemToParentTag.get(item.path)).toBeDefined();
+      for (const tag of maps.tags) {
+        const tagData = maps.tagByPath.get(tag.path);
+        expect(tagData?.tag).toBe(tag);
+        for (const item of tagData?.items ?? []) {
+          expect(maps.itemToParentTag.get(item.path)).toBe(tagData);
         }
       }
-      for (let i = 0; i < allRoutes.length; i++) {
-        expect(maps.routeIndexByPath.get(allRoutes[i].path)).toBe(i);
-      }
+      maps.allRoutes.forEach((route, i) => {
+        expect(maps.routeIndexByPath.get(route.path)).toBe(i);
+      });
     });
   });
 });
 
 describe('resolveRouteByPathname', () => {
-  const root = makeRouteItem('/docs/dev-docs/api');
-  const op = makeRouteItem('/docs/dev-docs/api/operations/get-store');
-  const routeIndex = buildRouteIndex([root, op], [], '/docs/dev-docs/api');
+  const routeIndex = buildApiDocsRouteIndex([
+    makeLinkItem('/docs/dev-docs/api', 'API'),
+    makeLinkItem('/docs/dev-docs/api/operations/get-store', 'Get store'),
+  ]);
+  const [root, op] = routeIndex.allRoutes;
 
   it('matches an exact route path', () => {
     expect(resolveRouteByPathname(routeIndex, '/docs/dev-docs/api/operations/get-store')).toBe(op);
@@ -637,9 +518,11 @@ describe('resolveRouteByPathname', () => {
   });
 
   it('prefers an exact route that ends with a slash', () => {
-    const slashRoot = makeRouteItem('/docs/');
-    const index = buildRouteIndex([slashRoot, makeRouteItem('/docs')], [], '/docs/');
-    expect(resolveRouteByPathname(index, '/docs/')).toBe(slashRoot);
+    const index = buildApiDocsRouteIndex([
+      makeLinkItem('/docs/', 'Docs'),
+      makeLinkItem('/docs', 'Docs'),
+    ]);
+    expect(resolveRouteByPathname(index, '/docs/')).toBe(index.allRoutes[0]);
   });
 
   it('returns undefined for an unknown path with a trailing slash', () => {
@@ -648,10 +531,7 @@ describe('resolveRouteByPathname', () => {
 });
 
 describe('buildTopLevelEntries', () => {
-  function indexFromItems(items: ApiItem[]) {
-    const { allRoutes, tagsWithItems, allTagsWithItems } = runCollect(items);
-    return buildRouteIndex(allRoutes, tagsWithItems, '/', allTagsWithItems);
-  }
+  const indexFromItems = buildApiDocsRouteIndex;
 
   it('promotes each top-level tag to an entry and skips its items (they render inside it)', () => {
     const index = indexFromItems([
@@ -737,10 +617,7 @@ describe('buildTopLevelEntries', () => {
 });
 
 describe('buildEagerSlugs', () => {
-  function indexFromItems(items: ApiItem[]) {
-    const { allRoutes, tagsWithItems, allTagsWithItems } = runCollect(items);
-    return buildRouteIndex(allRoutes, tagsWithItems, '/', allTagsWithItems);
-  }
+  const indexFromItems = buildApiDocsRouteIndex;
 
   it('returns an empty set when there is no active route', () => {
     const index = indexFromItems([makeLinkItem('/', 'Overview')]);

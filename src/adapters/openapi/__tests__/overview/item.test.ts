@@ -13,7 +13,8 @@ import { buildOverviewContent } from '../../items/overview/content.js';
 import { buildOverviewItems } from '../../items/overview/item.js';
 import { openApiContext } from '../../buildContext.js';
 import { normalizeOptions } from '../../../../options/normalizeOptions.js';
-import { createStoreContext, toRecord } from '../../../helpers.js';
+import { toRecord } from '../../../helpers.js';
+import { createOpenApiStoreContext } from '../../resolver.js';
 
 const mockedOverviewContent = {
   contentType: 'overview' as const,
@@ -22,12 +23,12 @@ const mockedOverviewContent = {
 };
 
 vi.mock('../../items/overview/content.js', async (importOriginal) => ({
-  ...((await importOriginal()) as Record<string, unknown>),
+  ...(await importOriginal<Record<string, unknown>>()),
   buildOverviewContent: vi.fn(() => mockedOverviewContent),
 }));
 
 vi.mock('../../../utils/markdoc.js', async (importOriginal) => ({
-  ...((await importOriginal()) as Record<string, unknown>),
+  ...(await importOriginal<Record<string, unknown>>()),
   extractContentUntilFirstHeading: vi.fn(() => undefined),
   collectMarkdownSections: vi.fn(() => ({ sectionItems: [], sectionChildren: [] })),
 }));
@@ -39,7 +40,7 @@ const mockDoc: OpenAPIDefinition = {
 };
 
 const baseContext: BuildContext = {
-  storeCtx: createStoreContext(toRecord(mockDoc)),
+  storeCtx: createOpenApiStoreContext(toRecord(mockDoc)),
   document: mockDoc,
   options: normalizeOptions({
     specType: 'openapi',
@@ -51,6 +52,7 @@ const baseContext: BuildContext = {
   languages: [],
   tagsMap: new Map(),
   collectedTagOrder: [],
+  schemaNamesByTag: new Map(),
   badgeTags: [],
   processContent: true,
 };

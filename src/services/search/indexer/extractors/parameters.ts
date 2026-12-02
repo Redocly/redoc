@@ -1,6 +1,5 @@
 import { hasRbacScope } from '../../../../adapters/rbac.js';
 
-import type { Node } from '@redocly/markdoc';
 import type { Extractor } from './context.js';
 
 import { buildFieldDeepLink } from '../deep-links.js';
@@ -30,12 +29,12 @@ export const parametersExtractor: Extractor = {
         ctx,
         makeParam({
           name: p.name,
-          description: describe(ctx, p.description as string | Node | Node[] | undefined),
+          description: describe(ctx, p.description),
           place: scopedPlace(parameterPlaceOf(node.variant), ctx.scope.callbackId),
           type: ctx.walker.resolveParameterType(p.schemaId),
           required: p.required ?? false,
           deepLink: buildFieldDeepLink({
-            slug: ctx.slug,
+            link: ctx.link,
             type: 'request',
             in: resolveParameterIn(node.variant),
             fieldPath: [p.name],

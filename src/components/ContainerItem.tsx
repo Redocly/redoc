@@ -15,12 +15,12 @@ function ContainerItemComponent({
   itemPath?: string;
   sectionId?: string;
 }): ReactElement {
-  const { panels } = node;
+  const { panels, fullWidth } = node;
   // oxlint-disable-next-line prefer-const -- CE strips the reassignment below.
   let children = node.children;
 
   return (
-    <ContentWrapper panels={panels} sectionId={sectionId}>
+    <ContentWrapper panels={panels} fullWidth={fullWidth} sectionId={sectionId}>
       {children?.map((child, index) => (
         <ComponentMapper
           type={child.nodeType}

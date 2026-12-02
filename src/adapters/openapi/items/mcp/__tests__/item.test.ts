@@ -10,7 +10,8 @@ import { markdocParser } from '../../../../../components/markdoc/markdocParser.j
 import { addMcpItems } from '../item.js';
 import { openApiContext } from '../../../buildContext.js';
 import { createBuildContext } from '../../../build/context.js';
-import { createStoreContext, toRecord } from '../../../../helpers.js';
+import { toRecord } from '../../../../helpers.js';
+import { createOpenApiStoreContext } from '../../../resolver.js';
 
 function hasHttpVerb(item: ApiItem): item is ApiItem & { httpVerb: string } {
   return 'httpVerb' in item && typeof item.httpVerb === 'string';
@@ -31,7 +32,7 @@ function makeDocument(xMcp: OpenAPIDefinition['x-mcp']): OpenAPIDefinition {
     info: { title: 'Test', version: '1' },
     paths: {},
     'x-mcp': xMcp,
-  } as OpenAPIDefinition;
+  };
 }
 
 describe('addMcpItems (unit)', () => {
@@ -48,7 +49,7 @@ describe('addMcpItems (unit)', () => {
       prompts: [],
     });
 
-    const storeCtx = createStoreContext(toRecord(document));
+    const storeCtx = createOpenApiStoreContext(toRecord(document));
     const context = createBuildContext({
       document,
       options: defaultOptions,
@@ -84,7 +85,7 @@ describe('addMcpItems (unit)', () => {
       prompts: [],
     });
 
-    const storeCtx = createStoreContext(toRecord(document));
+    const storeCtx = createOpenApiStoreContext(toRecord(document));
     const context = createBuildContext({
       document,
       options: defaultOptions,
@@ -113,7 +114,7 @@ describe('addMcpItems (unit)', () => {
       prompts: [],
     });
 
-    const storeCtx = createStoreContext(toRecord(document));
+    const storeCtx = createOpenApiStoreContext(toRecord(document));
     const context = createBuildContext({
       document,
       options: defaultOptions,
@@ -148,7 +149,7 @@ describe('addMcpItems (unit)', () => {
       prompts: [{ name: 'greet', description: 'Greets user', arguments: [] }],
     });
 
-    const storeCtx = createStoreContext(toRecord(document));
+    const storeCtx = createOpenApiStoreContext(toRecord(document));
     const context = createBuildContext({
       document,
       options: defaultOptions,
@@ -180,7 +181,7 @@ describe('addMcpItems (unit)', () => {
       prompts: [],
     });
 
-    const storeCtx = createStoreContext(toRecord(document));
+    const storeCtx = createOpenApiStoreContext(toRecord(document));
     const context = createBuildContext({
       document,
       options: defaultOptions,
@@ -201,9 +202,9 @@ describe('addMcpItems (unit)', () => {
       openapi: '3.1.0',
       info: { title: 'Test', version: '1' },
       paths: {},
-    } as OpenAPIDefinition;
+    };
 
-    const storeCtx = createStoreContext(toRecord(document));
+    const storeCtx = createOpenApiStoreContext(toRecord(document));
     const context = createBuildContext({
       document,
       options: defaultOptions,
@@ -363,7 +364,7 @@ describe('buildOpenApiItems with x-mcp (integration)', () => {
         resources: [],
         prompts: [],
       },
-    } as OpenAPIDefinition;
+    };
 
     const { items } = await processOpenApiDocument({
       type: 'openapi',
@@ -407,7 +408,7 @@ describe('buildOpenApiItems with x-mcp (integration)', () => {
         resources: [{ name: 'readme', uri: 'docs://readme', mimeType: 'text/plain' }],
         prompts: [],
       },
-    } as OpenAPIDefinition;
+    };
 
     const { items } = await processOpenApiDocument({
       type: 'openapi',

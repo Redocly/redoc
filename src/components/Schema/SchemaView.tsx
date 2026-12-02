@@ -14,6 +14,7 @@ import { useSchemaDocument } from './hooks/useSchemaDocument.js';
 import { buildSchemaFieldSuffix } from './hooks/useSchemaFieldDeepLink.js';
 import { PropertyRenderer, printsOwnDescription } from './views/PropertyRenderer.js';
 import { SchemaDescription } from './SchemaDescription.js';
+import { SchemaExternalDocs } from './SchemaExternalDocs.js';
 import { processSchema } from '../../services/schema/index.js';
 import { DeepLinkSectionContext } from '../../hooks/useDeepLinkSection.js';
 import { useExpandableSection } from '../../hooks/useExpandableSection.js';
@@ -81,7 +82,12 @@ function SchemaViewComponent({
 
   return (
     <>
-      {printsOwnDescription(property) ? null : <SchemaDescription value={property.description} />}
+      {printsOwnDescription(property) ? null : (
+        <>
+          <SchemaDescription value={property.description} />
+          <SchemaExternalDocs externalDocs={property.externalDocs} />
+        </>
+      )}
       <PropertyRenderer
         property={property}
         level={level}

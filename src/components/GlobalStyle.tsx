@@ -21,13 +21,12 @@ type StylisElement = {
 
 const ROOT = `.${REDOC_ROOT_CLASS}`;
 const DARK_ROOT = `${ROOT}.${DEFAULT_COLOR_MODES.DARK}`;
-const BODY_MENU = `body > :has(> [data-component-name='Dropdown/DropdownMenu'])`;
 const LIGHT_TOKENS = ':where(:root)';
 const DARK_TOKENS = `:where(:root:has(${DARK_ROOT}))`;
 
 const DESCENDANT_SCOPES: [string, string][] = [
-  [`${LIGHT_TOKENS} `, `:is(${ROOT}, :where(${BODY_MENU})) `],
-  [`${DARK_TOKENS} `, `:is(${DARK_ROOT}, :where(:root:has(${DARK_ROOT}) ${BODY_MENU})) `],
+  [`${LIGHT_TOKENS} `, `${ROOT} `],
+  [`${DARK_TOKENS} `, `${DARK_ROOT} `],
 ];
 
 function scopeSelector(selector: string): string {
@@ -49,7 +48,10 @@ function scopeTokenRules(element: StylisElement): void {
   }
 }
 
-const STYLIS_PLUGINS = [scopeTokenRules];
+// Host minifiers can inline the function anonymously; styled-components throws for an unnamed plugin.
+const STYLIS_PLUGINS = [
+  Object.defineProperty(scopeTokenRules, 'name', { value: 'redoc-scope-token-rules' }),
+];
 
 const ScopedStyle = createGlobalStyle`
   ${LIGHT_TOKENS} {
@@ -66,12 +68,7 @@ const ScopedStyle = createGlobalStyle`
     font-family: var(--font-family-base);
   }
 
-  :where(${BODY_MENU}) {
-    color: var(--text-color-primary);
-    font-family: var(--font-family-base);
-  }
-
-  ${DARK_ROOT}, :where(:root:has(${DARK_ROOT}) ${BODY_MENU}) {
+  ${DARK_ROOT} {
     color-scheme: dark;
   }
 
@@ -79,7 +76,7 @@ const ScopedStyle = createGlobalStyle`
     display: none;
   }
 
-  :where(${ROOT}, ${BODY_MENU}) button {
+  :where(${ROOT}) button {
     font-family: var(--font-family-base);
     font-size: var(--font-size-base);
     font-weight: var(--font-weight-regular);

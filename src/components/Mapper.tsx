@@ -1,4 +1,4 @@
-import { memo, type FC, type ReactElement } from 'react';
+import { memo, type ComponentType, type ReactElement } from 'react';
 import { useAtomValue } from 'jotai';
 
 import type { ContentType, NodeTypes } from '../types/common.js';
@@ -7,7 +7,6 @@ import type {
   ContentNode,
   ContainerNode,
   HeaderNode,
-  ItemContentNode,
   OverviewSectionWrapperNode,
 } from '../types/content.js';
 
@@ -32,10 +31,47 @@ import { ExternalDocsItem } from './ExternalDocsItem.js';
 import { ChannelAddressItem } from './ChannelAddressItem.js';
 import { MessageLinksItem } from './MessageLinksItem.js';
 
-const ContentTypeMapper: Record<ContentType, FC<unknown>> = {
-  [contentType.OVERVIEW]: OverviewPage as FC<unknown>,
-  [contentType.GROUP]: GroupPage as FC<unknown>,
-  [contentType.ITEM]: ItemPage as FC<unknown>,
+export type ContentPageProps = {
+  content: ApiItemContent;
+  itemPath: string;
+  sectionId?: string;
+};
+export type ContentNodeProps = {
+  node: ContentNode;
+  parentNode?: ContentNode;
+  itemPath?: string;
+  sectionId?: string;
+};
+
+type BoundaryNodeType = Exclude<
+  NodeTypes,
+  typeof nodeTypes.HEADER | typeof nodeTypes.CONTAINER | typeof nodeTypes.OVERVIEW_SECTION_WRAPPER
+>;
+
+type NodeComponentByType = {
+  [K in BoundaryNodeType]: ComponentType<
+    Omit<ContentNodeProps, 'node'> & { node: Extract<ContentNode, { nodeType: K }> }
+  >;
+};
+
+const PAGE_COMPONENT_BY_TYPE: Record<ContentType, ComponentType<ContentPageProps>> = {
+  [contentType.OVERVIEW]: OverviewPage,
+  [contentType.GROUP]: GroupPage,
+  [contentType.ITEM]: ItemPage,
+};
+
+const NODE_COMPONENT_BY_TYPE: NodeComponentByType = {
+  [nodeTypes.EMPTY_MESSAGE]: EmptyMessageItem,
+  [nodeTypes.ITEM]: ItemContentRenderer,
+  [nodeTypes.SECURITY]: SecuritySection,
+  [nodeTypes.SECURITY_REFS]: SecuritySection,
+  [nodeTypes.MARKDOC]: MarkdownItem,
+  [nodeTypes.ADMONITION]: AdmonitionItem,
+  [nodeTypes.EXTERNAL_DOCS]: ExternalDocsItem,
+  [nodeTypes.CHANNEL_ADDRESS]: ChannelAddressItem,
+  [nodeTypes.MESSAGE_LINKS]: MessageLinksItem,
+  [nodeTypes.INFO_METADATA]: InfoMetadataItem,
+  [nodeTypes.EXTENSIONS]: ExtensionsItem,
 };
 
 /** Renders overview sections; lives in this module to avoid Mapper ↔ OverviewSectionWrapper circular imports. */
@@ -67,40 +103,6 @@ const OverviewSectionWrapperView = memo(function OverviewSectionWrapperView({
   );
 });
 
-const NodeTypeMapper: Record<NodeTypes, FC<unknown>> = {
-  [nodeTypes.CONTAINER]: ContainerItem as FC<unknown>,
-  [nodeTypes.OVERVIEW_SECTION_WRAPPER]: OverviewSectionWrapperView as FC<unknown>,
-  [nodeTypes.HEADER]: HeaderItem as FC<unknown>,
-  [nodeTypes.EMPTY_MESSAGE]: EmptyMessageItem as unknown as FC<unknown>,
-  [nodeTypes.ITEM]: ItemContentRenderer as FC<unknown>,
-  [nodeTypes.SECURITY]: SecuritySection as FC<unknown>,
-  [nodeTypes.MARKDOC]: MarkdownItem as unknown as FC<unknown>,
-  [nodeTypes.ADMONITION]: AdmonitionItem as unknown as FC<unknown>,
-  [nodeTypes.EXTERNAL_DOCS]: ExternalDocsItem as unknown as FC<unknown>,
-  [nodeTypes.CHANNEL_ADDRESS]: ChannelAddressItem as unknown as FC<unknown>,
-  [nodeTypes.MESSAGE_LINKS]: MessageLinksItem as unknown as FC<unknown>,
-  [nodeTypes.INFO_METADATA]: InfoMetadataItem as unknown as FC<unknown>,
-  [nodeTypes.EXTENSIONS]: ExtensionsItem as FC<unknown>,
-};
-
-const Mapper = {
-  ...ContentTypeMapper,
-  ...NodeTypeMapper,
-} as Record<ContentType | NodeTypes, FC<unknown>>;
-
-export type ContentPageProps = {
-  content: ApiItemContent;
-  itemPath: string;
-  sectionId?: string;
-};
-export type ContentNodeProps = {
-  node: ContentNode;
-  parentNode?: ContentNode;
-  slot?: ReactElement;
-  itemPath?: string;
-  sectionId?: string;
-};
-
 export function ComponentMapper(
   props: { type: ContentType; sectionId?: string } & ContentPageProps,
 ): ReactElement;
@@ -111,45 +113,32 @@ export function ComponentMapper(
     | ({ type: ContentType; sectionId?: string } & ContentPageProps)
     | ({ type: NodeTypes } & ContentNodeProps),
 ): ReactElement {
-  const { type, ...rest } = props;
-
-  if (type === nodeTypes.HEADER) {
-    const { node, parentNode, itemPath = '' } = rest as ContentNodeProps;
-    return <HeaderItem node={node as HeaderNode} path={itemPath} parentNode={parentNode} />;
-  }
-
-  const isContentPage =
-    type === contentType.GROUP || type === contentType.ITEM || type === contentType.OVERVIEW;
-
-  if (isContentPage) {
-    const { content, itemPath, sectionId } = rest as ContentPageProps & {
-      sectionId?: string;
-    };
-    const PageComponent = Mapper[type] as FC<ContentPageProps>;
+  if ('content' in props) {
+    const { type, content, itemPath, sectionId } = props;
+    const PageComponent = PAGE_COMPONENT_BY_TYPE[type];
     return <PageComponent content={content} itemPath={itemPath} sectionId={sectionId} />;
   }
 
+  const { type, node, parentNode, itemPath, sectionId } = props;
+
+  if (type === nodeTypes.HEADER) {
+    return <HeaderItem node={node as HeaderNode} path={itemPath ?? ''} parentNode={parentNode} />;
+  }
+
   if (type === nodeTypes.OVERVIEW_SECTION_WRAPPER) {
-    const { node, itemPath } = rest as ContentNodeProps;
     return (
       <OverviewSectionWrapperView node={node as OverviewSectionWrapperNode} itemPath={itemPath} />
     );
   }
 
   if (type === nodeTypes.CONTAINER) {
-    const { node, itemPath, sectionId } = rest as ContentNodeProps;
     return <ContainerItem node={node as ContainerNode} itemPath={itemPath} sectionId={sectionId} />;
   }
 
-  const { itemPath, sectionId: _s, ...nodeOnly } = rest as ContentNodeProps;
-  const Component = Mapper[type] as FC<ContentNodeProps>;
+  const Component = NODE_COMPONENT_BY_TYPE[type] as ComponentType<ContentNodeProps>;
   return (
     <ErrorBoundary scope="node">
-      {type === nodeTypes.ITEM ? (
-        <ItemContentRenderer node={nodeOnly.node as ItemContentNode} />
-      ) : (
-        <Component {...nodeOnly} itemPath={itemPath} />
-      )}
+      <Component node={node} parentNode={parentNode} itemPath={itemPath} />
     </ErrorBoundary>
   );
 }

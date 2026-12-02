@@ -116,6 +116,26 @@ test.describe('Scroll-spy URL sync', () => {
     await expect(page).toHaveURL(/\/menu\/schemas\/[a-z]/);
   });
 
+  test('a short last section is active again when the user scrolls back to the end of the page', async ({
+    page,
+  }) => {
+    await apiDocs.open('/menu/user/logoutuser');
+    await apiDocs.waitForScrollIdle();
+
+    await page.mouse.move(700, 400);
+    await page.mouse.wheel(0, -600);
+    await expect(page).not.toHaveURL(/logoutuser/);
+
+    await page.mouse.wheel(0, 4000);
+
+    await expect(page).toHaveURL(/\/menu\/user\/logoutuser$/);
+    await expect(
+      page
+        .locator('[data-testid="menu-item-label"]')
+        .filter({ hasText: 'Logs out current logged in user session' }),
+    ).toHaveAttribute('data-active', 'true');
+  });
+
   test('scrolling up into the first section keeps the scroll position (no jump to the top)', async ({
     page,
   }) => {

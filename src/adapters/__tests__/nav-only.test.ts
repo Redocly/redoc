@@ -121,7 +121,7 @@ describe('Nav-only adapter mode (processContent: false)', () => {
   });
 
   describe('GraphQL', () => {
-    it('preserves navigation structure but sets content to null on every item', () => {
+    it('preserves navigation structure, including description sections, without content', () => {
       const document = parseGraphQL(readFixture('graphql/schema.graphql'));
       const options = {
         ...normalizeOptions({
@@ -130,7 +130,7 @@ describe('Nav-only adapter mode (processContent: false)', () => {
           metadata: {},
           info: {
             title: 'Test GraphQL Schema',
-            description: 'A test description',
+            description: 'A test description\n\n## Authentication\n\n## Rate limits',
             version: '1.0.0',
           },
         }),
@@ -152,15 +152,16 @@ describe('Nav-only adapter mode (processContent: false)', () => {
       });
 
       expect(navRun.items.length).toBeGreaterThan(0);
-      expectAllContentNull(navRun.items);
+      expectNavOnlyContentNull(navRun.items);
 
-      const fullLabels = collectAllItems(fullRun.items)
-        .filter((i) => i.type === 'group')
-        .map((i) => i.label);
-      const navLabels = collectAllItems(navRun.items)
-        .filter((i) => i.type === 'group')
-        .map((i) => i.label);
-      expect(navLabels).toEqual(fullLabels);
+      const navShape = (items: ApiItem[]) =>
+        collectAllItems(items)
+          .filter((i) => i.type === 'link' || i.type === 'group')
+          .map((i) => ({ type: i.type, label: i.label, link: i.link }));
+      expect(navShape(navRun.items)).toEqual(navShape(fullRun.items));
+      expect(navShape(navRun.items).map((i) => i.label)).toEqual(
+        expect.arrayContaining(['Authentication', 'Rate limits']),
+      );
     });
 
     it('does not populate the store in nav-only mode', () => {

@@ -4,6 +4,8 @@ import { loadRedoc, type RedocRoot } from './redoc';
 
 type RedocStandaloneProps = {
   spec: string | object;
+  /** The URL of the download link, when it differs from `spec`. */
+  downloadUrl?: string;
   basePath: string;
   onSettled?: () => void;
 };
@@ -11,7 +13,12 @@ type RedocStandaloneProps = {
 const scrollYOffset = () =>
   document.querySelector('nav.demo-nav')?.getBoundingClientRect().height ?? 0;
 
-export default function RedocStandalone({ spec, basePath, onSettled }: RedocStandaloneProps) {
+export default function RedocStandalone({
+  spec,
+  downloadUrl,
+  basePath,
+  onSettled,
+}: RedocStandaloneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const onSettledRef = useRef(onSettled);
 
@@ -42,7 +49,14 @@ export default function RedocStandalone({ spec, basePath, onSettled }: RedocStan
         if (abort.signal.aborted) return;
         root = redoc.init(
           spec,
-          { router: 'history', basePath, sanitize: true, hideLoading: true, scrollYOffset },
+          {
+            router: 'history',
+            basePath,
+            sanitize: true,
+            hideLoading: true,
+            scrollYOffset,
+            ...(downloadUrl ? { downloadUrls: [downloadUrl] } : {}),
+          },
           container,
         );
       })
@@ -59,7 +73,7 @@ export default function RedocStandalone({ spec, basePath, onSettled }: RedocStan
       root?.unmount();
       if (container.parentNode === host) host.removeChild(container);
     };
-  }, [spec, basePath]);
+  }, [spec, downloadUrl, basePath]);
 
   return <div ref={hostRef} />;
 }

@@ -10,8 +10,10 @@ import {
   normalizeDownloadUrls,
   normalizeIgnoreNamedSchemas,
   normalizeLayout,
+  normalizeNavigation,
   normalizePath,
   normalizeScrollYOffset,
+  normalizeServers,
   normalizeShowExtensions,
 } from './helpers.js';
 import {
@@ -50,6 +52,7 @@ export function normalizeOptions(rawOptions: RawApiDocsOptions): ApiDocsOptions 
       options.maxDisplayedEnumValues,
       DEFAULT_MAX_DISPLAYED_ENUM_VALUES,
     ),
+    servers: normalizeServers(options.servers),
     onlyRequiredInSamples: argValueToBoolean(options.onlyRequiredInSamples, false),
     [WindowReferenceOptions.ON_DEEP_LINK_CLICK]: options.onDeepLinkClick ?? null,
     basePath: configuredBasePath ? normalizePath(configuredBasePath) : DEFAULT_ROUTING_BASE_PATH,
@@ -86,5 +89,6 @@ export function normalizeOptions(rawOptions: RawApiDocsOptions): ApiDocsOptions 
     markdown: options.markdown,
     apiLogo: options.apiLogo,
     protocol: options.protocol,
+    navigation: normalizeNavigation(options.navigation),
   };
 }

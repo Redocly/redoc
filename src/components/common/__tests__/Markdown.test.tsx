@@ -69,15 +69,24 @@ it.each([
   expect(container).toBeEmptyDOMElement();
 });
 
-it('passes a parsed Markdoc tree through unchanged', () => {
-  const ast = { $$mdtype: 'Node', type: 'document', children: [] };
+it.each([
+  ['a parsed Markdoc tree', { $$mdtype: 'Node', type: 'document', children: [] }],
+  [
+    'a transformed tree with text between its tags',
+    [
+      { $$mdtype: 'Tag', name: 'ul', attributes: {}, children: [] },
+      'Text between two blocks.',
+      { $$mdtype: 'Tag', name: 'div', attributes: {}, children: [] },
+    ],
+  ],
+])('passes %s through unchanged', (_, source) => {
   const adapter: MarkdownAdapter = { parse: vi.fn((value) => value), render: vi.fn(() => null) };
 
   render(
     <MarkdownAdapterProvider value={adapter}>
-      <Markdown source={ast} />
+      <Markdown source={source} />
     </MarkdownAdapterProvider>,
   );
 
-  expect(adapter.parse).toHaveBeenCalledWith(ast);
+  expect(adapter.parse).toHaveBeenCalledWith(source);
 });

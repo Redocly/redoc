@@ -13,7 +13,7 @@ import { Button } from '@redocly/theme/components/Button/Button';
 import { SearchIcon } from '@redocly/theme/icons/SearchIcon/SearchIcon';
 
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
-import { NestedPortalScope } from '../../common/BodyPortal.js';
+import { MenuScope, NestedPortalScope } from '../../common/BodyPortal.js';
 
 type VariantDropdownProps<T> = {
   value: T;
@@ -142,9 +142,11 @@ function VariantDropdownComponent<T>({
       withArrow
       onClose={() => setSearchValue('')}
     >
-      <NestedPortalScope>
-        <StyledDropdownMenu $fullWidth={fullWidth}>{renderDropdownContent()}</StyledDropdownMenu>
-      </NestedPortalScope>
+      <MenuScope>
+        <NestedPortalScope>
+          <StyledDropdownMenu $fullWidth={fullWidth}>{renderDropdownContent()}</StyledDropdownMenu>
+        </NestedPortalScope>
+      </MenuScope>
     </StyledDropdown>
   );
 }

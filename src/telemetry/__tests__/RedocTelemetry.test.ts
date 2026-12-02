@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const initMock = vi.fn();
 const sendMock = vi.fn();
-const forceFlushMock = vi.fn();
+const forceFlushMock = vi.fn((): Promise<void> => Promise.resolve());
 const startSpanMock = vi.fn();
 const withTracerMock = vi.fn();
 const cloudEventDataMock = vi.fn();
@@ -21,8 +21,7 @@ vi.mock('@redocly/redoc-opentelemetry', () => ({
       cloudEventDataMock(cloudEventData());
     }
     forceFlush(): Promise<void> {
-      forceFlushMock.call(this);
-      return Promise.resolve();
+      return forceFlushMock.call(this);
     }
     startSpan(...args: unknown[]): unknown {
       return startSpanMock.call(this, ...args);
@@ -315,6 +314,13 @@ describe('RedocTelemetry', () => {
 
       expect(forceFlushMock).toHaveBeenCalledTimes(1);
       expect(forceFlushMock.mock.contexts[0]).toBe(initMock.mock.contexts[0]);
+    });
+
+    it('resolves a flush whose export failed, so a failed export never reaches the page as an unhandled rejection', async () => {
+      const telemetry = new RedocTelemetry({ serviceVersion: '1.0.0' });
+      forceFlushMock.mockReturnValueOnce(Promise.reject(new Error('Fetch request errored')));
+
+      await expect(telemetry.forceFlush()).resolves.toBeUndefined();
     });
 
     it('starts spans and tracers on the SDK client that sends its events', () => {

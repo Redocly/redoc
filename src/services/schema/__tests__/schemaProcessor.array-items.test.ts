@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import type { Document } from '../../../types/schema.js';
+import type { Document, SchemaNode } from '../../../types/schema.js';
 
 import { schemaProcessor } from '../schemaProcessor.js';
 
@@ -225,8 +225,77 @@ describe('schemaProcessor — documented primitive array items', () => {
       emptyDoc,
     );
 
-    expect(result.type).toBe('array of numbers or null');
+    expect(result.type).toBe('array of (numbers or null)');
     expect(result.items?.[0].type).toBe('number or null, <= 10');
+  });
+
+  it.each([
+    [
+      'a nullable array',
+      { type: ['array', 'null'], items: { type: 'number' } },
+      'array of numbers or null',
+    ],
+    [
+      'an array of nullable items',
+      { type: 'array', items: { type: ['number', 'null'] } },
+      'array of (numbers or null)',
+    ],
+    [
+      'a nullable array of nullable items',
+      { type: ['array', 'null'], items: { type: ['number', 'null'] } },
+      'array of (numbers or null) or null',
+    ],
+    [
+      'an array of `nullable` items',
+      { type: 'array', items: { type: 'number', nullable: true } },
+      'array of (numbers or null)',
+    ],
+    [
+      'a `nullable` array of `nullable` items',
+      { type: 'array', nullable: true, items: { type: 'number', nullable: true } },
+      'array of (numbers or null) or null',
+    ],
+    [
+      'an array of `x-nullable` items',
+      { type: 'array', items: { type: 'string', 'x-nullable': true } },
+      'array of (strings or null)',
+    ],
+    [
+      'an array or a string of nullable items',
+      { type: ['array', 'string'], items: { type: ['integer', 'null'] } },
+      'array of (integers or null) or string',
+    ],
+    [
+      'an array of strings or numbers',
+      { type: 'array', items: { type: ['string', 'number'] } },
+      'array of (strings or numbers)',
+    ],
+    [
+      'a nullable array with a YAML null type',
+      { type: ['array', null], items: { type: 'number' } },
+      'array of numbers or null',
+    ],
+    [
+      'an array of items with a YAML null type',
+      { type: 'array', items: { type: ['number', null] } },
+      'array of (numbers or null)',
+    ],
+  ])('labels %s so that each "or" belongs to the array or to its items', (_case, schema, label) => {
+    expect(schemaProcessor(schema as SchemaNode, emptyDoc).type).toBe(label);
+  });
+
+  it('keeps one pair of parentheses around the item types of a named array variant', () => {
+    const result = schemaProcessor(
+      {
+        oneOf: [
+          { title: 'Scores', type: 'array', items: { type: ['number', 'null'] } },
+          { type: 'string' },
+        ],
+      },
+      emptyDoc,
+    );
+
+    expect(result.type).toBe('(array of Scores (numbers or null)) or string');
   });
 
   it.each([
@@ -248,6 +317,41 @@ describe('schemaProcessor — documented primitive array items', () => {
 
     expect(result.items).toBeUndefined();
     expect(result.enum).toEqual(['a', 'b']);
+  });
+
+  it('promotes the items extensions after the array own ones, keeping the array value of a shared key', () => {
+    const result = schemaProcessor(
+      {
+        type: 'array',
+        'x-shared': 'array',
+        'x-owner': 'array',
+        items: { type: 'string', 'x-shared': 'items', 'x-extensible-enum': ['MON', 'TUE'] },
+      },
+      emptyDoc,
+    );
+
+    expect(result.items).toBeUndefined();
+    expect(Object.entries(result.extensions ?? {})).toEqual([
+      ['x-shared', 'array'],
+      ['x-owner', 'array'],
+      ['x-extensible-enum', '["MON","TUE"]'],
+    ]);
+  });
+
+  it('gives a nested array field its items extensions when they are the first thing read', () => {
+    const result = schemaProcessor(
+      {
+        type: 'object',
+        properties: {
+          // the parent stops building its fields at the first nested object, so the array stays unbuilt
+          owner: { type: 'object', properties: { id: { type: 'string' } } },
+          days: { type: 'array', items: { type: 'string', 'x-days': 'weekdays' } },
+        },
+      },
+      emptyDoc,
+    );
+
+    expect(result.properties?.days.extensions).toEqual({ 'x-days': 'weekdays' });
   });
 
   it('promotes the items enum onto an anyOf variant that is an array of enum items', () => {

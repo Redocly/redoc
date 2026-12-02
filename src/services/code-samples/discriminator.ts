@@ -1078,8 +1078,10 @@ function subPathRefHosts(schemaStore: Record<string, SchemaEntry>): Map<string, 
   const cached = subPathRefCache.get(schemaStore);
   if (cached) return cached;
   const hosts = new Map<string, string>();
+  const visited = new Set<object>();
   const visit = (node: unknown): void => {
-    if (!node || typeof node !== 'object') return;
+    if (!node || typeof node !== 'object' || visited.has(node)) return;
+    visited.add(node);
     if (Array.isArray(node)) {
       node.forEach(visit);
       return;
@@ -1144,8 +1146,9 @@ function addOriginalHosts(
 export function retargetHostPointers(node: unknown, resolved: Record<string, unknown>): unknown {
   const retargets = retargetsByResolved.get(resolved);
   if (!retargets) return node;
+  const open = new Set<object>();
   const walk = (value: unknown): unknown => {
-    if (!value || typeof value !== 'object') return value;
+    if (!value || typeof value !== 'object' || open.has(value)) return value;
     if (Array.isArray(value)) {
       const items = value.map(walk);
       return items.some((item, i) => item !== value[i]) ? items : value;
@@ -1153,10 +1156,12 @@ export function retargetHostPointers(node: unknown, resolved: Record<string, unk
     const record = value as Record<string, unknown>;
     const next: Record<string, unknown> = {};
     let changed = false;
+    open.add(record);
     for (const [key, child] of Object.entries(record)) {
       next[key] = walk(child);
       changed ||= next[key] !== child;
     }
+    open.delete(record);
     const target = typeof record.$ref === 'string' ? retargets.get(record.$ref) : undefined;
     if (target) {
       next.$ref = target;
@@ -1175,15 +1180,16 @@ function inheritsHost(variantData: Record<string, unknown>, hostId: string): boo
   );
 }
 
-function containsRef(node: unknown, refs: string[]): boolean {
-  if (!node || typeof node !== 'object') return false;
-  if (Array.isArray(node)) return node.some((item) => containsRef(item, refs));
+function containsRef(node: unknown, refs: string[], visited = new Set<object>()): boolean {
+  if (!node || typeof node !== 'object' || visited.has(node)) return false;
+  visited.add(node);
+  if (Array.isArray(node)) return node.some((item) => containsRef(item, refs, visited));
 
   const record = node as Record<string, unknown>;
   if (typeof record.$ref === 'string' && refs.includes(record.$ref)) return true;
 
   for (const value of Object.values(record)) {
-    if (containsRef(value, refs)) return true;
+    if (containsRef(value, refs, visited)) return true;
   }
   return false;
 }
@@ -1192,9 +1198,10 @@ function replaceRefsDeep(
   node: unknown,
   refs: string[],
   replace: (ref: Record<string, unknown>) => Record<string, unknown>,
+  open = new Set<object>(),
 ): unknown {
-  if (!node || typeof node !== 'object') return node;
-  if (Array.isArray(node)) return node.map((item) => replaceRefsDeep(item, refs, replace));
+  if (!node || typeof node !== 'object' || open.has(node)) return node;
+  if (Array.isArray(node)) return node.map((item) => replaceRefsDeep(item, refs, replace, open));
 
   const record = node as Record<string, unknown>;
   if (typeof record.$ref === 'string' && refs.includes(record.$ref)) {
@@ -1202,8 +1209,10 @@ function replaceRefsDeep(
   }
 
   const next: Record<string, unknown> = {};
+  open.add(record);
   for (const [key, value] of Object.entries(record)) {
-    next[key] = replaceRefsDeep(value, refs, replace);
+    next[key] = replaceRefsDeep(value, refs, replace, open);
   }
+  open.delete(record);
   return next;
 }

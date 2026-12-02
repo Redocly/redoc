@@ -5,7 +5,7 @@ import { Portal } from '@redocly/theme/components/Portal/Portal';
 import { Dropdown } from '@redocly/theme/components/Dropdown/Dropdown';
 import { DropdownMenu } from '@redocly/theme/components/Dropdown/DropdownMenu';
 
-import { BodyPortal, NestedPortalScope, PortalScope } from '../BodyPortal.js';
+import { BodyPortal, MenuScope, NestedPortalScope, PortalScope } from '../BodyPortal.js';
 
 describe('PortalScope', () => {
   it('mounts theme portals in a body-level Redoc root', async () => {
@@ -66,5 +66,43 @@ describe('PortalScope', () => {
         .closest('[data-component-name="Dropdown/DropdownMenu"]')?.parentElement;
       expect(screen.getByText('defaultMapping tooltip').parentElement).toBe(menu?.lastElementChild);
     });
+  });
+});
+
+describe('MenuScope', () => {
+  it('puts the content of a portalled menu in a Redoc root without a box', () => {
+    render(
+      <Dropdown portalled trigger={<button type="button">Media type</button>}>
+        <MenuScope>
+          <DropdownMenu>application/json</DropdownMenu>
+        </MenuScope>
+      </Dropdown>,
+    );
+
+    fireEvent.click(screen.getByText('Media type'));
+
+    const root = screen.getByText('application/json').parentElement as HTMLElement;
+    expect(root.className).toMatch(/\bredoc (light|dark)\b/);
+    expect(getComputedStyle(root).display).toBe('contents');
+    expect(root.parentElement?.parentElement).toBe(document.body);
+  });
+
+  it('wraps the menu of every portalled dropdown', () => {
+    const sources = import.meta.glob<string>(['../../../**/*.tsx', '!**/__tests__/**'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    const count = (source: string, pattern: RegExp) => source.match(pattern)?.length ?? 0;
+    const portalledProp = /\sportalled(?=\s*(?:\n|>|\/>|=\{))/g;
+    const portalled = Object.entries(sources).filter(([, source]) => count(source, portalledProp));
+    const unwrapped = portalled
+      .filter(([, source]) => count(source, portalledProp) > count(source, /<MenuScope>/g))
+      .map(([path]) => path);
+
+    expect(portalled.map(([path]) => path)).toContain(
+      '../../ItemContent/sections/BodyMimeTypeField.tsx',
+    );
+    expect(unwrapped).toEqual([]);
   });
 });

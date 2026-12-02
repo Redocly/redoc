@@ -1440,6 +1440,247 @@ describe('schemaProcessor $ref resolution', () => {
     expect(result.description).toBe('Overridden description');
     expect(requireProps(result)['id']).toBeDefined();
   });
+
+  describe.each(['3.0.3', '3.1.0', '3.2.0'])(
+    'combines $ref sibling properties with the referenced schema (openapi %s)',
+    (openapi) => {
+      const itemWrite = {
+        type: 'object',
+        description: 'Fields you can write.',
+        properties: { name: { type: 'string', description: 'Name of the item.' } },
+        required: ['name'],
+      };
+      const itemCreate = {
+        $ref: '#/components/schemas/ItemWrite',
+        description: 'Fields you send to create an item.',
+        unevaluatedProperties: false,
+        properties: { status: { type: 'string', enum: ['draft', 'scheduled'] } },
+        required: ['status'],
+      };
+      const doc = makeDocument({ ItemWrite: itemWrite, ItemCreate: itemCreate }, openapi);
+
+      const nameAndStatusRequired = [
+        ['name', true],
+        ['status', true],
+      ];
+
+      function fieldsWithRequired(schema: PropertyType): [string, boolean | undefined][] {
+        return Object.entries(requireProps(schema))
+          .map(([key, prop]): [string, boolean | undefined] => [key, prop.isRequired])
+          .sort(([a], [b]) => a.localeCompare(b));
+      }
+
+      it('for a root $ref, keeping the sibling description', () => {
+        const result = schemaProcessor({ $ref: '#/components/schemas/ItemCreate' }, doc);
+        expect(fieldsWithRequired(result)).toEqual(nameAndStatusRequired);
+        expect(result.description).toBe('Fields you send to create an item.');
+      });
+
+      it('for the schema processed directly', () => {
+        const result = schemaProcessor(pageSchema(doc, 'ItemCreate'), doc, {
+          rootJsonPointer: '#/components/schemas/ItemCreate',
+        });
+        expect(fieldsWithRequired(result)).toEqual(nameAndStatusRequired);
+      });
+
+      it('for a nested property $ref with sibling properties', () => {
+        const result = schemaProcessor(
+          {
+            type: 'object',
+            properties: {
+              item: {
+                $ref: '#/components/schemas/ItemWrite',
+                properties: { status: { type: 'string' } },
+                required: ['status'],
+              },
+            },
+          },
+          doc,
+        );
+        expect(fieldsWithRequired(requireProps(result)['item'])).toEqual(nameAndStatusRequired);
+      });
+
+      it('for a referenced schema reused on the same page', () => {
+        const result = schemaProcessor(
+          {
+            type: 'object',
+            properties: {
+              first: { $ref: '#/components/schemas/ItemCreate' },
+              second: { $ref: '#/components/schemas/ItemCreate' },
+            },
+          },
+          doc,
+        );
+        expect(fieldsWithRequired(requireProps(result)['first'])).toEqual(nameAndStatusRequired);
+        expect(fieldsWithRequired(requireProps(result)['second'])).toEqual(nameAndStatusRequired);
+      });
+
+      describe('a sibling discriminator replaces the one of the referenced schema', () => {
+        const petDoc = makeDocument(
+          {
+            Pet: {
+              type: 'object',
+              required: ['kind'],
+              properties: { kind: { type: 'string' }, name: { type: 'string' } },
+              discriminator: {
+                propertyName: 'kind',
+                mapping: { cat: '#/components/schemas/Cat', dog: '#/components/schemas/Dog' },
+              },
+            },
+            Cat: {
+              allOf: [
+                { $ref: '#/components/schemas/Pet' },
+                { properties: { meows: { type: 'boolean' } } },
+              ],
+            },
+            Dog: {
+              allOf: [
+                { $ref: '#/components/schemas/Pet' },
+                { properties: { barks: { type: 'boolean' } } },
+              ],
+            },
+          },
+          openapi,
+        );
+        const catOnly = {
+          $ref: '#/components/schemas/Pet',
+          discriminator: { propertyName: 'kind', mapping: { cat: '#/components/schemas/Cat' } },
+        };
+
+        it.each([
+          ['with the same property', catOnly, 'kind', ['cat']],
+          [
+            'with sibling properties',
+            { ...catOnly, properties: { owner: { type: 'string' } } },
+            'kind',
+            ['cat'],
+          ],
+          [
+            'on another property',
+            {
+              $ref: '#/components/schemas/Pet',
+              discriminator: {
+                propertyName: 'species',
+                mapping: {
+                  feline: '#/components/schemas/Cat',
+                  canine: '#/components/schemas/Dog',
+                },
+              },
+            },
+            'species',
+            ['feline', 'canine'],
+          ],
+        ])('%s', (_name, schema, propertyName, options) => {
+          const switcher = requireSw(schemaProcessor(schema, petDoc));
+          expect(switcher.propertyName).toBe(propertyName);
+          expect(Object.keys(switcher.options)).toEqual(options);
+        });
+      });
+
+      it.each([
+        [
+          'a mapping',
+          { cat: '#/components/schemas/Cat', dog: '#/components/schemas/Dog' },
+          ['cat', 'dog'],
+        ],
+        ['no mapping', undefined, ['Cat', 'Dog']],
+      ])(
+        'keeps a child a variant of its parent when its allOf $ref has sibling required, with %s',
+        (_name, mapping, options) => {
+          const pet = { $ref: '#/components/schemas/Pet' };
+          const petDoc = makeDocument(
+            {
+              Pet: {
+                type: 'object',
+                required: ['kind'],
+                properties: { kind: { type: 'string' }, name: { type: 'string' } },
+                discriminator: { propertyName: 'kind', ...(mapping && { mapping }) },
+              },
+              Cat: {
+                allOf: [
+                  { ...pet, required: ['name'] },
+                  { properties: { meows: { type: 'boolean' } } },
+                ],
+              },
+              Dog: { allOf: [pet, { properties: { barks: { type: 'boolean' } } }] },
+            },
+            openapi,
+          );
+          const cat = schemaProcessor(pageSchema(petDoc, 'Cat'), petDoc, {
+            rootJsonPointer: '#/components/schemas/Cat',
+          });
+          const switcher = requireSw(cat);
+          expect(Object.keys(switcher.options)).toEqual(options);
+          expect(switcher.sharesOnlyDiscriminator).toBe(true);
+          expect(fieldsWithRequired(cat)).toEqual([
+            ['kind', true],
+            ['meows', undefined],
+            ['name', true],
+          ]);
+        },
+      );
+
+      describe('a sibling type or limit replaces the one of the referenced schema', () => {
+        const limitDoc = makeDocument(
+          {
+            Item: {
+              type: 'object',
+              maxProperties: 2,
+              properties: { name: { type: 'string' } },
+            },
+          },
+          openapi,
+        );
+        const item = { $ref: '#/components/schemas/Item' };
+        const extra = { properties: { extra: { type: 'string' } } };
+
+        it.each([
+          ['alone', {}],
+          ['with sibling properties', extra],
+        ])('%s', (_name, more) => {
+          const props = requireProps(
+            schemaProcessor(
+              {
+                type: 'object',
+                properties: {
+                  nullable: { ...item, type: ['object', 'null'], ...more },
+                  limited: { ...item, maxProperties: 10, ...more },
+                },
+              },
+              limitDoc,
+            ),
+          );
+          expect(props['nullable'].type).toBe('object or null, <= 2 properties');
+          expect(props['limited'].type).toBe('object, <= 10 properties');
+        });
+      });
+
+      it('keeps a recursive $ref with sibling properties a collapsed circular field', () => {
+        const nodeDoc = makeDocument(
+          {
+            Node: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                child: {
+                  $ref: '#/components/schemas/Node',
+                  description: 'Child node.',
+                  properties: { depth: { type: 'integer' } },
+                },
+              },
+            },
+          },
+          openapi,
+        );
+        const child = requireProps(schemaProcessor({ $ref: '#/components/schemas/Node' }, nodeDoc))[
+          'child'
+        ];
+        expect(child.isCircular).toBe(true);
+        expect(child.description).toBe('Child node.');
+        expect(child.properties).toBeUndefined();
+      });
+    },
+  );
 });
 
 describe('schemaProcessor conditional (if/then/else)', () => {

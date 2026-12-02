@@ -16,7 +16,6 @@ import {
   AccessLabel,
   AdditionalPropertyLabel,
   RecursiveLabel,
-  ExternalDocsLink,
   FieldDetail,
   FieldDetailLabel,
   DefaultValueTag,
@@ -25,7 +24,7 @@ import {
   ExampleJsonViewer,
 } from '../styled.js';
 import { SchemaDescription } from '../SchemaDescription.js';
-import { renderExternalDocsLabel } from '../helpers.js';
+import { SchemaExternalDocs } from '../SchemaExternalDocs.js';
 import { SchemaEnumValues } from './SchemaEnumValues.js';
 import { SchemaEnumDescriptions } from './SchemaEnumDescriptions.js';
 import { VendorExtensions } from '../../common/VendorExtensions.js';
@@ -72,6 +71,7 @@ export function PropertyFieldRow({
   const translate = useSpecTranslate();
 
   const hasSwitcher = Boolean(property.switcher);
+  const switcherPrintsDescription = hasSwitcher && property.switcher?.type !== 'discriminator';
   const hasCollapsibleNested =
     !property.isCircular &&
     (!!property.properties || !!(property.items && property.items.length > 0));
@@ -192,20 +192,12 @@ export function PropertyFieldRow({
         {afterBadges.map(renderPropertyBadge)}
       </Row>
 
-      {hasSwitcher && property.switcher?.type !== 'discriminator' ? null : (
-        <SchemaDescription value={property.description} />
-      )}
+      {switcherPrintsDescription ? null : <SchemaDescription value={property.description} />}
 
       <VendorExtensions extensions={extensionsRecord} />
 
-      {property.externalDocs?.url && (
-        <ExternalDocsLink
-          href={property.externalDocs.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {renderExternalDocsLabel(property.externalDocs.description)}
-        </ExternalDocsLink>
+      {switcherPrintsDescription ? null : (
+        <SchemaExternalDocs externalDocs={property.externalDocs} />
       )}
 
       {property.default !== undefined ? (
