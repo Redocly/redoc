@@ -1,5 +1,37 @@
 # Redoc
 
+## 3.3.0
+
+### Minor Changes
+
+- f7499c6: Added the `servers` option for GraphQL, which lists the API endpoints in a **Servers** panel on the overview page.
+- f7499c6: Added the `navigation.actions` option to hide the page actions or to choose them and their order.
+- f7499c6: Added support for the OpenAPI 3.2 `prefixEncoding` and `itemEncoding` fields.
+
+### Patch Changes
+
+- f7499c6: Fixed an issue where `x-` extensions on the items of an array did not show when `showExtensions` was on.
+- f7499c6: Fixed an issue where array type labels displayed `array of numbers or null or null` or didn't show that the items were nullable.
+- f7499c6: Fixed an issue where the docs didn't display the payload panel of a callback whose body had only an `itemSchema`.
+- f7499c6: Fixed an issue where the **Copy** button covered the end of the first line in code samples.
+- f7499c6: Fixed security vulnerabilities in the Docker image, such as `CVE-2026-123007`, `CVE-2026-118899` and `CVE-2026-113425`, by upgrading nginx to version `1.30.7`.
+- f7499c6: Fixed an issue where the navigation menu button on small screens didn't show a focus outline when users reached it with the keyboard.
+- f7499c6: Fixed an issue where code samples and callback payloads displayed nested schemas hidden with `ignoreNamedSchemas`.
+- f7499c6: Fixed an issue where object keys in JSON samples ignored the `--code-block-tokens-property-string-color` CSS variable and took the color of string values.
+- f7499c6: Fixed an issue where Redoc inside a React app with a Jotai `Provider` wrote its state into the app's Jotai store.
+- f7499c6: Fixed an issue where code samples ignored the `example` written next to a parameter `$ref`.
+- f7499c6: Fixed an issue where a schema that extended another schema with its own properties didn't display the inherited properties.
+- f7499c6: Fixed an issue where the `externalDocs` link of a request or response body schema, a `oneOf` or `anyOf` schema, or array items didn't appear.
+- f7499c6: Fixed an issue where operations whose `operationId` contained `#` had broken URLs. Links that were shared with `#` in the URL still open the operation.
+- f7499c6: Fixed an issue where the sidebar search box sometimes displayed an error instead of the search field.
+- f7499c6: Fixed an issue where a collapsed group disappeared when users clicked **+ Show**.
+- f7499c6: Fixed an issue where Redoc didn't work when a page embedded it in an iframe.
+- f7499c6: Fixed an issue where Redoc in a React app didn't update when the app changed its options or load callback.
+- f7499c6: Fixed an issue where API description section URLs kept trailing colons from Markdown headings.
+- f7499c6: Fixed an issue where Redoc telemetry raised unhandled promise rejections.
+- f7499c6: Fixed an issue where the MCP server panel's **Connect** button added every documented server under the name `mcp-server`.
+- f7499c6: Fixed an issue where YAML examples had no syntax highlighting.
+
 ## 3.2.0
 
 ### Minor Changes
