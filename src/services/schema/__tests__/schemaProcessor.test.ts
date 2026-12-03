@@ -52,6 +52,117 @@ function makeDocument(components: Record<string, unknown>, openapi = '3.1.0'): D
 
 const emptyDoc = makeDocument({});
 
+describe('schemaProcessor variant required properties', () => {
+  it.each([
+    ['3.0.3', 'anyOf', switcherLabel.ANY_OF],
+    ['3.0.3', 'oneOf', switcherLabel.ONE_OF],
+    ['3.1.0', 'anyOf', switcherLabel.ANY_OF],
+    ['3.1.0', 'oneOf', switcherLabel.ONE_OF],
+  ] as const)('shows branch requirements on shared fields in OpenAPI %s %s', (version, key, label) => {
+    const doc = makeDocument(
+      {
+        Item: {
+          type: 'object',
+          required: ['id'],
+          properties: {
+            id: { type: 'string' },
+            status: { type: 'string', enum: ['LISTED', 'UNLISTED'] },
+            error: { type: 'string' },
+            retryAfter: { type: 'integer' },
+          },
+          [key]: [
+            { title: 'With status', required: ['status'] },
+            { $ref: '#/components/schemas/FailedItem' },
+          ],
+        },
+        FailedItem: {
+          title: 'With error',
+          required: ['error', 'retryAfter'],
+          properties: { error: { type: 'string', description: 'Details about the failure.' } },
+        },
+      },
+      version,
+    );
+
+    const item = schemaProcessor({ $ref: '#/components/schemas/Item' }, doc);
+    const switcher = requireSw(item);
+    expect(switcher.label).toBe(label);
+    expect(Object.keys(switcher.options)).toEqual(['With status', 'With error']);
+    const success = requireProps(switcher.options['With status']);
+    const failure = requireProps(switcher.options['With error']);
+    expect(success.id.isRequired).toBe(true);
+    expect(success.status.isRequired).toBe(true);
+    expect(success.status.enum).toEqual(['LISTED', 'UNLISTED']);
+    expect(success.error.isRequired).toBeFalsy();
+    expect(success.retryAfter.isRequired).toBeFalsy();
+    expect(failure.id.isRequired).toBe(true);
+    expect(failure.status.isRequired).toBeFalsy();
+    expect(failure.error.isRequired).toBe(true);
+    expect(failure.error.description).toBe('Details about the failure.');
+    expect(failure.retryAfter.isRequired).toBe(true);
+    expect(requireProps(item).status.isRequired).toBeFalsy();
+    expect(requireProps(item).retryAfter.isRequired).toBeFalsy();
+  });
+
+  it('applies requirements on fields shared by nested variants', () => {
+    const schema: SchemaNode = {
+      oneOf: [
+        {
+          title: 'Result',
+          type: 'object',
+          properties: { status: { type: 'string' }, error: { type: 'string' } },
+          anyOf: [
+            { required: ['status'] },
+            {
+              required: ['error'],
+              properties: { error: { type: 'string', description: 'Failure details' } },
+            },
+          ],
+        },
+        { type: 'null' },
+      ],
+    };
+
+    const result = requireSw(schemaProcessor(schema, emptyDoc, { sortRequiredPropsFirst: true }))
+      .options.Result;
+    const [success, failure] = Object.values(requireSw(result).options).map(requireProps);
+    expect(success.status.isRequired).toBe(true);
+    expect(success.error.isRequired).toBeFalsy();
+    expect(failure.status.isRequired).toBeFalsy();
+    expect(failure.error.isRequired).toBe(true);
+    expect(Object.keys(failure)).toEqual(['error', 'status']);
+  });
+
+  it('keeps recursive variant fields and their switcher pointer when merging host rows', () => {
+    const recursive = { $ref: '#/components/schemas/Recursive' };
+    const doc = makeDocument({
+      Host: {
+        type: 'object',
+        properties: { common: { ...recursive, properties: { hostExtra: { type: 'string' } } } },
+        oneOf: [
+          {
+            title: 'A',
+            properties: {
+              variantOnly: { ...recursive, properties: { variantExtra: { type: 'string' } } },
+            },
+          },
+          { title: 'B', properties: { another: { type: 'string' } } },
+        ],
+      },
+      Recursive: {
+        type: 'object',
+        properties: { value: { type: 'string' }, next: recursive },
+        oneOf: [{ title: 'Value', required: ['value'] }, { title: 'Next', required: ['next'] }],
+      },
+    });
+
+    const root = schemaProcessor({ $ref: '#/components/schemas/Host' }, doc);
+    const variant = requireProps(requireSw(root).options.A).variantOnly;
+    expect(Object.keys(requireProps(variant))).toEqual(['value', 'next', 'variantExtra']);
+    expect(requireSw(variant).jsonPointer).toBe('#/oneOf/0/properties/variantOnly');
+  });
+});
+
 describe('schemaProcessor discriminator options that are discriminator hosts', () => {
   it('keeps the discriminator a variant declares for its own variants', () => {
     const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });

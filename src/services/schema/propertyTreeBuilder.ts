@@ -4,7 +4,6 @@ import type {
   PropertyType,
   SwitcherOptionType,
   SwitcherType,
-  SwitcherLabel,
 } from '../../types/schema.js';
 import type { PropertyShellOptions } from './propertyBuilder.js';
 
@@ -302,45 +301,11 @@ function attachNestedStructure(
     return;
   }
 
-  if (schema.oneOf !== undefined) {
-    property.switcher = buildOneOfSwitcher(
-      schema.oneOf,
-      switcherLabel.ONE_OF,
-      ctx,
-      jsonPointer,
-      'oneOf',
-      schema,
-    );
-    hoistVariantExample(property, schema.oneOf, ctx.exampleSerializer);
-    hoistVariantAccessMode(property, schema.oneOf);
-    if (schema.properties) {
-      const siblingProps = buildObjectProperties(schema, ctx, jsonPointer);
-      property.properties = siblingProps;
-      for (const option of Object.values(property.switcher.options)) {
-        option.properties = { ...siblingProps, ...(option.properties || {}) };
-      }
-    }
-    return;
-  }
-
-  if (schema.anyOf !== undefined) {
-    property.switcher = buildOneOfSwitcher(
-      schema.anyOf,
-      switcherLabel.ANY_OF,
-      ctx,
-      jsonPointer,
-      'anyOf',
-      schema,
-    );
-    hoistVariantExample(property, schema.anyOf, ctx.exampleSerializer);
-    hoistVariantAccessMode(property, schema.anyOf);
-    if (schema.properties) {
-      const siblingProps = buildObjectProperties(schema, ctx, jsonPointer);
-      property.properties = siblingProps;
-      for (const option of Object.values(property.switcher.options)) {
-        option.properties = { ...siblingProps, ...(option.properties || {}) };
-      }
-    }
+  if (schema.oneOf !== undefined || schema.anyOf !== undefined) {
+    attachOneOfSwitcher(property, schema, ctx, jsonPointer);
+    const variants = schema.oneOf ?? schema.anyOf;
+    hoistVariantExample(property, variants, ctx.exampleSerializer);
+    hoistVariantAccessMode(property, variants);
     return;
   }
 
@@ -1064,17 +1029,20 @@ function buildDiscriminatorSwitcher(
   };
 }
 
-function buildOneOfSwitcher(
-  variants: SchemaNode[],
-  label: SwitcherLabel,
+function attachOneOfSwitcher(
+  target: Pick<PropertyType, 'switcher' | 'properties'>,
+  parentSchema: SchemaNode,
   ctx: SchemaTreeContext,
   parentPointer: string,
-  compositionKey: 'oneOf' | 'anyOf',
-  parentSchema: SchemaNode,
-): SwitcherType {
+): void {
+  const compositionKey = parentSchema.oneOf !== undefined ? 'oneOf' : 'anyOf';
+  const label = compositionKey === 'oneOf' ? switcherLabel.ONE_OF : switcherLabel.ANY_OF;
+  const variants = parentSchema[compositionKey] ?? [];
   const options: Record<string, SwitcherOptionType> = {};
+  const requiredByOption = new Map<SwitcherOptionType, string[]>();
   const variantCtx: SchemaTreeContext = { ...ctx, isChild: false };
   const parentRef = resolveDiscriminatorParentRef(parentSchema, parentPointer);
+  const parentFields = parentSchema.properties;
 
   for (let i = 0; i < variants.length; i++) {
     const variant = variants[i];
@@ -1099,10 +1067,33 @@ function buildOneOfSwitcher(
     );
     option.typeLabel = typeLabel;
     if (variant.title) option.title = variant.title;
+    if (parentFields && Array.isArray(variantMergedWithParent.required)) {
+      requiredByOption.set(option, variantMergedWithParent.required);
+    }
     options[optionKey] = option;
   }
 
-  return { type: 'oneOf', label, jsonPointer: parentPointer, options };
+  target.switcher = { type: 'oneOf', label, jsonPointer: parentPointer, options };
+  if (!parentFields) return;
+
+  // Build the option rows first so recursive references retain their variant context.
+  const siblingProps = buildObjectProperties(parentSchema, ctx, parentPointer);
+  target.properties = siblingProps;
+  for (const option of Object.values(options)) {
+    const properties = { ...siblingProps, ...option.properties };
+    const required = requiredByOption.get(option) ?? [];
+    for (const name of required) {
+      if (!Object.hasOwn(parentFields, name) || !Object.hasOwn(properties, name)) continue;
+      const row = properties[name];
+      if (!row.isRequired) {
+        // Keep the shared row and its lazy subtree intact when only this branch requires it.
+        properties[name] = reuseNestedStructure(row, { type: row.type, isRequired: true });
+      }
+    }
+    option.properties = ctx.sortRequiredPropsFirst
+      ? sortProperties(properties, [...(parentSchema.required ?? []), ...required], ctx)
+      : properties;
+  }
 }
 
 function buildConditionalSwitcher(
@@ -1181,26 +1172,8 @@ function buildSwitcherOption(
     if (discriminatorSwitcher) {
       option.switcher = discriminatorSwitcher;
       if (schema.properties) option.properties = buildObjectProperties(schema, ctx, optionPointer);
-    } else if (schema.oneOf !== undefined) {
-      option.switcher = buildOneOfSwitcher(
-        schema.oneOf,
-        switcherLabel.ONE_OF,
-        ctx,
-        optionPointer,
-        'oneOf',
-        schema,
-      );
-      if (schema.properties) option.properties = buildObjectProperties(schema, ctx, optionPointer);
-    } else if (schema.anyOf !== undefined) {
-      option.switcher = buildOneOfSwitcher(
-        schema.anyOf,
-        switcherLabel.ANY_OF,
-        ctx,
-        optionPointer,
-        'anyOf',
-        schema,
-      );
-      if (schema.properties) option.properties = buildObjectProperties(schema, ctx, optionPointer);
+    } else if (schema.oneOf !== undefined || schema.anyOf !== undefined) {
+      attachOneOfSwitcher(option, schema, ctx, optionPointer);
     } else if (
       !isPrimitiveLikeSchema(schema, type) &&
       (schemaHasType(type, 'object') || schema.properties)
