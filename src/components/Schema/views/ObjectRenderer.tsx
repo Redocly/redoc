@@ -40,7 +40,6 @@ export function ObjectRenderer({
 
   const expand = expandByDefault ?? isWithinExpansionLevel(level, schemasExpansionLevel, 1);
   const constraintParts = level <= 1 ? getConstraintParts(property.type) : [];
-  if (property.requiredPropertyConstraint) constraintParts.push(property.requiredPropertyConstraint);
   const hasHeaderRow = constraintParts.length > 0;
 
   const entries = Object.entries(properties).filter(([, prop]) => {

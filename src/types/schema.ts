@@ -117,7 +117,6 @@ export type PropertyType = {
   externalDocs?: ExternalDocsType;
   const?: string;
   properties?: Record<string, PropertyType>;
-  requiredPropertyConstraint?: string;
   items?: PropertyType[];
   switcher?: SwitcherType;
 };
@@ -161,7 +160,6 @@ export type SwitcherType = {
   propertyName?: string;
   jsonPointer?: string;
   options: Record<string, SwitcherOptionType>;
-  requiredPropertyConstraint?: string;
   /** The host is itself one of the variants: only its discriminator property is shared. */
   sharesOnlyDiscriminator?: boolean;
 };

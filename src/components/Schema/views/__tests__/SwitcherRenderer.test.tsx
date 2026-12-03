@@ -1099,30 +1099,6 @@ describe('deep-link reload restoration', () => {
     return [...container.querySelectorAll(`[id^="${TEST_ITEM_ID}/"]`)].map((el) => el.id);
   }
 
-  it('keeps a required property alternative reachable through its variant hash', () => {
-    const status: PropertyType = { type: 'string' };
-    const error: PropertyType = { type: 'string' };
-    const property = makeSwitcherProperty(
-      {
-        type: 'oneOf',
-        label: switcherLabel.ANY_OF,
-        requiredPropertyConstraint: 'At least one of "status" or "error" must be present',
-        options: {
-          object: opt({ properties: { status: { ...status, isRequired: true }, error } }),
-          'object (2)': opt({ properties: { status, error: { ...error, isRequired: true } } }),
-        },
-      },
-      { status, error },
-    );
-
-    const hash = '#test-item/t=request&path=&oneof=1/error';
-    const { container } = renderAtHash(<SwitcherRenderer property={property} level={1} />, hash);
-
-    expect(fieldIds(container)).toContain(hash.slice(1));
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(screen.queryByText('required')).not.toBeInTheDocument();
-  });
-
   it('restores a nested oneOf tab from the hash on reload', () => {
     const innerOneOf: SwitcherType = {
       type: 'oneOf',
