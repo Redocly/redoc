@@ -8,6 +8,7 @@ import type { PropertyType } from '../../../types/schema.js';
 import { cycleColorsByLevel } from '../utils.js';
 import { ShowProperty, CircleIconSpan, NestedWrapper, StyledNested } from '../styled.js';
 import { tryDecodeURIComponent } from '../../../utils/string.js';
+import { SrOnly } from '../../common/SrOnly.js';
 import { stripArrayMarkers } from '../../../utils/deep-link.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { useSchemaFieldTelemetry } from '../../../telemetry/index.js';
@@ -183,7 +184,7 @@ export function CollapsibleNestedFields({
     <NestedWrapper data-schema-nested-open={isExpanded ? 'true' : 'false'}>
       <ShowProperty type="button" aria-expanded={isExpanded} onClick={toggleNested}>
         <CircleIcon sign={isExpanded ? '−' : '+'} level={level} expanded={isExpanded} />
-        {isExpanded ? null : <span>{nestedLabel}</span>}
+        {isExpanded ? <SrOnly>{nestedLabel}</SrOnly> : <span>{nestedLabel}</span>}
       </ShowProperty>
       {isExpanded && (
         <StyledNested $level={level}>
@@ -206,5 +207,9 @@ function CircleIcon({
   expanded?: boolean;
 }): ReactElement {
   const color = expanded ? cycleColorsByLevel(level) : undefined;
-  return <CircleIconSpan $color={color}>{sign}</CircleIconSpan>;
+  return (
+    <CircleIconSpan aria-hidden="true" $color={color}>
+      {sign}
+    </CircleIconSpan>
+  );
 }

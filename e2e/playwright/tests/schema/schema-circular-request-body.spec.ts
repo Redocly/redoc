@@ -60,7 +60,7 @@ test.describe('Circular request body schemas', () => {
     await expect(body.locator('a[href*="path=self/self"]')).toHaveCount(0);
 
     await expect(body.getByRole('link', { name: 'link to meta' })).toBeVisible();
-    await page.getByRole('button', { name: '+ Show property' }).click();
+    await page.getByRole('button', { name: 'Show property' }).click();
     await expect(body.getByRole('link', { name: 'link to createdAt' })).toBeVisible();
     await expect(body.locator('[data-schema-nested-open="true"]')).toHaveCount(1);
   });

@@ -398,6 +398,16 @@ describe('CollapsibleNestedFields component', () => {
     fireEvent.click(toggleButton);
     expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
   });
+
+  it('keeps the same accessible name when expanded, so only aria-expanded changes', () => {
+    const { container } = renderCollapsible('');
+    const toggleButton = container.querySelector('button') as HTMLButtonElement;
+    expect(toggleButton).toHaveAccessibleName('Show property');
+
+    fireEvent.click(toggleButton);
+    expect(toggleButton).toHaveAccessibleName('Show property');
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+  });
 });
 
 describe('CollapsibleNestedFields default expansion driven by schemasExpansionLevel', () => {

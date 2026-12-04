@@ -34,7 +34,7 @@ test.describe('Expand all button — GraphQL', () => {
 
     await toggle.click();
     await expect(toggle).toHaveText('Collapse all');
-    await expect(fieldToggle).toHaveText(/Hide return type/);
+    await expect(fieldToggle).toHaveText(/Show return type/);
   });
 
   test('return type — a deep link reopens fields closed by Collapse all', async ({ page }) => {

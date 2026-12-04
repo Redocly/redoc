@@ -8,7 +8,7 @@ type CircleIconProps = {
 
 export function PlusCircleIcon({ sign, className, color }: CircleIconProps) {
   return (
-    <StyledCircleIcon className={className} $color={color}>
+    <StyledCircleIcon aria-hidden="true" className={className} $color={color}>
       {sign}
     </StyledCircleIcon>
   );
