@@ -68,7 +68,10 @@ it('should hide variables section when absent, show names, values, and correct s
   );
   expect(screen.queryByText('region')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /Show 1 variable/ }));
-  expect(screen.getByRole('button', { name: /Hide 1 variable/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Show 1 variable/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   expect(screen.getByText('region')).toBeInTheDocument();
   expect(screen.getAllByText('us-east').length).toBeGreaterThan(0);
   expect(screen.getByText('eu-west')).toBeInTheDocument();

@@ -45,7 +45,6 @@ export function ServerItem({ server }: { server: ServerData }): ReactElement {
       {server.variables && (
         <ServerVariablesToggle
           showText={`${translate('actions.show', 'Show')} ${pluralOrSingular}`}
-          hideText={`${translate('actions.hide', 'Hide')} ${pluralOrSingular}`}
         >
           <ServerVariablesContainer>
             {Object.entries(server.variables || {}).map(([varName, varValue]) => (

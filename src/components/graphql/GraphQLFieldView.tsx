@@ -189,7 +189,6 @@ function GraphQLFieldViewComponent({
                 expanded={expandedArguments}
                 level={treeDepth}
                 expandText={translate('arguments.show', 'Show arguments')}
-                collapseText={translate('arguments.hide', 'Hide arguments')}
                 collapsedArgs={collapsedArgs}
                 onClick={toggleArguments}
               >
@@ -210,7 +209,6 @@ function GraphQLFieldViewComponent({
               expanded={expandedTypes}
               level={treeDepth}
               expandText={translate('returnTypes.show', 'Show return type')}
-              collapseText={translate('returnTypes.hide', 'Hide return type')}
               onClick={toggleReturnType}
             >
               <LazyMount
