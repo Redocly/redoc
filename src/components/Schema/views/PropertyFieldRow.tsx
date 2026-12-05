@@ -192,6 +192,13 @@ export function PropertyFieldRow({
         {afterBadges.map(renderPropertyBadge)}
       </Row>
 
+      {property.contentMediaType ? (
+        <FieldDetail>
+          <FieldDetailLabel>{translate('contentType', 'Content type')}:</FieldDetailLabel>
+          <FieldDetailValue>{property.contentMediaType}</FieldDetailValue>
+        </FieldDetail>
+      ) : null}
+
       {switcherPrintsDescription ? null : <SchemaDescription value={property.description} />}
 
       <VendorExtensions extensions={extensionsRecord} />

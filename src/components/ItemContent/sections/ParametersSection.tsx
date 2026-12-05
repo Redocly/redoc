@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import type { ItemContentNode, ParameterData } from '../../../types/content.js';
 import type { DeepLinkSectionValue } from '../../../hooks/useDeepLinkSection.js';
 
+import { CONTENT_MEDIA_TYPE_KEY } from '../../../types/schema.js';
 import { SchemaView } from '../../Schema/SchemaView.js';
 import { schemaEntryAtom } from '../../../jotai/schema.js';
 import { DeepLinkSectionContext, useCallbackScope } from '../../../hooks/useDeepLinkSection.js';
@@ -61,6 +62,7 @@ function ParameterRow({ param }: { param: ParameterData }): ReactElement {
     allOf: [paramHead, paramSchema, paramExamples],
     ...(param.badges?.length ? { 'x-badges': param.badges } : {}),
     ...param.extensions,
+    ...(param.serializationMime ? { [CONTENT_MEDIA_TYPE_KEY]: param.serializationMime } : {}),
   };
 
   const schema = {

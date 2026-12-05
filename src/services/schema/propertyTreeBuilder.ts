@@ -191,6 +191,7 @@ function reuseNestedStructure(cached: PropertyType, shell: PropertyType): Proper
     isRequired: _isRequired,
     isAdditionalProperty: _isAdditionalProperty,
     isPatternProperty: _isPatternProperty,
+    contentMediaType: _contentMediaType,
     ...shared
   } = source.target;
   const occurrence: PropertyType = { ...shared, ...shell };
