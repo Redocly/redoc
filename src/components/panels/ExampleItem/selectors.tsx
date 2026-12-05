@@ -91,7 +91,20 @@ export function ExampleSelector({
   const specType = useAtomValue(specTypeAtom);
   const telemetry = useTelemetry();
 
-  if (!exampleIds || exampleIds.length < 2) return null;
+  if (!exampleIds?.length) return null;
+
+  if (exampleIds.length === 1) {
+    // a lone `examples` entry still has a name to show; the singular `example` has none
+    const name = exampleStore[exampleIds[0]]?.summary;
+    if (!name) return null;
+    return (
+      <MediaTypeRow>
+        <DisabledMimeSelect value={name} title={name} aria-label="Example" disabled>
+          <option value={name}>{name}</option>
+        </DisabledMimeSelect>
+      </MediaTypeRow>
+    );
+  }
 
   const handleChange = (value: string): void => {
     const idx = Number(value);
