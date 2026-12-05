@@ -60,7 +60,7 @@ export function DiscriminatorPropertyRow({
   const { hidePropertiesPrefix, jsonSamplesExpandLevel } = useAtomValue(globalOptionsAtom);
   const translate = useSpecTranslate();
   const { enumDescriptions, enumValues } = getDiscriminatorEnumRender(prop);
-  const enumLabel = getSchemaEnumRowLabel(prop.type, enumValues.length);
+  const enumLabel = getSchemaEnumRowLabel(prop.type, enumValues.length, prop.isExtensibleEnum);
   const showConstValue = prop.const !== undefined && prop.const !== '';
   const fieldPath = [...fieldParentsName, fieldName].join('/');
   const propertyDeepLink = useSchemaFieldDeepLink(fieldPath);

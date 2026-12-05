@@ -86,6 +86,8 @@ export function PropertyFieldRow({
   const enumArray = enumValues && Array.isArray(enumValues) ? enumValues : undefined;
 
   const extensionsRecord = getExtensionsForDisplay(property.extensions ?? {}, showExtensions);
+  // the values are already listed in the enum row
+  if (property.isExtensibleEnum) delete extensionsRecord['x-extensible-enum'];
 
   const nestedSchemaRenderer = useMemo(() => {
     if (hasSwitcher && property.switcher?.type !== 'discriminator') {
@@ -211,7 +213,11 @@ export function PropertyFieldRow({
         <SchemaEnumDescriptions values={enumDescriptions} type={property.type} />
       ) : enumArray && enumArray.length > 0 ? (
         <SchemaEnumValues
-          label={getSchemaEnumRowLabel(property.type, enumArray.length)}
+          label={getSchemaEnumRowLabel(
+            property.type,
+            enumArray.length,
+            property.isExtensibleEnum,
+          )}
           values={enumArray}
         />
       ) : null}

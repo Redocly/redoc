@@ -24,8 +24,10 @@ export function cycleColorsByLevel(level?: number): string | undefined {
 export function getSchemaEnumRowLabel(
   propertyType: string | undefined,
   valueCount: number,
+  isExtensible?: boolean,
 ): string {
   const prefix = propertyType?.startsWith(ARRAY_TYPE_PREFIX) ? 'Items ' : '';
+  if (isExtensible) return `${prefix}Extensible enum:`;
   return `${prefix}${valueCount === 1 ? 'Value:' : 'Enum:'}`;
 }
 

@@ -133,6 +133,7 @@ Redoc uses the following [specification extensions](https://redocly.com/docs/pla
 - [`x-codeSamples`](https://redocly.com/docs/platform/content/api-docs/openapi-extensions/x-code-samples) - specify operation code samples
 - [`x-badges`](https://redocly.com/docs/platform/content/api-docs/openapi-extensions/x-badges) - specify operation badges
 - [`x-enumDescriptions`](https://redocly.com/docs/platform/content/api-docs/openapi-extensions/x-enum-descriptions) - list of the enum values and descriptions to include in the documentation
+- `x-extensible-enum` - known values of an open-ended list, shown as "Extensible enum" when the schema has no `enum`
 - [`x-examples`](https://redocly.com/docs/platform/content/api-docs/openapi-extensions/x-examples) - specify JSON example for requests
 - [`x-nullable`](https://redocly.com/docs/platform/content/api-docs/openapi-extensions/x-nullable) - mark schema param as a nullable
 - [`x-displayName`](https://redocly.com/docs/platform/content/api-docs/openapi-extensions/x-display-name) - specify human-friendly names for the menu categories
