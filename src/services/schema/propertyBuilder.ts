@@ -414,8 +414,22 @@ export function getAccessMode(schema: SchemaNode): AccessMode {
   return undefined;
 }
 
-export function getEnum(schema: SchemaNode): PropertyType['enum'] {
+function getClosedEnum(schema: SchemaNode): PropertyType['enum'] {
   return schema['x-enumDescriptions'] ?? (schema.enum?.length ? schema.enum : undefined);
+}
+
+/** `x-extensible-enum` written as a list of scalars; any other shape stays a plain extension. */
+function getExtensibleEnum(schema: SchemaNode): string[] | undefined {
+  const values: unknown = schema['x-extensible-enum'];
+  if (!Array.isArray(values) || values.length === 0) return undefined;
+  return values.every((value) => value === null || typeof value !== 'object') ? values : undefined;
+}
+
+export function getEnum(schema: SchemaNode): Pick<PropertyType, 'enum' | 'isExtensibleEnum'> {
+  const closed = getClosedEnum(schema);
+  if (closed) return { enum: closed };
+  const extensible = getExtensibleEnum(schema);
+  return extensible ? { enum: extensible, isExtensibleEnum: true } : {};
 }
 
 export function getExternalDocs(schema: SchemaNode): ExternalDocsType | undefined {
@@ -490,8 +504,7 @@ export function buildPropertyShell(
 
   const accessMode = getAccessMode(schema);
   if (accessMode) property.accessMode = accessMode;
-  const enumVal = getEnum(schema);
-  if (enumVal) property.enum = enumVal;
+  Object.assign(property, getEnum(schema));
 
   const extensions = extractExtensions(schema);
   if (extensions) property.extensions = extensions;
@@ -513,7 +526,7 @@ export function promotePrimitiveArrayMetadata(
   const items = getPromotedPrimitiveArrayItems(schema, type);
   if (!items) return;
 
-  if (!property.enum) property.enum = getEnum(items);
+  if (!property.enum) Object.assign(property, getEnum(items));
   if (property.example === undefined && items.example !== undefined) {
     property.example = toPropertyExample([items.example], exampleSerializer);
   }

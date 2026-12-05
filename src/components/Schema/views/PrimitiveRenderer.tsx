@@ -32,7 +32,10 @@ export function PrimitiveRenderer({ property }: { property: PropertyType }): Rea
       {enumDescriptions ? (
         <SchemaEnumDescriptions values={enumDescriptions} />
       ) : enumArray && enumArray.length > 0 ? (
-        <SchemaEnumValues label="Enum:" values={enumArray} />
+        <SchemaEnumValues
+          label={property.isExtensibleEnum ? 'Extensible enum:' : 'Enum:'}
+          values={enumArray}
+        />
       ) : null}
     </PrimitiveWrapper>
   );

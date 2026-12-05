@@ -516,7 +516,7 @@ function PrimitiveOptionRenderer({
         <SchemaEnumDescriptions values={enumDescriptions} type={typeLabel} />
       ) : enumArray && enumArray.length > 0 ? (
         <SchemaEnumValues
-          label={getSchemaEnumRowLabel(typeLabel, enumArray.length)}
+          label={getSchemaEnumRowLabel(typeLabel, enumArray.length, option.isExtensibleEnum)}
           values={enumArray}
         />
       ) : null}

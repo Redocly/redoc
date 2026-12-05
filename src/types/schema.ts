@@ -112,6 +112,8 @@ export type PropertyType = {
   default?: string;
   accessMode?: AccessMode;
   enum?: Record<string, string | Node | Node[]> | string[];
+  /** `enum` holds the known values of an open-ended list, from `x-extensible-enum`. */
+  isExtensibleEnum?: boolean;
   examples?: Record<string, ExampleType>;
   extensions?: Record<string, string>;
   externalDocs?: ExternalDocsType;
@@ -179,6 +181,7 @@ export type SwitcherOptionType = {
   schemaName?: string;
   accessMode?: AccessMode;
   enum?: Record<string, string | Node | Node[]> | string[];
+  isExtensibleEnum?: boolean;
 };
 
 export type SchemaProcessorDialect = {

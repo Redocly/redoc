@@ -129,6 +129,7 @@ const DEFERRED_KEYS: ReadonlySet<PropertyKey> = new Set([
   'example',
   'accessMode',
   'enum',
+  'isExtensibleEnum',
   'extensions',
   'isExpandable',
 ]);
@@ -1171,8 +1172,8 @@ function buildSwitcherOption(
 
   const type = schemaType(schema);
   const promotedItems = getPromotedPrimitiveArrayItems(schema, type);
-  const enumVal = getEnum(schema) ?? (promotedItems && getEnum(promotedItems));
-  if (enumVal) option.enum = enumVal;
+  const ownEnum = getEnum(schema);
+  Object.assign(option, ownEnum.enum || !promotedItems ? ownEnum : getEnum(promotedItems));
 
   if (optionRef && ctx.activeRefs.has(optionRef)) {
     option.isCircular = true;
