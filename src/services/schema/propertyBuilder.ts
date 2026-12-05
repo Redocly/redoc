@@ -8,7 +8,12 @@ import type {
 } from '../../types/schema.js';
 
 import { pickRenderableDescription } from '../../adapters/helpers.js';
-import { ARRAY_TYPE_PREFIX, isSchemaNode, isStructuredExample } from '../../types/schema.js';
+import {
+  ARRAY_TYPE_PREFIX,
+  CONTENT_MEDIA_TYPE_KEY,
+  isSchemaNode,
+  isStructuredExample,
+} from '../../types/schema.js';
 import { normalizeBadges } from '../../utils/normalize-badges.js';
 
 const INTERNAL_EXTENSIONS = new Set([
@@ -470,6 +475,8 @@ export function buildPropertyShell(
   if (schema['x-complex']) property.isComplex = true;
   if (isRequired) property.isRequired = true;
   if (schema.deprecated) property.isDeprecated = true;
+  const contentMediaType = schema[CONTENT_MEDIA_TYPE_KEY];
+  if (typeof contentMediaType === 'string') property.contentMediaType = contentMediaType;
 
   if (schema.description) property.description = schema.description;
   if (schema.pattern) property.pattern = schema.pattern;

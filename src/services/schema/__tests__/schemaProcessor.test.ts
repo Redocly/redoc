@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 import {
+  CONTENT_MEDIA_TYPE_KEY,
   isSchemaNode,
   switcherLabel,
   type Document,
@@ -1391,6 +1392,26 @@ describe('schemaProcessor recursive component (transport-domain shape)', () => {
     expect(props.first.isRequired).toBe(true);
     expect(props.second.isRequired).toBeFalsy();
     expect(requireProps(props.second).next).toBeDefined();
+  });
+
+  it('does not carry a content media type from one occurrence of a recursive ref to another', () => {
+    const doc = makeDocument({
+      Node: { type: 'object', properties: { next: { $ref: '#/components/schemas/Node' } } },
+      Wrapper: {
+        type: 'object',
+        properties: {
+          first: { $ref: '#/components/schemas/Node', [CONTENT_MEDIA_TYPE_KEY]: 'text/x-node' },
+          second: { $ref: '#/components/schemas/Node' },
+        },
+      },
+    });
+    const props = requireProps(
+      schemaProcessor(pageSchema(doc, 'Wrapper'), doc, {
+        rootJsonPointer: '#/components/schemas/Wrapper',
+      }),
+    );
+    expect(props.first.contentMediaType).toBe('text/x-node');
+    expect(props.second.contentMediaType).toBeUndefined();
   });
 
   it('marks the recursive back-edge circular, not the shared non-recursive leaf', () => {

@@ -92,8 +92,15 @@ export function isStructuredExample(example: unknown): example is object {
   return typeof example === 'object' && example !== null;
 }
 
+/**
+ * Set on the schema of a parameter or header that is described by `content` instead of
+ * `schema`, holding the media type its value is sent as.
+ */
+export const CONTENT_MEDIA_TYPE_KEY = 'x-redocly-content-media-type';
+
 export type PropertyType = {
   type: string;
+  contentMediaType?: string;
   title?: string;
   schemaName?: string;
   isAdditionalProperty?: boolean;

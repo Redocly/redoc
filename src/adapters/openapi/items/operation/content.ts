@@ -18,7 +18,7 @@ import type {
   OpenAPISchema,
   OperationInfo,
 } from '../../../../types/openapi.js';
-import type { ExampleType } from '../../../../types/schema.js';
+import { CONTENT_MEDIA_TYPE_KEY, type ExampleType } from '../../../../types/schema.js';
 import {
   type Referenced,
   contentType,
@@ -530,9 +530,8 @@ function buildResponseHeadersSchema(
     const resolvedHeader: OpenAPIHeader = resolveRef<OpenAPIHeader>(doc, rawHeader) ?? {};
 
     const headerContent = resolveContent(doc, resolvedHeader);
-    const firstContentEntry = headerContent
-      ? headerContent[Object.keys(headerContent)[0]]
-      : undefined;
+    const firstMime = headerContent ? Object.keys(headerContent)[0] : undefined;
+    const firstContentEntry = firstMime ? headerContent?.[firstMime] : undefined;
     const headerSchemaSource =
       resolvedHeader.schema ?? firstContentEntry?.schema ?? firstContentEntry?.itemSchema;
 
@@ -550,6 +549,7 @@ function buildResponseHeadersSchema(
       }),
       ...(resolvedHeader.example !== undefined && { example: resolvedHeader.example }),
       ...(headerExamples && { examples: headerExamples }),
+      ...(firstMime && !resolvedHeader.schema && { [CONTENT_MEDIA_TYPE_KEY]: firstMime }),
       ...rbacProp(headerRbac),
     };
 
