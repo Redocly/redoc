@@ -97,7 +97,7 @@ function HttpSchemeDetails({
     <>
       <SchemeRow
         label={translate('httpAuthorizationScheme', 'HTTP Authorization Scheme')}
-        value={scheme.type}
+        value={scheme.scheme}
       />
       <SchemeRow label={translate('bearerFormat', 'Bearer Format')} value={scheme.bearerFormat} />
       <RequiredScopesRow scopes={scheme.scopes} translate={translate} />
