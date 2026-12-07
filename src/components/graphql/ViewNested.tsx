@@ -9,6 +9,7 @@ import { cycleColorsByLevel } from '../Schema/utils.js';
 interface ViewNestedProps {
   expanded: boolean;
   expandText: string;
+  collapseText: string;
   level?: number;
   collapsedArgs?: Array<{ name: string; required?: boolean }>;
   onClick?: () => void;
@@ -18,6 +19,7 @@ function ViewNestedComponent({
   expanded,
   level,
   expandText,
+  collapseText,
   children,
   collapsedArgs = [],
   onClick,
@@ -29,7 +31,7 @@ function ViewNestedComponent({
       <ButtonWrapper>
         <ShowProperty
           expanded={expanded}
-          label={expandText}
+          label={expanded ? collapseText : expandText}
           color={color}
           onClick={onClick}
         />

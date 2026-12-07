@@ -2,4 +2,4 @@
 "redoc": patch
 ---
 
-Added `aria-expanded` to the nested field toggle buttons so screen readers announce whether a field is expanded or collapsed. The toggle labels in GraphQL fields and server variables no longer switch between "Show" and "Hide" text, so the state is announced only once.
+Added `aria-expanded` to the nested field toggle in schema views so screen readers announce whether a field is expanded or collapsed. The visible labels are unchanged, and the decorative `+` and `−` icons are hidden from assistive technology.

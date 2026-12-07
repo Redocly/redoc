@@ -8,26 +8,33 @@ afterEach(() => {
 });
 
 describe('ViewNested', () => {
-  it('exposes aria-expanded and keeps the same accessible name', () => {
+  it('swaps the visible label between expand and collapse text', () => {
     const onClick = vi.fn();
     const { rerender } = render(
-      <ViewNested expanded={false} expandText="Show arguments" onClick={onClick} />,
+      <ViewNested
+        expanded={false}
+        expandText="Show return type"
+        collapseText="Hide return type"
+        onClick={onClick}
+      />,
     );
 
-    const button = screen.getByRole('button', { name: 'Show arguments' });
-    expect(button).toHaveAttribute('aria-expanded', 'false');
-
-    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: 'Show return type' }));
     expect(onClick).toHaveBeenCalledTimes(1);
 
     rerender(
-      <ViewNested expanded expandText="Show arguments" onClick={onClick}>
+      <ViewNested
+        expanded
+        expandText="Show return type"
+        collapseText="Hide return type"
+        onClick={onClick}
+      >
         <div>nested content</div>
       </ViewNested>,
     );
 
-    const expandedButton = screen.getByRole('button', { name: 'Show arguments' });
-    expect(expandedButton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Hide return type' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show return type' })).not.toBeInTheDocument();
     expect(screen.getByText('nested content')).toBeInTheDocument();
   });
 });

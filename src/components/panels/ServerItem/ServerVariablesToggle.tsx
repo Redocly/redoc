@@ -7,10 +7,12 @@ import { NestedToggleButton } from '../../common/NestedToggleButton.js';
 
 type ServerVariablesToggleProps = {
   showText: string;
+  hideText: string;
 };
 
 export function ServerVariablesToggle({
   showText,
+  hideText,
   children,
 }: PropsWithChildren<ServerVariablesToggleProps>): ReactElement {
   const [expanded, setExpanded] = useState(false);
@@ -19,7 +21,7 @@ export function ServerVariablesToggle({
     <Wrapper className="view-nested-wrapper">
       <ShowProperty
         expanded={expanded}
-        label={showText}
+        label={expanded ? hideText : showText}
         onClick={() => setExpanded((prev) => !prev)}
       />
       {expanded && <StyledNested>{children}</StyledNested>}
