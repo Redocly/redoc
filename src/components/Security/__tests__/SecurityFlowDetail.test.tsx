@@ -21,14 +21,27 @@ afterEach(() => {
 });
 
 describe('SecurityFlowDetail rendering', () => {
-  it('passes scheme.type as the HTTP Authorization Scheme value', () => {
+  it('renders the basic HTTP authorization scheme without a bearer format', () => {
+    render(
+      <SecurityFlowDetail scheme={{ name: 'BasicAuth', type: 'http', scheme: 'basic' }} />,
+    );
+
+    const schemeLabel = screen.getByText('HTTP Authorization Scheme');
+    expect(screen.getByText('basic').parentElement).toBe(schemeLabel.parentElement);
+    expect(screen.queryByText('Bearer Format')).not.toBeInTheDocument();
+  });
+
+  it('renders the bearer HTTP authorization scheme and bearer format', () => {
     render(
       <SecurityFlowDetail
-        scheme={{ name: 'bearer', type: 'http', bearerFormat: 'JWT' } as SecurityScheme}
+        scheme={{ name: 'BearerAuth', type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }}
       />,
     );
-    expect(screen.getByText('HTTP Authorization Scheme')).toBeInTheDocument();
-    expect(screen.getByText('http')).toBeInTheDocument();
+
+    const schemeLabel = screen.getByText('HTTP Authorization Scheme');
+    expect(screen.getByText('bearer').parentElement).toBe(schemeLabel.parentElement);
+    const formatLabel = screen.getByText('Bearer Format');
+    expect(screen.getByText('JWT').parentElement).toBe(formatLabel.parentElement);
   });
 
   it.each([
