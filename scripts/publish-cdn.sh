@@ -29,10 +29,7 @@ else
   echo Uploading to S3 $VERSION_TAG
   copy_to_s3 "$VERSION_TAG" $@
 
-  if [[ "$VERSION_TAG" == "v2.x" ]]; then
-    echo Uploading to S3 latest
-    copy_to_s3 latest $@
-  fi
+  # `latest` belongs to 3.x, released from main
 
   echo
   echo Deployed successfully

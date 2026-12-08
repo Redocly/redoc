@@ -35,5 +35,6 @@ jobs:
           file: ./config/docker/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.docker_meta.outputs.tags }}
+          # Only the release's own tag, e.g. v2.5.5: `latest` belongs to 3.x
+          tags: redocly/redoc:${{ github.event.release.tag_name }}
           labels: ${{ steps.docker_meta.outputs.labels }}

@@ -8,9 +8,9 @@ curl -i -X POST https://purge.jsdelivr.net/ \
  -H 'content-type: application/json' \
  -d '{
       "path": [
-        "npm/redoc@latest/bundles/redoc.browser.lib.js",
-        "npm/redoc@latest/bundles/redoc.lib.js",
-        "npm/redoc@latest/bundles/redoc.standalone.js"
+        "npm/redoc@2/bundles/redoc.browser.lib.js",
+        "npm/redoc@2/bundles/redoc.lib.js",
+        "npm/redoc@2/bundles/redoc.standalone.js"
       ]
     }'
 

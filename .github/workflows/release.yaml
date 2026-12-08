@@ -1,8 +1,9 @@
 name: Publish
 
+# Releases 2.x from the v2.x branch; main releases 3.x with its own workflow.
 on:
   push:
-    branches: [main]
+    branches: [v2.x]
 
 jobs:
   bundle:
@@ -59,7 +60,7 @@ jobs:
         id: check
         uses: EndBug/version-check@v2.0.1
         with:
-          file-url: https://cdn.jsdelivr.net/npm/redoc/package.json
+          file-url: https://cdn.jsdelivr.net/npm/redoc@2/package.json
           static-checking: localIsNew
   publish:
     name: Publish to NPM
@@ -90,8 +91,9 @@ jobs:
             npm-
       - name: Before deploy
         run: npm ci && npm run declarations
+      # Keep `latest` on 3.x: a 2.x release gets its own dist-tag.
       - name: Publish to NPM
-        run: npm publish
+        run: npm publish --tag latest-v2
 
   publish-cdn:
     name: Publish to CDN
