@@ -158,7 +158,7 @@ test.describe('SchemaDefinition in OpenAPI Markdoc', () => {
       .first();
     await expect(schemaDef).toBeVisible();
 
-    await schemaDef.getByRole('button', { name: '+ Show property' }).click();
+    await schemaDef.getByRole('button', { name: 'Show property' }).click();
     await expect(
       schemaDef.locator('.schema-name').filter({ hasText: /^base64SvgSignature$/ }),
     ).toBeVisible();
