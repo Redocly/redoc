@@ -562,6 +562,71 @@ describe('extractMarkdownSections', () => {
   });
 });
 
+describe('extractMarkdownSections with headings that slug alike', () => {
+  const sectionIds = (source: string): string[] => {
+    vi.mocked(parseMarkdown).mockReturnValue(markdocParser(source));
+    return extractMarkdownSections(source).flatMap((section) => [
+      section.id,
+      ...section.items.map((child) => child.id),
+    ]);
+  };
+
+  it.each([
+    ['Japanese headings', '# (あ)\n\n# (い)', ['section/(あ)', 'section/(い)']],
+    ['repeated Japanese headings', '# (あ)\n\n# (あ)', ['section/(あ)', 'section/(あ)-1']],
+    [
+      'duplicate sections with repeated subsections',
+      '# A\n\n# A\n\n## B\n\n## B\n\n## B 1',
+      ['section/a', 'section/a-1', 'section/a-1/b', 'section/a-1/b-2', 'section/a-1/b-1'],
+    ],
+    [
+      'repeated headings',
+      '# Same\n\n# Same\n\n# Same',
+      ['section/same', 'section/same-1', 'section/same-2'],
+    ],
+    [
+      'a suffix another heading has by itself',
+      '# Same\n\n# Same\n\n# Same 1',
+      ['section/same', 'section/same-2', 'section/same-1'],
+    ],
+    [
+      'repeated subsections and parents',
+      '# A\n\n## B\n\n## B\n\n# A\n\n## B',
+      ['section/a', 'section/a/b', 'section/a/b-1', 'section/a-1', 'section/a-1/b'],
+    ],
+    [
+      'authored ids',
+      '# One {% #same %}\n\n# Two {% #same %}',
+      ['same', 'same'],
+    ],
+  ])('gives %s separate anchors unless authored', (_case, source, expected) => {
+    expect(sectionIds(source)).toEqual(expected);
+  });
+
+  it.each([
+    ['(あ)', '(あ)'],
+    ['(い)', '(い)'],
+    ['用戶 (說明)', '用戶-(說明)'],
+    ['한국어 (테스트)', '한국어-(테스트)'],
+    ['हिन्दी API', 'हिन्दी-api'],
+    ['ユーザー API', 'ユーザー-api'],
+    ['Користувачі', 'koristuvachi'],
+    ['Café', 'cafe'],
+    ['🚀 Launch', 'launch'],
+  ])('slugs the heading %s to %s', (heading, slug) => {
+    expect(sectionIds(`# ${heading}`)).toEqual([`section/${slug}`]);
+  });
+
+  it('keeps the anchors when sections are built again over the same nodes', () => {
+    vi.mocked(parseMarkdown).mockReturnValue(markdocParser('# Same\n\n# Same'));
+
+    extractMarkdownSections('...');
+    const sections = extractMarkdownSections('...');
+
+    expect(sections.map((section) => section.id)).toEqual(['section/same', 'section/same-1']);
+  });
+});
+
 describe('collectMarkdownSections', () => {
   it('links sections under the base path and keeps their section ids relative to it', () => {
     vi.mocked(parseMarkdown).mockReturnValue([
@@ -679,6 +744,18 @@ describe('resolveMarkdocHeadingIds', () => {
 
     expect(heading.attributes.id).toBe('get-pet/my-heading');
     expect(heading.attributes.deepLinkHash).toBe('/get-pet#get-pet/my-heading');
+  });
+
+  it('suffixes repeated headings and keeps them on a second run', () => {
+    const headings = ['Example', 'Example'].map((name) => makeHeadingNode(name, 3));
+
+    resolveMarkdocHeadingIds(headings, 'get-pet', 'request');
+    resolveMarkdocHeadingIds(headings, 'get-pet', 'request');
+
+    expect(headings.map(({ attributes }) => attributes.deepLinkHash)).toEqual([
+      '/get-pet#get-pet/request/example',
+      '/get-pet#get-pet/request/example-1',
+    ]);
   });
 
   it('walks nested children', () => {

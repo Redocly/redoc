@@ -56,7 +56,9 @@ export function safeSlugify(value: string): string {
 
 /** Slugify a Markdown heading text into a section segment, dropping trailing colons. */
 export function slugifyHeading(value: string): string {
-  return safeSlugify(value.trim().replace(/(?<!:):+$/, ''));
+  const text = value.normalize('NFC').trim().replace(/(?<!:):+$/, '');
+  // Keeps Unicode letters, such as Japanese or Korean, that `slugify` would otherwise drop.
+  return slugify(text, { remove: /[^\p{L}\p{M}\p{N}\s$*_+~.()'"!\-:@]+/gu }) || safeSlugify(text);
 }
 
 export function safeJsonParse<T = unknown>(str: string, fallback: T = {} as T): T {
