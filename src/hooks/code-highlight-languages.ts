@@ -268,7 +268,7 @@ export const extraLanguages = [
   ),
   patternLanguage(
     'powershell',
-    ['pwsh', 'ps1', 'posh'],
+    ['pwsh', 'ps', 'ps1', 'posh'],
     [
       // `#` starts a comment only where a token can start; here-strings come before plain quotes
       commentsAndStrings(
@@ -278,7 +278,7 @@ export const extraLanguages = [
       { className: 'literal', regex: /\$(?:true|false|null)\b/gi },
       {
         className: 'variable',
-        regex: /\$(?:\{[^}\n]*\}|(?:\w+:)?\w+|[$?^])|(?<![\w@])@[A-Za-z_]\w*/g,
+        regex: /\$(?:\{[^{}\n]*\}|(?:\w+:)?\w+|[$?^])|(?<![\w@])@[A-Za-z_]\w*/g,
       },
       { className: 'type', regex: /(?<![\w\])])\[[A-Za-z_][\w.]*(?:\[\])?\]/g },
       // cmdlets are `Verb-Noun`; a `-name` after a space is an operator or a parameter
@@ -292,7 +292,7 @@ export const extraLanguages = [
       {
         className: 'keyword',
         regex:
-          /(?<![\w.-])(?:begin|break|catch|class|continue|data|do|dynamicparam|else|elseif|end|enum|exit|filter|finally|for|foreach|from|function|if|in|param|process|return|switch|throw|trap|try|until|using|while)(?![\w-])/gi,
+          /(?<![\w.\\/:-])(?:begin|break|catch|class|continue|data|do|dynamicparam|else|elseif|end|enum|exit|filter|finally|for|foreach|from|function|if|in|param|process|return|switch|throw|trap|try|until|using|while)(?![\w-])/gi,
       },
       FUNCTION_CALL,
       NUMBER,

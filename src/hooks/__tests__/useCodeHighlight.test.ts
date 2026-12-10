@@ -137,7 +137,27 @@ describe('highlight', () => {
     );
   });
 
+  it('leaves keywords inside unquoted PowerShell paths uncolored', () => {
+    const html = highlight(
+      'Get-Item C:\\data\\in\nGet-Content ./data/in\nforeach ($x in $y) {}',
+      'pwsh',
+    );
+
+    expect(Array.from(html.matchAll(/th-keyword"[^>]*>([^<]*)</g), (match) => match[1])).toEqual([
+      'foreach',
+      'in',
+    ]);
+  });
+
+  it('scans a long line of unclosed PowerShell `${` in linear time', () => {
+    const start = performance.now();
+    highlight('${a '.repeat(40_000), 'pwsh');
+
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it('maps aliases onto the grammars that carry them', () => {
+    expect(languageOf(highlight('$a', 'ps'))).toBe('powershell');
     expect(languageOf(highlight('$a', 'ps1'))).toBe('powershell');
     expect(languageOf(highlight('int a;', 'c++'))).toBe('c');
     expect(languageOf(highlight('var a = 1;', 'C#'))).toBe('csharp');
