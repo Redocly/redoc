@@ -198,8 +198,7 @@ function scopePartialHeadings(node: Node, scope: HeadingScope): void {
  * Hands out anchors in document order: a generated one that an earlier heading already has gets
  * a `-1`, `-2`… suffix that no heading claims by itself. Authored anchors are kept as written.
  */
-function createAnchorClaimer(plainAnchors: Iterable<string>) {
-  const reserved = new Set(plainAnchors);
+function createAnchorClaimer(reserved: ReadonlySet<string>) {
   const taken = new Set<string>();
 
   return (anchor: string, isAuthored: boolean): string => {
@@ -256,7 +255,7 @@ export function resolveMarkdocHeadingIds(
     walk(ast);
   }
 
-  const claimAnchor = createAnchorClaimer(headings.map(({ relativeId }) => relativeId));
+  const claimAnchor = createAnchorClaimer(new Set(headings.map(({ relativeId }) => relativeId)));
   for (const { node, relativeId, isAuthored } of headings) {
     Object.assign(
       node.attributes,
@@ -315,28 +314,30 @@ export function extractMarkdownSections(
 
   const topLevel = Array.isArray(ast) ? ast : (ast.children ?? []);
 
-  // The ids the headings would get on their own, so a suffixed duplicate never takes one.
-  // A child's id is built on its section's final id, so the sections are settled first.
-  const headingNodes = topLevel.filter((node) => node.attributes?.level);
-  const isTopHeading = (node: Node) => node.type === 'heading' && node.attributes.level === 1;
-  const plainTopIds = headingNodes
-    .filter(isTopHeading)
-    .map((node) => headingId(headingName(node), getAuthoredId(node), undefined, slugifyHeading));
-  const claimTopAnchor = createAnchorClaimer(plainTopIds);
-  const plainIds: string[] = [];
-  let finalTopId: string | undefined;
-  for (const node of headingNodes) {
-    const authoredId = getAuthoredId(node);
-    const plainId = headingId(
-      headingName(node),
-      authoredId,
-      isTopHeading(node) ? undefined : finalTopId,
-      slugifyHeading,
-    );
-    plainIds.push(plainId);
-    if (isTopHeading(node)) finalTopId = claimTopAnchor(plainId, Boolean(authoredId));
+  // Headings with no parent, and the headings under each `#` heading.
+  const rootHeadings: Node[] = [];
+  const childHeadings = new Map<Node, Node[]>();
+  let currentHeadings = rootHeadings;
+  for (const node of topLevel) {
+    if (!node.attributes?.level) continue;
+    if (node.type === 'heading' && node.attributes.level === 1) {
+      rootHeadings.push(node);
+      currentHeadings = [];
+      childHeadings.set(node, currentHeadings);
+    } else {
+      currentHeadings.push(node);
+    }
   }
-  const claimAnchor = createAnchorClaimer(plainIds);
+
+  // The ids headings get from their own text, so a suffixed duplicate never takes one.
+  const reserved = new Set<string>();
+  const reserve = (nodes: Node[], parentId?: string): void => {
+    for (const node of nodes) {
+      reserved.add(headingId(headingName(node), getAuthoredId(node), parentId, slugifyHeading));
+    }
+  };
+  reserve(rootHeadings);
+  const claimAnchor = createAnchorClaimer(reserved);
 
   const saveHeading = (node: Node, parent?: MarkdownHeading): MarkdownHeading => {
     const authoredId = getAuthoredId(node);
@@ -353,6 +354,8 @@ export function extractMarkdownSections(
     );
 
     node.attributes.id = id;
+    // Children's ids are built on this id, so they are reserved once it is final.
+    reserve(childHeadings.get(node) ?? [], id);
 
     const item: MarkdownHeading = {
       id,

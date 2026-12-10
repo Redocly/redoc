@@ -580,6 +580,11 @@ describe('extractMarkdownSections with headings that slug alike', () => {
       ['section/a', 'section/a-1', 'section/a-1/b', 'section/a-1/b-2', 'section/a-1/b-1'],
     ],
     [
+      'a subsection before the first section',
+      '## A\n\n# A\n\n# A\n\n## B\n\n## B\n\n## B 1',
+      ['section/a', 'section/a-1', 'section/a-2', 'section/a-2/b', 'section/a-2/b-2', 'section/a-2/b-1'],
+    ],
+    [
       'repeated headings',
       '# Same\n\n# Same\n\n# Same',
       ['section/same', 'section/same-1', 'section/same-2'],
