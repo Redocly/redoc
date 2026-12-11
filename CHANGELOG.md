@@ -1,5 +1,14 @@
 # Redoc
 
+## 3.3.1
+
+### Patch Changes
+
+- 69a0ae2: Fixed heading anchors dropping Unicode letters, and headings with the same text sharing one anchor.
+- 64d30f6: Fixed an issue where the HTTP Authorization Scheme showed http instead of the scheme value.
+- 8728b76: Improved screen reader support for nested schema field toggles.
+- 1a665c8: Added syntax highlighting for PowerShell code samples (`powershell`, `pwsh`, `ps1`), which were shown as plain text.
+
 ## 3.3.0
 
 ### Minor Changes
