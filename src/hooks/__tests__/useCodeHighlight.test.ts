@@ -100,7 +100,65 @@ describe('highlight', () => {
     expect(html).toContain('th-comment');
   });
 
+  it('colors PowerShell comments, cmdlets, parameters, variables and operators', () => {
+    const html = highlight(
+      [
+        '# A comment "With Quotes" in it',
+        '$items = Invoke-RestMethod -Header @{Hello = 3} -Uri https://example.com/my-items#top',
+        'if ($items.Count -gt 0 -and $true) { return [string]::Join(",", $items) }',
+      ].join('\n'),
+      'PowerShell',
+    );
+    const tokens = (name: string) =>
+      Array.from(html.matchAll(new RegExp(`th-${name}"[^>]*>([^<]*)<`, 'g')), (match) => match[1]);
+
+    expect(languageOf(html)).toBe('powershell');
+    expect(tokens('comment')).toEqual(['# A comment &quot;With Quotes&quot; in it']);
+    expect(tokens('function')).toEqual(['Invoke-RestMethod', 'Join']);
+    expect(tokens('attr')).toEqual(['-Header', '-Uri']);
+    expect(tokens('operator')).toEqual(['-gt', '-and']);
+    expect(tokens('variable')).toEqual(['$items', '$items', '$items']);
+    expect(tokens('literal')).toEqual(['$true']);
+    expect(tokens('keyword')).toEqual(['if', 'return']);
+    expect(tokens('type')).toEqual(['[string]']);
+    expect(tokens('string')).toEqual(['&quot;,&quot;']);
+  });
+
+  it.each([
+    ['a block comment', '<# one\n"two" #>', 'comment'],
+    ['a here-string', '@"\nsay "hi" # no comment\n"@', 'string'],
+    ['a quote escaped with a backtick', '"say `"hi`" # no comment"', 'string'],
+    ['a doubled single quote', "'it''s # no comment'", 'string'],
+  ])('reads %s in PowerShell as one token per line', (_case, source, token) => {
+    const html = highlight(source, 'pwsh');
+
+    expect(html.match(/th-token th-\w+/g)).toEqual(
+      source.split('\n').map(() => `th-token th-${token}`),
+    );
+  });
+
+  it('leaves keywords inside unquoted PowerShell paths uncolored', () => {
+    const html = highlight(
+      'Get-Item C:\\data\\in\nGet-Content ./data/in\nforeach ($x in $y) {}',
+      'pwsh',
+    );
+
+    expect(Array.from(html.matchAll(/th-keyword"[^>]*>([^<]*)</g), (match) => match[1])).toEqual([
+      'foreach',
+      'in',
+    ]);
+  });
+
+  it('scans a long line of unclosed PowerShell `${` in linear time', () => {
+    const start = performance.now();
+    highlight('${a '.repeat(40_000), 'pwsh');
+
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it('maps aliases onto the grammars that carry them', () => {
+    expect(languageOf(highlight('$a', 'ps'))).toBe('powershell');
+    expect(languageOf(highlight('$a', 'ps1'))).toBe('powershell');
     expect(languageOf(highlight('int a;', 'c++'))).toBe('c');
     expect(languageOf(highlight('var a = 1;', 'C#'))).toBe('csharp');
     expect(languageOf(highlight('var a = 1;', 'C#+Newtonsoft'))).toBe('csharp');

@@ -267,6 +267,38 @@ export const extraLanguages = [
     ],
   ),
   patternLanguage(
+    'powershell',
+    ['pwsh', 'ps', 'ps1', 'posh'],
+    [
+      // `#` starts a comment only where a token can start; here-strings come before plain quotes
+      commentsAndStrings(
+        /<#[\s\S]*?#>|(?<![^\s;(){}|,])#[^\n]*|@"\n[\s\S]*?\n"@|@'\n[\s\S]*?\n'@|"(?:`[\s\S]|""|[^"`])*"|'(?:''|[^'])*'/g,
+        /^<?#/,
+      ),
+      { className: 'literal', regex: /\$(?:true|false|null)\b/gi },
+      {
+        className: 'variable',
+        regex: /\$(?:\{[^{}\n]*\}|(?:\w+:)?\w+|[$?^])|(?<![\w@])@[A-Za-z_]\w*/g,
+      },
+      { className: 'type', regex: /(?<![\w\])])\[[A-Za-z_][\w.]*(?:\[\])?\]/g },
+      // cmdlets are `Verb-Noun`; a `-name` after a space is an operator or a parameter
+      { className: 'function', regex: /(?<![\w$.:/\-])[A-Za-z]+-[A-Za-z]\w*(?![\w-])/g },
+      {
+        className: 'operator',
+        regex:
+          /(?<![^\s(])-(?:[ic]?(?:eq|ne|gt|ge|lt|le|like|notlike|match|notmatch|contains|notcontains|in|notin|replace|split)|and|or|xor|not|join|is|isnot|as|f|band|bor|bxor|bnot|shl|shr)(?![\w-])/gi,
+      },
+      { className: 'attr', regex: /(?<![^\s(])-[A-Za-z_]\w*:?/g },
+      {
+        className: 'keyword',
+        regex:
+          /(?<![\w.\\/:-])(?:begin|break|catch|class|continue|data|do|dynamicparam|else|elseif|end|enum|exit|filter|finally|for|foreach|from|function|if|in|param|process|return|switch|throw|trap|try|until|using|while)(?![\w-])/gi,
+      },
+      FUNCTION_CALL,
+      NUMBER,
+    ],
+  ),
+  patternLanguage(
     'ruby',
     ['rb'],
     [
