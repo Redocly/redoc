@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # Keep the digest-pinned base images in the published Docker image current,
+  # so OS package fixes (e.g. Alpine security updates) reach redocly/redoc.
+  - package-ecosystem: docker
+    directory: /config/docker
+    schedule:
+      interval: weekly
+    groups:
+      docker-base-images:
+        patterns:
+          - "*"
+
+  # Workflow actions are pinned by commit SHA; keep them up to date too.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
