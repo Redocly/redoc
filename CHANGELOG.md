@@ -1,5 +1,11 @@
 # Redoc
 
+## 3.4.1
+
+### Patch Changes
+
+- f6e4476: Removed the generated grpcurl, Node.js, Python and Go code samples from gRPC API documentation. The request panel displays only the payload.
+
 ## 3.4.0
 
 ### Minor Changes
