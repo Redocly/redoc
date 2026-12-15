@@ -14,14 +14,32 @@ export async function resolveProtoUrl(url: string): Promise<ResolvedSpec> {
     const definition = await parseProto({
       entry,
       read: async (path) => {
-        const response = await fetchDefinition(
-          path === entry ? entryUrl : new URL(path, directory).href,
-        );
-        return response.ok ? response.text() : undefined;
+        const url = path === entry ? entryUrl : new URL(path, directory).href;
+        // `new URL` decodes `%2e%2e` and reads `https:/host` as another origin.
+        if (path !== entry && !url.startsWith(directory.href)) return undefined;
+        const response = await fetchProto(url);
+        if (response.ok) return response.text();
+        if (path === entry) {
+          throw new DefinitionLoadError(
+            'fetch',
+            `Request failed with status ${response.status}`,
+            response.status,
+          );
+        }
+        return undefined;
       },
     });
     return { document: definition, type: apiSpecType.GRPC };
   } catch (error) {
+    if (error instanceof DefinitionLoadError) throw error;
     throw new DefinitionLoadError('parse', errorMessage(error));
+  }
+}
+
+async function fetchProto(url: string): Promise<Response> {
+  try {
+    return await fetchDefinition(url);
+  } catch (error) {
+    throw new DefinitionLoadError('fetch', errorMessage(error), 0);
   }
 }

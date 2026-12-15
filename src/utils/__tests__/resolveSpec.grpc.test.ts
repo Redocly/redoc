@@ -85,6 +85,40 @@ describe('resolveSpec with a .proto URL', () => {
     consoleError.mockRestore();
   });
 
+  it('reports a missing entry file as a fetch error with its status', async () => {
+    stubFetch({});
+
+    await expect(
+      resolveSpec({ specUrl: 'https://example.com/protos/cafe.proto', skipBundle: false }),
+    ).rejects.toMatchObject({ stage: 'fetch', httpStatus: 404 });
+  });
+
+  it('reports a network failure as a fetch error', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+
+    await expect(
+      resolveSpec({ specUrl: 'https://example.com/protos/cafe.proto', skipBundle: false }),
+    ).rejects.toMatchObject({ stage: 'fetch', httpStatus: 0 });
+  });
+
+  it.each([
+    ['an encoded parent folder', '%2e%2e/secret.proto', 'https://example.com/secret.proto'],
+    ['an absolute URL', 'https://evil.com/x.proto', 'https://evil.com/x.proto'],
+  ])('fetches no import that leaves the entry folder through %s', async (_, name, outside) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const requested = stubFetch({
+      'https://example.com/protos/cafe.proto': `syntax = "proto3";\npackage cafe;\nimport "${name}";\nmessage Item {}\n`,
+      [outside]: 'syntax = "proto3";\nmessage Secret {}\n',
+    });
+
+    await resolveSpec({ specUrl: 'https://example.com/protos/cafe.proto', skipBundle: false });
+
+    expect(requested.filter((url) => !url.startsWith('https://example.com/protos/'))).toEqual([]);
+    vi.restoreAllMocks();
+  });
+
   it('reports a type that does not resolve as a parse error', async () => {
     stubFetch({
       'https://example.com/protos/cafe.proto':

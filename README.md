@@ -37,7 +37,7 @@ enter the URL for your definition and select **TRY IT**.
 - Responsive three-panel design with menu/scrolling synchronization
 - Support for OpenAPI 3.2, OpenAPI 3.1, OpenAPI 3.0, and Swagger 2.0
 - Support for AsyncAPI 3.x and GraphQL (SDL) — the format is detected from the document
-- Support for gRPC proto2, proto3 and the newer Protobuf Editions(2023, 2024, 2026)
+- Support for gRPC proto2, proto3
 - MCP (Model Context Protocol) server documentation with the [`x-mcp`](https://redocly.com/docs/platform/content/api-docs/openapi-extensions/x-mcp) specification extension
 - Improved built-in search
 - **Copy**, **Open in ChatGPT**, and **Open in Claude** actions on every page to work with the docs in your AI assistant
