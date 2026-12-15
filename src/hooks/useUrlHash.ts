@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-import { URL_REPLACE_EVENT } from './useRouterHashBridge.js';
-import { deepLinkHash } from './deepLinkHash.js';
+import { subscribeUrlHash } from '../utils/url-channel.js';
+import { deepLinkHash } from '../utils/deepLinkHash.js';
 
 type Options = {
   trackSilentReplaces?: boolean;
@@ -9,26 +9,15 @@ type Options = {
   enabled?: boolean;
 };
 
-function makeSubscribe(events: readonly string[]) {
-  return (callback: () => void): (() => void) => {
-    if (typeof window === 'undefined') return () => {};
-    for (const event of events) window.addEventListener(event, callback);
-    return () => {
-      for (const event of events) window.removeEventListener(event, callback);
-    };
-  };
+/** Avoids `useLocation()`, which re-renders every consumer on any URL change even when the
+ *  hash is unchanged. */
+function subscribeHash(callback: () => void): () => void {
+  return subscribeUrlHash(callback);
 }
 
-/** Router/browser hash changes only. Avoids `useLocation()`, which re-renders
- *  every consumer on any URL change even when the hash is unchanged. */
-const subscribeHash = makeSubscribe(['hashchange', 'popstate']);
-
-/** Same, plus scroll-spy's replaceState rewrites. */
-const subscribeHashWithSilentReplaces = makeSubscribe([
-  'hashchange',
-  'popstate',
-  URL_REPLACE_EVENT,
-]);
+function subscribeHashWithSilentReplaces(callback: () => void): () => void {
+  return subscribeUrlHash(callback, { trackSilentReplaces: true });
+}
 
 function getHashSnapshot(): string {
   if (typeof window === 'undefined') return '';

@@ -24,7 +24,7 @@ const indexSchema = {
 } as DocumentOptions;
 
 /** The document plus the two joined fields that only the index reads. */
-type IndexedDocument = SearchDocument & { paramNames: string; all: string };
+type IndexedDocument = Omit<SearchDocument, 'schemaUses'> & { paramNames: string; all: string };
 
 /**
  * FlexSearch boots each field worker from a page-global `_factory`: a function whose source is
@@ -60,7 +60,10 @@ export function createSearchIndex(): Document {
   return createIndex(installWorkerFactory());
 }
 
-/** Joins the values the index needs. The copy is temporary — the engine keeps the original. */
+/**
+ * Joins the values the index needs: the document's own, without the rows of the schemas it
+ * uses. The copy is temporary — the engine keeps the original.
+ */
 export function toIndexedDocument(document: SearchDocument): DocumentData {
   const parameters = document.parameters ?? [];
   const parts: (string | string[] | undefined)[] = [
@@ -81,8 +84,9 @@ export function toIndexedDocument(document: SearchDocument): DocumentData {
     );
   }
 
+  const { schemaUses: _, ...own } = document;
   const indexed: IndexedDocument = {
-    ...document,
+    ...own,
     paramNames: parameters.map((parameter) => toText(parameter.name)).join(' '),
     all: parts.map(toText).filter(Boolean).join(' '),
   };
@@ -91,7 +95,8 @@ export function toIndexedDocument(document: SearchDocument): DocumentData {
 
 export async function candidateIds(index: Document, query: string): Promise<Set<Id>> {
   const ids = new Set<Id>();
-  const hits = await index.search(query, { limit: SEARCH_CANDIDATE_LIMIT });
+  // Worker mode returns a promise, though the typings declare the in-thread result.
+  const hits = await Promise.resolve(index.search(query, { limit: SEARCH_CANDIDATE_LIMIT }));
   for (const searchResult of hits) {
     for (const id of searchResult.result) ids.add(id);
   }

@@ -193,13 +193,15 @@ function parseListOption(value: unknown, name: string): unknown[] {
   return [];
 }
 
+const DOWNLOAD_FILE_EXTENSIONS = ['yaml', 'json', 'gql', 'graphql', '.proto'];
+
 function getFileNameFromUrl(url: string, type: ApiSpecType): string {
   const filename = url
     .split('?')[0]
     .split(/[\\/]/) // handle backslash for Windows system
     .pop();
 
-  if (filename && ['yaml', 'json', 'gql', 'graphql'].some((ext) => filename.includes(ext))) {
+  if (filename && DOWNLOAD_FILE_EXTENSIONS.some((ext) => filename.includes(ext))) {
     return filename;
   }
 
@@ -210,6 +212,8 @@ function getFileNameFromUrl(url: string, type: ApiSpecType): string {
       return 'asyncapi.yaml';
     case apiSpecType.GRAPHQL:
       return 'graphql.gql';
+    case apiSpecType.GRPC:
+      return 'grpc.proto';
     default:
       return 'description.json';
   }

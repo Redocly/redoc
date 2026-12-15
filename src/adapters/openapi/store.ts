@@ -1,7 +1,6 @@
 import type { ApiStore, SecuritySchemeEntry } from '../../types/store.js';
 import type {
   OpenAPIDefinition,
-  OpenAPIExample,
   OpenAPISchema,
   OpenAPISecurityScheme,
   OpenApiStoreContext,
@@ -23,6 +22,7 @@ import {
 import { readRbacScope, rbacProp, splitRbacSection } from '../rbac.js';
 import { parseMarkdown } from '../utils/parseMarkdown.js';
 import { resolveOpenApiExampleValue } from './resolve-openapi-example-value.js';
+import { namedOpenApiExamples } from './named-examples.js';
 
 function normalizeImplicitDiscriminators(document: OpenAPIDefinition): void {
   const schemas = document.components?.schemas;
@@ -53,7 +53,7 @@ function normalizeImplicitDiscriminators(document: OpenAPIDefinition): void {
   }
 }
 
-const VALUE_KEYS = new Set([
+export const VALUE_KEYS = new Set([
   'example',
   'examples',
   'x-example',
@@ -62,7 +62,7 @@ const VALUE_KEYS = new Set([
   'const',
   'enum',
 ]);
-const NAME_MAP_KEYS = new Set([
+export const NAME_MAP_KEYS = new Set([
   'properties',
   'patternProperties',
   'dependentSchemas',
@@ -152,20 +152,15 @@ export function populateOpenApiStore(
     }
   }
 
-  if (components.examples) {
-    const { sectionRbac, entries } = splitRbacSection(components.examples);
-    for (const [name, rawExample] of entries) {
-      const example = (resolveRef(doc, rawExample) ?? rawExample) as OpenAPIExample;
-      if (!example || typeof example !== 'object') continue;
-      registerExample(exampleStore, {
-        id: `components/examples/${name}`,
-        value: resolveOpenApiExampleValue(example),
-        summary: typeof example.summary === 'string' ? example.summary : undefined,
-        description: pickRenderableDescription(example.description),
-        externalValue: example.externalValue,
-        ...rbacProp(readRbacScope(rawExample) ?? readRbacScope(example) ?? sectionRbac),
-      });
-    }
+  for (const { name, example, rbac } of namedOpenApiExamples(components.examples, doc)) {
+    registerExample(exampleStore, {
+      id: `components/examples/${name}`,
+      value: resolveOpenApiExampleValue(example),
+      summary: typeof example.summary === 'string' ? example.summary : undefined,
+      description: pickRenderableDescription(example.description),
+      externalValue: example.externalValue,
+      ...rbacProp(rbac),
+    });
   }
 
   if (components.securitySchemes) {

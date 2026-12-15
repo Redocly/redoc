@@ -1,9 +1,9 @@
-import type { OperationParameter } from '@redocly/theme/core/openapi';
+import type { OperationParameter } from '@redocly/theme/core/types';
 import type { Node } from '@redocly/markdoc';
 import type { ItemContentNode } from '../../../../types/content.js';
 import type { ExampleEntry, SchemaEntry, SecuritySchemeEntry } from '../../../../types/store.js';
 import type { GraphqlStoreMeta } from '../../../../types/graphql-store.js';
-import type { SchemaWalker } from '../schema-walker.js';
+import type { SchemaFieldUse, SchemaWalker } from '../schema-walker.js';
 import type { DescriptionFormatter, WalkScope } from '../context.js';
 import type { DeepLinkBuilder } from '../../../../utils/deep-link.js';
 
@@ -15,7 +15,8 @@ export type ExtractContext = {
   link: DeepLinkBuilder;
   scope: WalkScope;
   paramsMap: Record<string, OperationParameter>;
-  visited: Set<string>;
+  /** The schemas the page's rows use, each placed after the rows that come before it. */
+  schemaUses: SchemaFieldUse[];
   walker: SchemaWalker;
   formatDescription: DescriptionFormatter;
   hasSchemas: boolean;
@@ -37,6 +38,14 @@ export type Extractor = {
 
 export function addRow(ctx: ExtractContext, param: OperationParameter): void {
   ctx.paramsMap[getParameterId(param, ctx.scope.callbackId)] = param;
+}
+
+/** Places the rows of `use` after the rows the page has so far; a schema without a store entry adds nothing. */
+export function addSchemaUse(
+  ctx: ExtractContext,
+  use: Omit<SchemaFieldUse, 'at'> | undefined,
+): void {
+  if (use) ctx.schemaUses.push({ ...use, at: Object.keys(ctx.paramsMap).length });
 }
 
 export function describe(ctx: ExtractContext, desc: string | Node | Node[] | undefined): string {

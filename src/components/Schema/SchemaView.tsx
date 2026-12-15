@@ -8,9 +8,8 @@ import type { AsyncAPISchema } from '../../types/asyncapi.js';
 import type { PropertyRendererProps } from './views/PropertyRenderer.js';
 
 import { isSchemaNode } from '../../types/schema.js';
-import { schemaEntryAtom } from '../../jotai/schema.js';
+import { schemaDocumentAtom, schemaEntryAtom } from '../../jotai/schema.js';
 import { globalOptionsAtom } from '../../jotai/store.js';
-import { useSchemaDocument } from './hooks/useSchemaDocument.js';
 import { buildSchemaFieldSuffix } from './hooks/useSchemaFieldDeepLink.js';
 import { PropertyRenderer, printsOwnDescription } from './views/PropertyRenderer.js';
 import { SchemaDescription } from './SchemaDescription.js';
@@ -52,7 +51,7 @@ function SchemaViewComponent({
 }: SchemaViewProps): ReactElement {
   const entry = useAtomValue(schemaEntryAtom(schemaId ?? ''));
   const { sortRequiredPropsFirst } = useAtomValue(globalOptionsAtom);
-  const document = useSchemaDocument();
+  const document = useAtomValue(schemaDocumentAtom);
   const sectionCtx = useContext(DeepLinkSectionContext);
   const expandableSectionKey = buildSchemaFieldSuffix(sectionCtx, '');
 
@@ -69,9 +68,17 @@ function SchemaViewComponent({
             rootJsonPointer: resolvedRootPointer,
             exampleSerializer,
             sortRequiredPropsFirst,
+            dialectId: entry?.dialect,
           })
         : undefined,
-    [resolvedSchema, document, resolvedRootPointer, exampleSerializer, sortRequiredPropsFirst],
+    [
+      resolvedSchema,
+      document,
+      resolvedRootPointer,
+      exampleSerializer,
+      sortRequiredPropsFirst,
+      entry?.dialect,
+    ],
   );
 
   useExpandableSection(expandableSectionKey, Boolean(property?.isExpandable));

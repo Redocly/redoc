@@ -12,7 +12,7 @@ import { normalizeOptions } from '../../../options/normalizeOptions.js';
 import { ItemIdContext } from '../../../hooks/useDeepLinkSection.js';
 import { TelemetryContext } from '../../../contexts/telemetry.js';
 import { RedocTelemetry } from '../../../telemetry/RedocTelemetry.js';
-import { reassertUrlHash } from '../../../hooks/useUrlHashReassert.js';
+import { reassertUrlHash } from '../../../utils/url-channel.js';
 import {
   convertExplicitExample,
   useActiveMessageKey,

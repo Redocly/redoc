@@ -228,7 +228,7 @@ describe('media-type content registration', () => {
     expect(response?.mediaTypeContent?.['application/json']?.exampleIds).toEqual([
       'paths/~1pets/post/responses/200/content/application~1json/example',
     ]);
-    expect(response?.schemaId).toBe(response?.mediaTypeContent?.['application/json']?.schemaId);
+    expect(response?.mediaTypeContent?.['application/json']?.schemaId).toBeDefined();
     expect(response?.mediaTypeContent?.['text/plain']?.schemaId).toBeDefined();
   });
 });

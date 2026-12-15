@@ -5,7 +5,7 @@ import { createStore, Provider as JotaiProvider } from 'jotai';
 import type { useCopySpecSlice } from '../../../hooks/useCopySpecSlice.js';
 import type { RawApiDocsOptions } from '../../../types/options.js';
 
-import { ClipboardService } from '@redocly/theme/core/openapi';
+import { ClipboardService } from '@redocly/theme/core/utils/clipboard-service';
 import { globalStoreAtom } from '../../../jotai/store.js';
 import { normalizeOptions } from '../../../options/normalizeOptions.js';
 import { PageActions } from '../PageActions.js';

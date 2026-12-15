@@ -1747,6 +1747,130 @@ describe('OneOfSwitcher variant nesting chrome', () => {
   });
 });
 
+describe('OneOfSwitcher nullable object option', () => {
+  function renderTopLevelOneOf(activeTypeLabel: string) {
+    const switcher: SwitcherType = {
+      type: 'oneOf',
+      label: switcherLabel.ONE_OF,
+      options: {
+        Foo2: opt({ typeLabel: activeTypeLabel, properties: { bar: { type: 'string' } } }),
+        Foo1: opt({ typeLabel: 'object', properties: { foo1: { type: 'string' } } }),
+      },
+    };
+    return renderWithStore(
+      <SwitcherRenderer
+        property={makeSwitcherProperty(switcher)}
+        level={1}
+        fieldParentsName={[]}
+      />,
+    );
+  }
+
+  it('shows that the selected top-level object option can be null', () => {
+    renderTopLevelOneOf('object or null');
+    expect(screen.getByText('object or null')).toBeInTheDocument();
+  });
+
+  it('shows no type label for a non-nullable top-level object option', () => {
+    renderTopLevelOneOf('object');
+    expect(screen.getByText('bar')).toBeInTheDocument();
+    expect(screen.queryByText('object')).not.toBeInTheDocument();
+  });
+});
+
+describe('DiscriminatorSwitcher nullable body', () => {
+  function renderDiscriminatorBody(type: string, level: number) {
+    const switcher = makeDiscriminator('kind', {
+      Cat: { properties: { kind: { type: 'string' }, meow: { type: 'string' } } },
+    });
+    return renderWithStore(
+      <SwitcherRenderer
+        property={{ ...makeSwitcherProperty(switcher), type }}
+        level={level}
+        fieldParentsName={[]}
+      />,
+    );
+  }
+
+  it('shows that a top-level discriminator body can be null', () => {
+    renderDiscriminatorBody('object or null', 1);
+    expect(screen.getByText('object or null')).toBeInTheDocument();
+    expect(screen.getByText('meow')).toBeInTheDocument();
+  });
+
+  it('shows no type label for a non-nullable top-level discriminator body', () => {
+    renderDiscriminatorBody('object', 1);
+    expect(screen.queryByText('object')).not.toBeInTheDocument();
+  });
+
+  it('leaves a nested discriminator type to its field row', () => {
+    renderDiscriminatorBody('object or null', 2);
+    expect(screen.queryByText('object or null')).not.toBeInTheDocument();
+  });
+});
+
+describe('OneOfSwitcher array item option with its own switcher', () => {
+  function renderArrayItem(selected: SwitcherOptionType) {
+    const switcher: SwitcherType = {
+      type: 'oneOf',
+      label: switcherLabel.ONE_OF,
+      options: { Pet: selected, null: opt({ typeLabel: 'null', properties: undefined }) },
+    };
+    return renderWithStore(
+      <SwitcherRenderer
+        property={{ ...makeSwitcherProperty(switcher), type: 'Pet (object) or null' }}
+        level={2}
+        fieldParentsName={[]}
+        isArrayItem
+      />,
+    );
+  }
+
+  it('does not label the selected option with the type of the whole item', () => {
+    renderArrayItem(
+      opt({
+        typeLabel: 'object',
+        properties: undefined,
+        switcher: makeDiscriminator('kind', {
+          Cat: { properties: { kind: { type: 'string' } } },
+        }),
+      }),
+    );
+    expect(screen.queryByText('Pet (object) or null')).not.toBeInTheDocument();
+  });
+
+  it('shows that the selected discriminator option can be null', () => {
+    renderArrayItem(
+      opt({
+        typeLabel: 'object or null',
+        properties: undefined,
+        switcher: makeDiscriminator('kind', {
+          Cat: { properties: { kind: { type: 'string' } } },
+        }),
+      }),
+    );
+    expect(screen.getByText('object or null')).toBeInTheDocument();
+  });
+
+  it('shows that the selected option with its own oneOf can be null', () => {
+    renderArrayItem(
+      opt({
+        typeLabel: 'object or null',
+        properties: { limit: { type: 'integer' } },
+        switcher: {
+          type: 'oneOf',
+          label: switcherLabel.ONE_OF,
+          options: {
+            ById: opt({ properties: { id: { type: 'string' } } }),
+            ByName: opt({ properties: { name: { type: 'string' } } }),
+          },
+        },
+      }),
+    );
+    expect(screen.getByText('object or null')).toBeInTheDocument();
+  });
+});
+
 describe('SwitcherRenderer schema title link', () => {
   const SCHEMA_SLUG = '/docs/openapi/schemas/timepluralunit';
 

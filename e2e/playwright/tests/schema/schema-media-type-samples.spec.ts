@@ -36,9 +36,9 @@ test.describe('MediaTypeSamples', () => {
 
     const rightPanel = operationSection
       .locator('[data-component-name="Panel/PanelBody"]')
-      .filter({ has: page.locator('button[aria-label="Discriminator"]') })
+      .filter({ has: page.getByRole('button', { name: /Discriminator$/ }) })
       .first();
-    const codeSampleDiscriminator = rightPanel.locator('button[aria-label="Discriminator"]');
+    const codeSampleDiscriminator = rightPanel.getByRole('button', { name: /Discriminator$/ });
     await expect(codeSampleDiscriminator).toContainText('coffee');
   });
 
@@ -48,9 +48,9 @@ test.describe('MediaTypeSamples', () => {
     await selectPayloadSample(page, operationSection);
     const rightPanel = operationSection
       .locator('[data-component-name="Panel/PanelBody"]')
-      .filter({ has: page.locator('button[aria-label="Discriminator"]') })
+      .filter({ has: page.getByRole('button', { name: /Discriminator$/ }) })
       .first();
-    const codeSampleDiscriminator = rightPanel.locator('button[aria-label="Discriminator"]');
+    const codeSampleDiscriminator = rightPanel.getByRole('button', { name: /Discriminator$/ });
     await expect(codeSampleDiscriminator).toContainText('coffee');
 
     const pastryTab = page

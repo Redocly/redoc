@@ -25,20 +25,18 @@ afterEach(() => {
 
 it('should render the broker host URL and protocol', () => {
   const { rerender } = render(
-    <BrokerOverviewSection broker={{ url: 'amqp://rabbit:5672', protocol: 'kafka' } as never} />,
+    <BrokerOverviewSection broker={{ url: 'amqp://rabbit:5672', protocol: 'kafka' }} />,
   );
   expect(screen.getByText('amqp://rabbit:5672')).toBeInTheDocument();
 
-  rerender(
-    <BrokerOverviewSection broker={{ url: 'kafka://broker:9092', protocol: 'amqp' } as never} />,
-  );
+  rerender(<BrokerOverviewSection broker={{ url: 'kafka://broker:9092', protocol: 'amqp' }} />);
   expect(screen.getByText('amqp')).toBeInTheDocument();
 });
 
 it('should render protocol with version label when protocolVersion is provided', () => {
   render(
     <BrokerOverviewSection
-      broker={{ url: 'kafka://broker:9092', protocol: 'kafka', protocolVersion: '2.6' } as never}
+      broker={{ url: 'kafka://broker:9092', protocol: 'kafka', protocolVersion: '2.6' }}
     />,
   );
   expect(screen.getByText(/kafka.*2\.6/)).toBeInTheDocument();
@@ -48,15 +46,13 @@ it('should render protocol with version label when protocolVersion is provided',
 it('should render title, summary and description when provided', () => {
   render(
     <BrokerOverviewSection
-      broker={
-        {
-          url: 'kafka://broker:9092',
-          protocol: 'kafka',
-          title: 'Prod Broker',
-          summary: 'Main broker',
-          description: 'Used in production',
-        } as never
-      }
+      broker={{
+        url: 'kafka://broker:9092',
+        protocol: 'kafka',
+        title: 'Prod Broker',
+        summary: 'Main broker',
+        description: 'Used in production',
+      }}
     />,
   );
   expect(screen.getByText('Prod Broker')).toBeInTheDocument();
@@ -67,22 +63,18 @@ it('should render title, summary and description when provided', () => {
 it('should show the variables section when variables are present and hide it when absent', () => {
   const { rerender } = render(
     <BrokerOverviewSection
-      broker={
-        {
-          url: 'kafka://broker:9092',
-          protocol: 'kafka',
-          variables: { region: { default: 'us-east' } },
-        } as never
-      }
+      broker={{
+        url: 'kafka://broker:9092',
+        protocol: 'kafka',
+        variables: { region: { default: 'us-east' } },
+      }}
     />,
   );
   expect(screen.getByText('Variables')).toBeInTheDocument();
   expect(screen.getByText('region')).toBeInTheDocument();
   expect(screen.getByText('us-east')).toBeInTheDocument();
 
-  rerender(
-    <BrokerOverviewSection broker={{ url: 'kafka://broker:9092', protocol: 'kafka' } as never} />,
-  );
+  rerender(<BrokerOverviewSection broker={{ url: 'kafka://broker:9092', protocol: 'kafka' }} />);
   expect(screen.queryByText('Variables')).toBeNull();
 });
 
@@ -103,9 +95,7 @@ it('should show the tags section when tags are present and hide it when absent',
   expect(screen.getByText('events')).toBeInTheDocument();
 
   rerender(
-    <BrokerOverviewSection
-      broker={{ url: 'kafka://broker:9092', protocol: 'kafka', tags: [] } as any}
-    />,
+    <BrokerOverviewSection broker={{ url: 'kafka://broker:9092', protocol: 'kafka', tags: [] }} />,
   );
   expect(screen.queryByText('Tags')).toBeNull();
 });
@@ -113,14 +103,12 @@ it('should show the tags section when tags are present and hide it when absent',
 it('should render the pathname and external docs when provided and hide them when absent', () => {
   const { rerender } = render(
     <BrokerOverviewSection
-      broker={
-        {
-          url: 'broker.cafe.test:8883',
-          protocol: 'mqtt',
-          pathname: '/gateway-v1',
-          externalDocs: { url: 'https://docs.cafe.test/broker', description: 'Broker setup guide' },
-        } as never
-      }
+      broker={{
+        url: 'broker.cafe.test:8883',
+        protocol: 'mqtt',
+        pathname: '/gateway-v1',
+        externalDocs: { url: 'https://docs.cafe.test/broker', description: 'Broker setup guide' },
+      }}
     />,
   );
   expect(screen.getByText('Pathname:')).toBeInTheDocument();
@@ -130,9 +118,7 @@ it('should render the pathname and external docs when provided and hide them whe
     'https://docs.cafe.test/broker',
   );
 
-  rerender(
-    <BrokerOverviewSection broker={{ url: 'broker.cafe.test:8883', protocol: 'mqtt' } as never} />,
-  );
+  rerender(<BrokerOverviewSection broker={{ url: 'broker.cafe.test:8883', protocol: 'mqtt' }} />);
   expect(screen.queryByText('Pathname:')).toBeNull();
   expect(screen.queryByRole('link')).toBeNull();
 });
@@ -157,13 +143,11 @@ it('shows an external docs description given as parsed Markdown as plain text', 
 it('shows variable default and enum values as written', () => {
   render(
     <BrokerOverviewSection
-      broker={
-        {
-          url: '{region}.broker.cafe.test:8883',
-          protocol: 'mqtt',
-          variables: { region: { default: 'us-east', enum: ['us-east', 'eu-central'] } },
-        } as never
-      }
+      broker={{
+        url: '{region}.broker.cafe.test:8883',
+        protocol: 'mqtt',
+        variables: { region: { default: 'us-east', enum: ['us-east', 'eu-central'] } },
+      }}
     />,
   );
   const tags = screen.getAllByTestId('tag');
@@ -174,23 +158,21 @@ it('shows variable default and enum values as written', () => {
 it('should show the security section when the server has security and hide it otherwise', () => {
   const { rerender } = render(
     <BrokerOverviewSection
-      broker={
-        {
-          url: 'broker.cafe.test:8883',
-          protocol: 'mqtt',
-          security: [
-            {
-              schemes: [
-                {
-                  name: 'userPass',
-                  type: 'userPassword',
-                  description: 'Broker user name and password.',
-                },
-              ],
-            },
-          ],
-        } as never
-      }
+      broker={{
+        url: 'broker.cafe.test:8883',
+        protocol: 'mqtt',
+        security: [
+          {
+            schemes: [
+              {
+                name: 'userPass',
+                type: 'userPassword',
+                description: 'Broker user name and password.',
+              },
+            ],
+          },
+        ],
+      }}
     />,
   );
   expect(screen.getByText('Security')).toBeInTheDocument();
@@ -198,30 +180,26 @@ it('should show the security section when the server has security and hide it ot
   expect(screen.getByText('Broker user name and password.')).toBeInTheDocument();
   expect(screen.getByText('userPassword')).toBeInTheDocument();
 
-  rerender(
-    <BrokerOverviewSection broker={{ url: 'broker.cafe.test:8883', protocol: 'mqtt' } as never} />,
-  );
+  rerender(<BrokerOverviewSection broker={{ url: 'broker.cafe.test:8883', protocol: 'mqtt' }} />);
   expect(screen.queryByText('Security')).toBeNull();
 });
 
 it('should separate schemes required together with "and" and alternatives with "or"', () => {
   render(
     <BrokerOverviewSection
-      broker={
-        {
-          url: 'broker.cafe.test:8883',
-          protocol: 'mqtt',
-          security: [
-            {
-              schemes: [
-                { name: 'userPass', type: 'userPassword' },
-                { name: 'certs', type: 'X509' },
-              ],
-            },
-            { schemes: [{ name: 'apiKey', type: 'httpApiKey' }] },
-          ],
-        } as never
-      }
+      broker={{
+        url: 'broker.cafe.test:8883',
+        protocol: 'mqtt',
+        security: [
+          {
+            schemes: [
+              { name: 'userPass', type: 'userPassword' },
+              { name: 'certs', type: 'X509' },
+            ],
+          },
+          { schemes: [{ name: 'apiKey', type: 'httpApiKey' }] },
+        ],
+      }}
     />,
   );
   expect(screen.getByText('and')).toBeInTheDocument();

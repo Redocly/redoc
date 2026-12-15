@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 
-import type { SegmentedOption } from '@redocly/theme/core/openapi';
+import type { SegmentedOption } from '@redocly/theme/core/types';
 import type { SwitcherOptionType } from '../../../types/schema.js';
 
-import { isUndefined } from '@redocly/theme/core/openapi';
+import { isUndefined } from '@redocly/theme/core/utils/type-guards';
 import { Segmented } from '@redocly/theme/components/Segmented/Segmented';
 
 import { strikethroughText } from '../../../utils/string.js';

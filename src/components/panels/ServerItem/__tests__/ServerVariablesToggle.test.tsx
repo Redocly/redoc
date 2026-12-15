@@ -15,11 +15,13 @@ describe('ServerVariablesToggle', () => {
       </ServerVariablesToggle>,
     );
 
-    const button = screen.getByRole('button', { name: 'Show 2 variables' });
+    const button = screen.getByRole('button', { name: 'Show 2 variables', expanded: false });
     expect(screen.queryByText('variables content')).not.toBeInTheDocument();
 
     fireEvent.click(button);
-    expect(screen.getByRole('button', { name: 'Hide 2 variables' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hide 2 variables', expanded: true }),
+    ).toBeInTheDocument();
     expect(screen.getByText('variables content')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide 2 variables' }));

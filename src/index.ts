@@ -8,6 +8,13 @@ export type { RedocStandaloneProps } from './RedocStandalone.js';
 export { RedoclyApiDocsStandalone } from './RedoclyApiDocsStandalone.js';
 export type { RedoclyApiDocsStandaloneProps } from './RedoclyApiDocsStandalone.js';
 export { convertSwagger2OpenAPI } from './services/spec-convert/index.js';
+export { parseProto } from './services/proto/index.js';
+export type {
+  MissingProtoImport,
+  ParseProtoOptions,
+  ProtoDefinition,
+  ProtoDescription,
+} from './services/proto/index.js';
 export { logoFromSpec } from './utils/x-logo.js';
 export { ServerStyleSheet } from 'styled-components';
 export { Redoc } from './Redoc.js';

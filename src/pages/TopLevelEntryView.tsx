@@ -55,7 +55,7 @@ export const TopLevelEntryView = memo(function TopLevelEntryView({
           if (child.content === null) return null;
           if (gateByParent && !isGateOpen(child.gatePath, activePath)) return null;
           return (
-            <LazySection key={child.path} sectionId={child.path} eager={child.path === eagerOpSlug}>
+            <LazySection key={child.key} sectionId={child.path} eager={child.path === eagerOpSlug}>
               <ComponentMapper
                 sectionId={child.path}
                 type={child.content.contentType}

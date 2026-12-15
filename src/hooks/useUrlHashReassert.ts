@@ -1,23 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-let reassertCount = 0;
-const reassertListeners = new Set<() => void>();
-
-export function reassertUrlHash(): void {
-  reassertCount += 1;
-  for (const listener of reassertListeners) listener();
-}
-
-function subscribeReassert(callback: () => void): () => void {
-  reassertListeners.add(callback);
-  return () => {
-    reassertListeners.delete(callback);
-  };
-}
-
-function getReassertCount(): number {
-  return reassertCount;
-}
+import { getReassertCount, subscribeReassert } from '../utils/url-channel.js';
 
 function getReassertServerSnapshot(): number {
   return 0;

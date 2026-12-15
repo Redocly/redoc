@@ -4,7 +4,7 @@ import { styled } from 'styled-components';
 import type { ReactElement, ReactNode, ErrorInfo, ContextType } from 'react';
 import type { RedocTelemetryConfig } from '../telemetry/RedocTelemetry.js';
 
-import { breakpoints } from '@redocly/theme/core/openapi';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
 import { Accordion } from '@redocly/theme/markdoc/components/Accordion/Accordion';
 
 import { sendErrorTelemetry, TelemetryContext } from '../telemetry/index.js';
@@ -15,8 +15,12 @@ type ErrorBoundaryProps = {
   fallback?: ReactNode;
   /** `page` (default) and `root` show the error page in place of their children; any other scope renders nothing. */
   scope?: 'root' | 'page' | 'section' | 'node' | 'sidebar';
+  /** Put before the reported telemetry message as `<subject>: …`; never rendered. */
+  subject?: string;
   /** Reports through its own telemetry instance instead of the context: for a boundary that sits above the telemetry provider. */
   telemetryConfig?: Partial<RedocTelemetryConfig>;
+  /** Called once, after the error is reported. */
+  onError?: (error: Error) => void;
 };
 
 type ErrorBoundaryState = {
@@ -39,10 +43,17 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     console.error('[api-docs] Rendering error:', error, errorInfo.componentStack);
-    const { telemetryConfig, scope } = this.props;
+    const { telemetryConfig, scope, subject } = this.props;
     const telemetry = telemetryConfig ? new RedocTelemetry(telemetryConfig) : this.context;
-    sendErrorTelemetry(telemetry, errorEventId(scope), error, errorInfo.componentStack);
+    const reported = subject
+      ? Object.assign(new Error(`${subject}: ${error.message}`), {
+          name: error.name,
+          stack: error.stack,
+        })
+      : error;
+    sendErrorTelemetry(telemetry, errorEventId(scope), reported, errorInfo.componentStack);
     if (telemetryConfig) void telemetry.forceFlush();
+    this.props.onError?.(error);
   }
 
   render(): ReactNode {

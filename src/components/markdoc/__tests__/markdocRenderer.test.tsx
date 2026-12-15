@@ -70,6 +70,12 @@ describe('markdoc adapter lazy parsing of string sources', () => {
     expect(heading?.querySelector('strong')).toHaveTextContent('Bold heading');
   });
 
+  it('keeps the Unicode letters of a heading in its id', () => {
+    const { container } = renderThroughAdapter('## (あ)\n');
+
+    expect(container.querySelector('h2')).toHaveAttribute('id', 'section/(あ)');
+  });
+
   it('slugs an id from all inline children, not just the first', () => {
     const { container } = renderThroughAdapter('## Mixed `code` and **bold**\n');
 
@@ -178,7 +184,7 @@ describe('headings inside partials', () => {
   it('gives overview partial headings the ids legacy `#section/<Heading>` links target', () => {
     const { container } = renderOverviewPartial(
       '# General Notes\n\n## Seek pagination & sort\n\n## Legacy authentication (deprecated)\n\n' +
-        '## Authentication with OAuth 2.0\n\n#### Error Codes\n',
+        '## Authentication with OAuth 2.0\n\n#### Error Codes\n\n## Key features:\n',
     );
 
     const ids = [...container.querySelectorAll('h2, h4')].map((heading) => heading.id);
@@ -189,6 +195,7 @@ describe('headings inside partials', () => {
         'section/Legacy-authentication-(deprecated)',
         'section/Authentication-with-OAuth-2.0',
         'section/Error-Codes',
+        'section/Key-features:',
       ].map((id) => id.toLowerCase()),
     );
   });

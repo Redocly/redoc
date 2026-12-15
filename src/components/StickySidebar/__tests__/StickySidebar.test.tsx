@@ -8,8 +8,7 @@ import { createThemeHooksStub } from '@redocly/theme/testing';
 import { isSidebarOpenedAtom } from '../../../jotai/app.js';
 import { StickySidebar } from '../StickySidebar.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({
   useThemeHooks: () => createThemeHooksStub(),
 }));
 

@@ -574,10 +574,7 @@ test.describe('landing on a result re-applies the selection it names', () => {
     const apiDocs = new StandalonePage(page);
     await apiDocs.goto(OPENAPI);
     const search = new Search(page);
-    const exampleSelector = page.getByRole('button', {
-      name: 'Example',
-      exact: true,
-    });
+    const exampleSelector = page.getByRole('button', { name: /Example$/ });
 
     await (await search.expectHitsFor('Bank transfer at the kiosk')).first().click();
     await expect(exampleSelector).toHaveText('Bank transfer at the kiosk');

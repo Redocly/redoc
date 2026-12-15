@@ -12,7 +12,7 @@ import { TelemetryContext } from '../../contexts/telemetry.js';
 import { MessageLinksItem } from '../MessageLinksItem.js';
 
 vi.mock('jotai', async (importOriginal) => {
-  const actual = (await importOriginal()) as typeof Jotai;
+  const actual = await importOriginal<typeof Jotai>();
   return { ...actual, useAtomValue: () => '/api-docs' };
 });
 

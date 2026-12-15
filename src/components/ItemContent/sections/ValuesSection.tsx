@@ -20,7 +20,10 @@ export function ValuesSection({ node }: { node: ItemContentNode }): ReactElement
       {values.map((value) => (
         <ValueItem key={value.name}>
           <ValueRow>
-            <ValueName>{value.name}</ValueName>
+            <ValueName>
+              {value.name}
+              {value.number === undefined ? null : <ValueNumber> = {value.number}</ValueNumber>}
+            </ValueName>
             {value.deprecated && (
               <DeprecatedBadge>{translate('badges.deprecated', 'deprecated')}</DeprecatedBadge>
             )}
@@ -65,6 +68,12 @@ const ValueName = styled.div`
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-sm, var(--line-height-base));
   color: var(--text-color-primary);
+`;
+
+const ValueNumber = styled.span`
+  white-space: pre;
+  font-weight: var(--font-weight-regular);
+  color: var(--text-color-secondary);
 `;
 
 const ValueType = styled.span`

@@ -44,12 +44,13 @@ export type SecuritySchemeEntry = {
   bearerFormat?: string;
   openIdConnectUrl?: string;
   flows?: OAuthFlowsData;
+  scopes?: string[];
 };
 
 /** One AND-group: all schemes in the array must be satisfied together */
 export type SecurityRequirement = {
   schemes: SecuritySchemeEntry[];
-  scopes: string[];
+  scopes?: string[];
 };
 
 export type MediaTypeEntry = MediaTypeContent;

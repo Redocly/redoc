@@ -3,12 +3,32 @@ import { expect, test } from '../test.js';
 import { StandalonePage } from '../page-objects/StandalonePage.js';
 import { BUNDLE_URL, loadExamples } from './manifests.js';
 
-// Every example renders the same Cafe API, so one sidebar path proves them all.
-const MENU_PATH = ['Orders', 'List all orders'];
-const HEADING = 'List all orders';
+// Every example renders the same Cafe API, so one sidebar path proves them all; react also renders
+// the Cafe gRPC API at /grpc.
+const CAFE_DOCS = {
+  title: 'renders the docs',
+  path: '/',
+  menuPath: ['Orders', 'List all orders'],
+  heading: 'List all orders',
+};
+const CAFE_GRPC_DOCS = {
+  title: 'renders the gRPC docs',
+  path: '/grpc',
+  menuPath: ['MenuService', 'GetMenuItem'],
+  heading: 'GetMenuItem',
+};
 
-for (const example of loadExamples()) {
-  test(`[${example.name}] renders the docs`, async ({ page, context }) => {
+const cases = loadExamples().flatMap((example) =>
+  example.name === 'react'
+    ? [
+        { example, docs: CAFE_DOCS },
+        { example, docs: CAFE_GRPC_DOCS },
+      ]
+    : [{ example, docs: CAFE_DOCS }],
+);
+
+for (const { example, docs } of cases) {
+  test(`[${example.name}] ${docs.title}`, async ({ page, context }) => {
     const pageErrors: string[] = [];
     const consoleErrors: string[] = [];
     const requests: string[] = [];
@@ -18,12 +38,12 @@ for (const example of loadExamples()) {
     });
     page.on('request', (request) => requests.push(request.url()));
 
-    const startUrl = `${example.baseURL}/`;
+    const startUrl = `${example.baseURL}${docs.path}`;
     const apiDocs = new StandalonePage(page);
     await apiDocs.goto(startUrl);
 
-    await apiDocs.clickThroughMenu(...MENU_PATH);
-    await expect(page.getByRole('heading', { name: HEADING }).first()).toBeVisible();
+    await apiDocs.clickThroughMenu(...docs.menuPath);
+    await expect(page.getByRole('heading', { name: docs.heading }).first()).toBeVisible();
     await expect(page, 'navigating updates the deep link').not.toHaveURL(startUrl);
 
     // The deep link must survive a fresh load: this is what each example's server or router
@@ -34,7 +54,7 @@ for (const example of loadExamples()) {
       if (message.type() === 'error') consoleErrors.push(message.text());
     });
     await freshTab.goto(page.url());
-    await expect(freshTab.getByRole('heading', { name: HEADING }).first()).toBeInViewport();
+    await expect(freshTab.getByRole('heading', { name: docs.heading }).first()).toBeInViewport();
     await freshTab.close();
 
     expect(pageErrors).toEqual([]);

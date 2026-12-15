@@ -29,7 +29,7 @@ import { isNonNavTag } from '../utils/helpers.js';
 import { indexSchemaNamesByTag } from '../utils/schema-tags.js';
 import { HTTP_METHODS, isOperationName } from '../../../utils/http-methods.js';
 import { normalizeBadges } from '../../../utils/normalize-badges.js';
-import { isRbacKey, readRbacScope, rbacProp } from '../../rbac.js';
+import { isRbacKey, nestedRbacScope, rbacFrom, readRbacScope, rbacProp } from '../../rbac.js';
 import { isRecord } from '../../../utils/is-record.js';
 import { asString } from '../../../utils/string.js';
 
@@ -175,8 +175,6 @@ function collectOperationsFromPaths(
 
     if (!pathItem) continue;
 
-    const pathLevelParams = parameterList(pathItem.parameters) ?? [];
-
     for (const httpVerb of Object.keys(pathItem).filter(
       isOperationName,
     ) as (keyof OpenAPIPath)[]) {
@@ -190,7 +188,7 @@ function collectOperationsFromPaths(
         isWebhook,
         false,
         context,
-        pathLevelParams,
+        pathItem,
       );
     }
 
@@ -205,7 +203,7 @@ function collectOperationsFromPaths(
           isWebhook,
           true,
           context,
-          pathLevelParams,
+          pathItem,
         );
       }
     }
@@ -258,7 +256,7 @@ function addOperationToTags(
   isWebhook: boolean,
   isAdditionalOperation: boolean,
   context: BuildContext,
-  pathLevelParams: Referenced<OpenAPIParameter>[] = [],
+  pathItem: OpenAPIPath,
 ): void {
   const ownTags = operationTagNames(operation);
   const tags = ownTags.length
@@ -274,7 +272,7 @@ function addOperationToTags(
     isWebhook,
     isAdditionalOperation,
     tags,
-    pathLevelParams,
+    pathItem,
     context,
   );
 
@@ -309,7 +307,7 @@ function createOperationInfo(
   isWebhook: boolean,
   isAdditionalOperation: boolean,
   tags: string[],
-  pathLevelParams: Referenced<OpenAPIParameter>[] = [],
+  pathItem: OpenAPIPath,
   context: BuildContext,
 ): OperationInfo {
   const { options, storeCtx } = context;
@@ -345,7 +343,7 @@ function createOperationInfo(
     isAdditionalOperation,
     tags,
     parameters: mergeOperationParameters(
-      pathLevelParams,
+      parameterList(pathItem.parameters) ?? [],
       parameterList(operation.parameters),
       storeCtx.document,
     ),
@@ -378,7 +376,7 @@ export function normalizeCallbacks(
     const resolved = resolveRef(document, callbackOrRef) ?? callbackOrRef;
     if (!resolved || typeof resolved !== 'object') continue;
 
-    const callbackRbac = readRbacScope(resolved);
+    const callbackRbac = nestedRbacScope(readRbacScope(callbackOrRef), readRbacScope(resolved));
     const paths = resolved as OpenAPICallback;
 
     for (const [urlExpression, pathItem] of Object.entries(paths)) {
@@ -411,6 +409,7 @@ export function normalizeCallbacks(
             document,
           ),
           externalDocs: op.externalDocs,
+          ...rbacFrom(op),
         };
         for (const [k, v] of Object.entries(op)) {
           if (k.startsWith('x-') && !(k in cbOp)) {
@@ -420,19 +419,11 @@ export function normalizeCallbacks(
         operations.push(cbOp);
       }
 
+      const marker = rbacProp(nestedRbacScope(callbackRbac, readRbacScope(pathItem)));
       if (operations.length > 0) {
-        result.push({
-          name: callbackName,
-          url: urlExpression,
-          operations,
-          ...rbacProp(callbackRbac),
-        });
+        result.push({ name: callbackName, url: urlExpression, operations, ...marker });
       } else {
-        result.push({
-          name: callbackName,
-          url: urlExpression,
-          ...rbacProp(callbackRbac),
-        });
+        result.push({ name: callbackName, url: urlExpression, ...marker });
       }
     }
   }

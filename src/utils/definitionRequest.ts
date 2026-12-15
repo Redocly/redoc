@@ -1,16 +1,19 @@
-import { BaseResolver } from '@redocly/openapi-core';
+import { isAbsoluteUrl } from '@redocly/openapi-core';
 
 const prefetched = new Map<string, Set<Promise<Response>>>();
 
-const BUNDLER_URL_BASE = /^(https?|file):/i;
+/**
+ * `ref` resolved against `base` in the browser: as a URL whatever the scheme of `base`
+ * (`vscode-webview:`, an app's own scheme), never as a file path.
+ */
+export function resolveDefinitionRef(base: string, ref: string): string {
+  return isAbsoluteUrl(ref) ? ref : new URL(ref, base).href;
+}
 
 /** The URL loading `specUrl` requests: resolved against the page as the bundler resolves it. */
 export function definitionRequestUrl(specUrl: string): string {
   if (typeof document === 'undefined') return specUrl;
-  const base = document.baseURI || window.location.href;
-  // The bundler treats only http, https and file bases as URLs; any other scheme is a page URL.
-  if (!BUNDLER_URL_BASE.test(base)) return new URL(specUrl, base).href;
-  return new BaseResolver().resolveExternalRef(base, specUrl);
+  return resolveDefinitionRef(document.baseURI || window.location.href, specUrl);
 }
 
 /**

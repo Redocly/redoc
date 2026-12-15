@@ -9,7 +9,7 @@ const EMPTY_DOC: Document = {
   info: { title: '', version: '1.0' },
   paths: {},
   components: { schemas: {} },
-} as Document;
+};
 
 function requireProps(x: {
   properties?: Record<string, PropertyType>;

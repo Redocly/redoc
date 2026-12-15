@@ -6,6 +6,7 @@ export { buildItems } from '../../src/adapters/build.js';
 export { markdocParser } from '../../src/components/markdoc/markdocParser.js';
 export { RedoclyApiDocsStandalone } from '../../src/RedoclyApiDocsStandalone.js';
 export { loadAndBundleDefinition } from '../../src/utils/loadAndBundleSpec.js';
+export { resolveProtoUrl } from '../../src/utils/resolveProtoUrl.js';
 
 export type { ApiItem, ApiStore } from '../../src/types/store.js';
 export type { ApiSpecType } from '../../src/types/common.js';

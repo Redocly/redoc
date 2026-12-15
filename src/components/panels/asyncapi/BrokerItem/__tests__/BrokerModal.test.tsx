@@ -4,9 +4,7 @@ import '@testing-library/jest-dom/vitest';
 
 import { BrokerModal } from '../BrokerModal.js';
 
-vi.mock('@redocly/theme/core/hooks', () => ({
-  useFocusTrap: vi.fn(),
-}));
+vi.mock('@redocly/theme/core/hooks/use-focus-trap', () => ({ useFocusTrap: vi.fn() }));
 vi.mock('@redocly/theme/components/Button/Button', () => ({
   Button: ({ onClick, 'data-testid': testId, children, icon }: any) => (
     <button data-testid={testId} onClick={onClick}>
@@ -78,7 +76,7 @@ it('should show Configuration tab only when bindings are present and switch sect
         url: 'kafka://broker:9092',
         name: 'Main Broker',
         protocol: 'kafka',
-        bindings: { kafka: {} } as never,
+        bindings: { kafka: {} },
       }}
       panelLabel="Brokers"
       onClose={vi.fn()}

@@ -459,6 +459,7 @@ export const jsonSchemaDialect: SchemaProcessorDialect = {
       activeRefs: rootJsonPointer.startsWith('#/') ? new Set([rootJsonPointer]) : new Set(),
       depth: 0,
       recursiveRefs: getRecursiveRefs(document),
+      protobuf: options?.protobuf,
     };
     return buildPropertyTree(merged, ctx, rootJsonPointer);
   },

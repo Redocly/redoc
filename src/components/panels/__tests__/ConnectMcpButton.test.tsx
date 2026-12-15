@@ -55,7 +55,7 @@ describe('ConnectMcpButton (CE)', () => {
   it('renders the first client as the button and the rest in the dropdown', () => {
     const { telemetry, open } = setup(['mcp-cursor', 'mcp-vscode', 'unknown']);
 
-    expect(screen.getByRole('button')).toHaveTextContent('Connect to Cursor');
+    expect(screen.getByRole('button')).toHaveTextContent('Connect to Grok Build');
     fireEvent.click(screen.getByText('Connect to VS Code'));
 
     expect(telemetry.sendConnectMcpClickedMessage).toHaveBeenCalledWith([

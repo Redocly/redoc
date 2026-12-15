@@ -10,7 +10,7 @@ import { findNodes, graphqlFixture, renderWithFixture } from '../../../__tests__
 import { ContentWrapper } from '../../../common/ContentWrapper.js';
 import { TelemetryContext } from '../../../../contexts/telemetry.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => {
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => {
   const english: Record<string, string> = {
     querySample: 'Query sample',
     mutationSample: 'Mutation sample',
@@ -18,7 +18,6 @@ vi.mock('@redocly/theme/core/openapi', async (importOriginal) => {
   };
 
   return {
-    ...(await importOriginal<object>()),
     useThemeHooks: () =>
       createThemeHooksStub({
         useTranslate: () => ({

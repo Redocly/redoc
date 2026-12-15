@@ -8,7 +8,9 @@ import App from './App.js';
 import { specs } from './constants.js';
 
 function fixtureExtension(type: ApiSpecType): string {
-  return type === 'graphql' ? '.graphql' : '.yaml';
+  if (type === 'graphql') return '.graphql';
+  if (type === 'grpc') return '.proto';
+  return '.yaml';
 }
 
 function resolveSpecUrl(entry: SpecEntry): string {
@@ -38,11 +40,7 @@ function resolveRoute(): AppProps & { remountKey: string } {
       const schemaDefinitionsTagName = searchParams.get('schemaDefinitionsTagName') ?? undefined;
       const routingBasePath = searchParams.get('routingBasePath') ?? undefined;
       if (schemaDefinitionsTagName || routingBasePath) {
-        options = {
-          ...options,
-          schemaDefinitionsTagName,
-          routingBasePath,
-        } as Partial<RawApiDocsOptions>;
+        options = { ...options, schemaDefinitionsTagName, routingBasePath };
       }
     }
 

@@ -27,7 +27,7 @@ export function resolveAsyncApiSchema(
   value: AsyncAPISchema | undefined,
 ): Record<string, unknown> | undefined {
   if (!value || typeof value !== 'object') {
-    return value as Record<string, unknown> | undefined;
+    return value;
   }
 
   if (isMultiFormatSchema(value)) {

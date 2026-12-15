@@ -22,14 +22,15 @@ for (const variant of loadVariants()) {
     await apiDocs.goto(startUrl);
     await expect(page).toHaveTitle(variant.title);
 
-    await apiDocs.clickThroughMenu(...MENU_PATH);
-    await expect(page.getByRole('heading', { name: HEADING }).first()).toBeVisible();
+    const heading = variant.heading ?? HEADING;
+    await apiDocs.clickThroughMenu(...(variant.menuPath ?? MENU_PATH));
+    await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
     await expect(page, 'navigating updates the deep link').not.toHaveURL(startUrl);
 
     const freshTab = await context.newPage();
     const freshRequests = watch(freshTab);
     await freshTab.goto(page.url());
-    await expect(freshTab.getByRole('heading', { name: HEADING }).first()).toBeInViewport();
+    await expect(freshTab.getByRole('heading', { name: heading }).first()).toBeInViewport();
     await freshTab.close();
 
     // an HTML fallback for a wrong spec path can still render a heading; check the request itself

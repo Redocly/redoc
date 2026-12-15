@@ -8,7 +8,7 @@ import type { ReactElement } from 'react';
 import type { ApiItemContent, BreadcrumbItem } from '../types/store.js';
 
 import { Button } from '@redocly/theme/components/Button/Button';
-import { breakpoints } from '@redocly/theme/core/openapi';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
 
 import { layoutAtom } from '../jotai/app.js';
 import { routingBasePathAtom } from '../jotai/store.js';

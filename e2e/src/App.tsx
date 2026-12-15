@@ -7,6 +7,7 @@ import {
   RedoclyApiDocsStandalone,
   markdocParser,
   loadAndBundleDefinition,
+  resolveProtoUrl,
   type RawApiDocsOptions,
   type ApiSpecType,
   type ApiItem,
@@ -35,6 +36,9 @@ async function loadDefinition(specUrl: string, type: ApiSpecType): Promise<unkno
   }
   if (type === 'openapi') {
     return loadAndBundleDefinition(specUrl);
+  }
+  if (type === 'grpc') {
+    return (await resolveProtoUrl(specUrl)).document;
   }
   const res = await fetch(specUrl);
   if (!res.ok) {

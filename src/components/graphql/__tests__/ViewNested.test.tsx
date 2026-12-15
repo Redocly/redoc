@@ -19,7 +19,7 @@ describe('ViewNested', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show return type' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show return type', expanded: false }));
     expect(onClick).toHaveBeenCalledTimes(1);
 
     rerender(
@@ -33,7 +33,9 @@ describe('ViewNested', () => {
       </ViewNested>,
     );
 
-    expect(screen.getByRole('button', { name: 'Hide return type' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hide return type', expanded: true }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Show return type' })).not.toBeInTheDocument();
     expect(screen.getByText('nested content')).toBeInTheDocument();
   });

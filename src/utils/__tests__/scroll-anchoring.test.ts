@@ -49,7 +49,7 @@ describe('keepReadingSectionAnchored', () => {
     mockRect(section, { top: -6000, bottom: -4500 });
     flushRaf();
 
-    expect(section.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(section.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' });
   });
 
   it('does nothing while the section is still visible', () => {
@@ -79,7 +79,7 @@ describe('keepReadingSectionAnchored', () => {
     mockRect(nested, { top: -90, bottom: -60 });
     flushRaf();
 
-    expect(outer.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(outer.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' });
     expect(nested.scrollIntoView).not.toHaveBeenCalled();
   });
 

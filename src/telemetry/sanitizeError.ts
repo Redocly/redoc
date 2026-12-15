@@ -15,6 +15,9 @@ const KNOWN_NAME_FLAGS: Record<Exclude<ErrorName, 'other'>, true> = {
 /** URLs and absolute file paths. */
 const LOCATION_PATTERN = /[a-z][a-z0-9+.-]{0,63}:\/\/\S+|(?:[A-Za-z]:)?(?:[\\/][\w.@%-]+){2,}/g;
 
+/** `.proto` file names, also relative: the gRPC parser names the file in its messages. */
+const PROTO_FILE_PATTERN = /(?<![\w.@%\\/-])[\w.@%-]+(?:[\\/][\w.@%-]+)*\.proto\b/g;
+
 /** Single-quoted parser tokens such as `'x'` or `':'`. */
 const SINGLE_QUOTED_PATTERN = /'[^']*'/g;
 
@@ -23,7 +26,7 @@ const STACK_MAX = 2000;
 const LOAD_FAILURE_MESSAGE_MAX = 120;
 
 function strip(text: string): string {
-  return text.replace(LOCATION_PATTERN, '<path>');
+  return text.replace(LOCATION_PATTERN, '<path>').replace(PROTO_FILE_PATTERN, '<path>');
 }
 
 export function sanitizeErrorDetails(error: Error, componentStack?: string | null): ErrorDetails {
@@ -38,7 +41,7 @@ export function sanitizeErrorDetails(error: Error, componentStack?: string | nul
 
 /**
  * The first line of `message` up to its first double quote, with `specUrl` (relative too),
- * single-quoted tokens, URLs and paths replaced, at most 120 characters.
+ * single-quoted tokens, URLs, paths and `.proto` file names replaced, at most 120 characters.
  */
 export function sanitizeLoadFailureMessage(message: string, specUrl?: string): string {
   const withoutSpecUrl = specUrl ? message.split(specUrl).join('<path>') : message;

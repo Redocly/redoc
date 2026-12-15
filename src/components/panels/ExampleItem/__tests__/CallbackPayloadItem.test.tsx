@@ -13,8 +13,7 @@ import { itemStoreAtom } from '../../../../jotai/itemStore.js';
 import { findNodes, openApiFixture, renderWithFixture } from '../../../__tests__/harness.js';
 import { CallbackPayloadItem } from '../CallbackPayloadItem.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({
   useThemeHooks: () => createThemeHooksStub(),
 }));
 
@@ -123,36 +122,36 @@ describe('CallbackPayloadItem', () => {
     const { container } = renderItem(node.callbackName);
     expect(container).toHaveTextContent('job-ok');
 
-    pick(screen.getByRole('button', { name: 'Example' }), 'Failure');
+    pick(screen.getByRole('button', { name: /Example$/ }), 'Failure');
 
     expect(container).toHaveTextContent('job-failed');
   });
 
   it('resets to the first example when the media type changes', () => {
     const { container } = renderItem(node.callbackName);
-    pick(screen.getByRole('button', { name: 'Example' }), 'Failure');
+    pick(screen.getByRole('button', { name: /Example$/ }), 'Failure');
     expect(container).toHaveTextContent('job-failed');
 
-    pick(screen.getByRole('button', { name: 'Payload media type' }), 'application/xml');
+    pick(screen.getByRole('button', { name: /Payload media type$/ }), 'application/xml');
 
     expect(container).toHaveTextContent('job-xml-1');
-    expect(within(container).getByRole('button', { name: 'Example' })).toHaveTextContent(
+    expect(within(container).getByRole('button', { name: /Example$/ })).toHaveTextContent(
       'Xml first',
     );
   });
 
   it('restores the picked example after switching media type and back', () => {
     const { container } = renderItem(node.callbackName);
-    pick(screen.getByRole('button', { name: 'Example' }), 'Failure');
-    pick(screen.getByRole('button', { name: 'Payload media type' }), 'application/xml');
-    pick(screen.getByRole('button', { name: 'Payload media type' }), 'application/json');
+    pick(screen.getByRole('button', { name: /Example$/ }), 'Failure');
+    pick(screen.getByRole('button', { name: /Payload media type$/ }), 'application/xml');
+    pick(screen.getByRole('button', { name: /Payload media type$/ }), 'application/json');
 
     expect(container).toHaveTextContent('job-failed');
   });
 
   it('keeps its pick out of the shared example selection of the operation', () => {
     const { jotaiStore } = renderItem(node.callbackName);
-    pick(screen.getByRole('button', { name: 'Example' }), 'Failure');
+    pick(screen.getByRole('button', { name: /Example$/ }), 'Failure');
 
     expect(jotaiStore.get(itemStoreAtom(ITEM_ID)).activeExampleKey).toBe('');
   });

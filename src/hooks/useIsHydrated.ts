@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 
 /** Returns `false` on the server and on the first client render (so React's
  *  hydration matches the SSR output), then flips to `true` once the browser has
@@ -14,7 +14,7 @@ export function useIsHydrated(): boolean {
     // A frame callback runs just before the paint; a task queued from it runs after.
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const frame = requestAnimationFrame(() => {
-      timeout = setTimeout(() => setHydrated(true));
+      timeout = setTimeout(() => startTransition(() => setHydrated(true)));
     });
     return () => {
       cancelAnimationFrame(frame);

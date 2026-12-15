@@ -3,10 +3,14 @@ import type { OperationInfo } from '../../../../types/openapi.js';
 
 import { WEBHOOKS_GROUP_TITLE } from '../../../../constants/openapi.js';
 import { buildItemContent } from './content.js';
-import { getOperationData, getOperationLabel } from '../../utils/operation.js';
+import {
+  getOperationData,
+  getOperationLabel,
+  getUniqueOperationSlugs,
+} from '../../utils/operation.js';
 import { reportError } from '../../../../telemetry/reportError.js';
 import { openApiContext } from '../../buildContext.js';
-import { readRbacScope, rbacProp, type RbacScope } from '../../../rbac.js';
+import { operationRbacScope, rbacProp, type RbacScope } from '../../../rbac.js';
 
 export function addOperationItems({
   operations,
@@ -23,9 +27,10 @@ export function addOperationItems({
   const effectiveBasePath = basePathOverride ?? basePath;
   const { regular, regularDeprecated, webhooks, webhooksDeprecated } =
     categorizeOperations(operations);
+  const slugs = getUniqueOperationSlugs(operations, effectiveBasePath);
 
   for (const operation of [...regular, ...regularDeprecated]) {
-    addOperationItem(operation, effectiveBasePath, result, parentRbac);
+    addOperationItem(operation, effectiveBasePath, slugs.get(operation), result, parentRbac);
   }
 
   const hasWebhooks = webhooks.length > 0 || webhooksDeprecated.length > 0;
@@ -41,7 +46,7 @@ export function addOperationItems({
   }
 
   for (const operation of [...webhooks, ...webhooksDeprecated]) {
-    addOperationItem(operation, effectiveBasePath, result, parentRbac);
+    addOperationItem(operation, effectiveBasePath, slugs.get(operation), result, parentRbac);
   }
 }
 
@@ -71,11 +76,12 @@ function categorizeOperations(operations: OperationInfo[]): {
 function addOperationItem(
   operation: OperationInfo,
   basePath: string,
+  slug: string | undefined,
   result: ApiItem[],
   parentRbac?: RbacScope,
 ): void {
   try {
-    result.push(buildOperationItem(operation, basePath, parentRbac));
+    result.push(buildOperationItem(operation, basePath, slug, parentRbac));
   } catch (error) {
     reportError(
       'buildItem',
@@ -88,19 +94,20 @@ function addOperationItem(
 function buildOperationItem(
   operation: OperationInfo,
   basePath: string,
+  uniqueSlug: string | undefined,
   parentRbac?: RbacScope,
 ): ApiItem {
   const { processContent } = openApiContext.get();
 
-  const { slug, badges, httpPath, ...rest } = getOperationData(operation, basePath);
+  const { slug, badges, httpPath, ...rest } = getOperationData(operation, basePath, uniqueSlug);
 
   const item: ApiItem = {
     ...rest,
     type: 'link',
     link: slug,
     routeSlug: slug,
-    ...rbacProp(readRbacScope(operation) ?? parentRbac),
-    content: processContent ? buildItemContent(operation, slug) : null,
+    ...rbacProp(operationRbacScope(operation, parentRbac)),
+    content: processContent ? buildItemContent(operation, slug, parentRbac) : null,
   };
 
   if (badges) {

@@ -1,6 +1,7 @@
 # Redoc in React
 
-Vite + React + TypeScript. One `<RedocStandalone>` component rendering the Cafe API from a URL.
+Vite + React + TypeScript. `<RedocStandalone>` rendering the Cafe API from a URL, and the Cafe gRPC
+API from `.proto` files at `/grpc`.
 
 ## Run
 
@@ -9,7 +10,7 @@ npm install
 npm run dev
 ```
 
-That opens http://localhost:5173.
+That opens http://localhost:5173, and the gRPC page at http://localhost:5173/grpc.
 
 ## Use it in your app
 
@@ -28,6 +29,27 @@ project is not served, and the dev server answers with `index.html` instead.
 
 The spec type (OpenAPI, AsyncAPI or GraphQL) is detected from the document; to mount the docs under
 a sub-path pass `basePath`.
+
+## gRPC
+
+```tsx
+<RedocStandalone
+  specUrl="/protos/your-api.proto"
+  options={{
+    info: { title: 'Your API', version: '1.0.0' },
+    servers: [{ url: 'grpcs://grpc.example.com:443' }],
+  }}
+/>;
+```
+
+Point `specUrl` at the `.proto` file that declares the services. Redoc fetches each file it imports
+from the same folder, by its import path, so put the files in `public/` together. The well-known
+types (`google/protobuf/*`) and the common Google API annotations, such as
+`google/api/annotations.proto`, are built in; you do not serve them.
+
+A `.proto` file has no title or servers: the `info` and `servers` options supply them. To parse the
+files at build time or on a server instead, use `parseProto` from `redoc` and pass its result in
+`spec`.
 
 ## Docker
 

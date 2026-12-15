@@ -158,6 +158,55 @@ describe('loadAndBundleDefinition', () => {
       expect(bundled.components.schemas.pet).toMatchObject({ type: 'object' });
     });
   });
+
+  describe('pages whose URL is not http or https', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      document.querySelector('base')?.remove();
+    });
+
+    function setPageUrl(href: string) {
+      const base = document.createElement('base');
+      base.href = href;
+      document.head.append(base);
+    }
+
+    it('resolves a relative $ref in an inline spec against the page URL and fetches it', async () => {
+      setPageUrl('vscode-webview://panel/docs/index.html');
+      const fetchMock = vi.fn(
+        async () => new Response('type: object\nproperties: {id: {type: string}}\n'),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      const bundled = (await loadAndBundleDefinition({
+        openapi: '3.1.0',
+        info: { title: 'T', version: '1' },
+        paths: {},
+        components: { schemas: { Pet: { $ref: 'schemas/pet.yaml' } } },
+      })) as { components: { schemas: Record<string, Record<string, unknown>> } };
+
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+        'vscode-webview://panel/docs/schemas/pet.yaml',
+      ]);
+      expect(bundled.components.schemas.pet).toMatchObject({ type: 'object' });
+    });
+
+    it('reads a spec URL on a file: page with one request, the prefetched one', async () => {
+      setPageUrl('file://share/docs/index.html');
+      const fetchMock = vi.fn(
+        async () => new Response('openapi: 3.1.0\ninfo: {title: T, version: "1"}\npaths: {}\n'),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      prefetchDefinition('openapi.yaml');
+      const bundled = (await loadAndBundleDefinition('openapi.yaml')) as Record<string, unknown>;
+
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+        'file://share/docs/openapi.yaml',
+      ]);
+      expect(bundled.openapi).toBe('3.1.0');
+    });
+  });
 });
 
 describe('prefetchDefinition', () => {

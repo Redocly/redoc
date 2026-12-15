@@ -5,8 +5,7 @@ import { createThemeHooksStub } from '@redocly/theme/testing';
 
 import { Breadcrumbs } from '../Breadcrumbs.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({
   useThemeHooks: () => createThemeHooksStub(),
 }));
 

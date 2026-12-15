@@ -49,7 +49,7 @@ function renderItem() {
 }
 
 function pick(buttonName: string, label: string): void {
-  fireEvent.click(screen.getByRole('button', { name: buttonName }));
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`${buttonName}$`) }));
   const item = screen.getAllByText(label).find((el) => el.closest('[role="menuitem"]'));
   if (!item) throw new Error(`Menu item "${label}" not found`);
   fireEvent.click(item);
@@ -62,7 +62,7 @@ describe('PayloadExampleItem example selection', () => {
     pick('Payload media type', 'application/xml');
     pick('Payload media type', 'application/json');
 
-    expect(within(container).getByRole('button', { name: 'Example' })).toHaveTextContent(
+    expect(within(container).getByRole('button', { name: /Example$/ })).toHaveTextContent(
       'Json second',
     );
   });

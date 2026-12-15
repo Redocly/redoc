@@ -13,7 +13,7 @@ function makeTranslate(registered: Record<string, string> = {}): TFunction {
       return (options as { defaultValue: string }).defaultValue;
     }
     return key ?? '';
-  }) as unknown as TFunction;
+  });
 }
 
 describe('resolveText', () => {

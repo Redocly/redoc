@@ -27,10 +27,11 @@ export async function initializeSearch(
   };
 
   const engine = new SearchEngine();
-  for (const searchDocument of indexer.documents(items)) {
+  for (const searchDocument of indexer.sharedDocuments(items)) {
     engine.addDocument(searchDocument);
     await checkBudget();
   }
+  engine.setGroups(indexer.groups);
 
   return {
     search: (query: string) => engine.search(query),

@@ -235,6 +235,15 @@ describe('normalizeDownloadUrls', () => {
     expect(normalizeDownloadUrls('', 'openapi')).toEqual([]);
   });
 
+  it('names a .proto download after its file, and a gRPC download without one grpc.proto', () => {
+    expect(normalizeDownloadUrls(['/specs/cafe.proto', 'https://example.com/api'], 'grpc')).toEqual(
+      [
+        { url: '/specs/cafe.proto', title: 'cafe.proto' },
+        { url: 'https://example.com/api', title: 'grpc.proto' },
+      ],
+    );
+  });
+
   it('drops malformed JSON and entries without a url with a warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(normalizeDownloadUrls('[{"url":', 'openapi')).toEqual([]);

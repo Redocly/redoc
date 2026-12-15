@@ -4,7 +4,6 @@ import { createStore, Provider } from 'jotai';
 import { MemoryRouter } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 
-import type { GlobalStoreAtom } from '../../../../jotai/store.js';
 import type { PropertyType } from '../../../../types/schema.js';
 
 import { globalStoreAtom } from '../../../../jotai/store.js';
@@ -33,7 +32,7 @@ function renderObject(
       basePath: '',
       ...options,
     }),
-  } as GlobalStoreAtom);
+  });
 
   return render(
     <MemoryRouter>
@@ -121,22 +120,27 @@ describe('ObjectRenderer', () => {
     expect(screen.queryByText(', non-empty')).not.toBeInTheDocument();
   });
 
-  it('does not treat the " or null" type suffix as a constraint badge', () => {
-    const { container } = renderObject({
+  it('shows a nullable top-level object as one "object or null" type label', () => {
+    renderObject({
       type: 'object or null',
       properties: { id: { type: 'string' } },
     });
+    expect(screen.getByText('object or null')).toBeInTheDocument();
     expect(screen.queryByText('or null')).not.toBeInTheDocument();
-    expect(container.querySelectorAll('span').length).toBe(0);
   });
 
-  it('still surfaces real constraints on a nullable object', () => {
+  it('does not show the nullable type label for a nested object (level 2)', () => {
+    renderObject({ type: 'object or null', properties: { id: { type: 'string' } } }, { level: 2 });
+    expect(screen.queryByText('object or null')).not.toBeInTheDocument();
+  });
+
+  it('shows the nullable type label next to the constraints of a nullable object', () => {
     renderObject({
       type: 'object or null, non-empty',
       properties: { id: { type: 'string' } },
     });
+    expect(screen.getByText('object or null')).toBeInTheDocument();
     expect(screen.getByText('non-empty')).toBeInTheDocument();
-    expect(screen.queryByText('or null')).not.toBeInTheDocument();
   });
 
   it('should render a range constraint badge without splitting it', () => {

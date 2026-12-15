@@ -31,7 +31,11 @@ export function Pattern({ pattern }: PatternProps): ReactElement | null {
     <>
       <PatternValue>{displayedPattern}</PatternValue>
       {isTruncatable ? (
-        <EnumExpandToggle type="button" onClick={() => setIsPatternShown((shown) => !shown)}>
+        <EnumExpandToggle
+          type="button"
+          aria-expanded={isPatternShown}
+          onClick={() => setIsPatternShown((shown) => !shown)}
+        >
           {isPatternShown
             ? translate('openapi.hidePattern', 'Hide pattern')
             : translate('openapi.showPattern', 'Show pattern')}

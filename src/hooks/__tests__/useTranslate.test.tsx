@@ -2,13 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { createThemeHooksStub } from '@redocly/theme/testing';
 
-import { useThemeHooks } from '@redocly/theme/core/openapi';
+import { useThemeHooks } from '@redocly/theme/core/hooks/use-theme-hooks';
 
 import { useTranslate } from '../useTranslate.js';
 
-vi.mock('@redocly/theme/core/openapi', () => ({
-  useThemeHooks: vi.fn(),
-}));
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({ useThemeHooks: vi.fn() }));
 
 /** Fixture mirroring what's registered in the locale bundles. */
 const REGISTERED_KEYS: string[] = [
@@ -139,5 +137,24 @@ describe('useTranslate', () => {
     const { result } = renderHook(() => useTranslate('openapi'));
     expect(result.current('', { defaultValue: 'from object' })).toBe('from object');
     expect(translateMock).not.toHaveBeenCalled();
+  });
+
+  it('reads the registered keys once for all components that share the list', () => {
+    const keys = [...REGISTERED_KEYS];
+    const read = vi.spyOn(keys, Symbol.iterator);
+    vi.mocked(useThemeHooks).mockReturnValue(
+      createThemeHooksStub({
+        useTranslate: () => ({ translate: translateMock }),
+        useTranslationKeys: () => keys,
+      }),
+    );
+
+    const first = renderHook(() => useTranslate('openapi'));
+    const second = renderHook(() => useTranslate('openapi'));
+    second.result.current('info.title', 'Overview');
+
+    expect(first.result.current).toBeTypeOf('function');
+    expect(translateMock).toHaveBeenCalledWith('openapi.info.title', 'Overview');
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,5 @@
 ---
-'redoc': patch
+"redoc": minor
 ---
 
-Added syntax highlighting for PowerShell code samples (`powershell`, `pwsh`, `ps1`), which were shown as plain text.
+Added syntax highlighting for PowerShell code samples whose language is `powershell`, `pwsh`, `ps`, `ps1` or `posh`.

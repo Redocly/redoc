@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useAtom } from 'jotai';
 import { styled } from 'styled-components';
 
-import { breakpoints } from '@redocly/theme/core/openapi';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
 import { MenuIcon } from '@redocly/theme/icons/MenuIcon/MenuIcon';
 import { CloseIcon } from '@redocly/theme/icons/CloseIcon/CloseIcon';
 

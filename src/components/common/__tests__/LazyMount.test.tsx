@@ -54,7 +54,7 @@ function stubPlaceholderRect(top: number): void {
     x: 0,
     y: top,
     toJSON: () => ({}),
-  } as DOMRect);
+  });
 }
 
 describe('LazyMount', () => {

@@ -89,7 +89,7 @@
     "styled-components": "^6.0.0"
   },
   "dependencies": {
-    "@redocly/redoc-opentelemetry": "^0.7.0"
+    "@redocly/redoc-opentelemetry": "^0.7.1"
   },
   "devDependencies": {
     "@changesets/cli": "3.0.3",
@@ -97,11 +97,11 @@
     "@microsoft/api-extractor": "7.58.2",
     "@playwright/test": "1.64.1",
     "@redocly/allof-merge": "^0.6.14",
-    "@redocly/config": "^0.81.0",
-    "@redocly/openapi-core": "2.84.0",
-    "@redocly/theme": "0.73.0-next.22",
+    "@redocly/config": "^0.88.0",
+    "@redocly/openapi-core": "2.92.0",
+    "@redocly/theme": "0.73.0-next.33",
     "@tanstack/highlight": "0.0.10",
-    "@testing-library/jest-dom": "6.6.3",
+    "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.0",
     "@types/json-pointer": "1.0.34",
     "@types/json-schema": "^7.0.15",
@@ -110,22 +110,23 @@
     "@types/react-dom": "^19.2.3",
     "@typescript/native-preview": "beta",
     "@vitejs/plugin-react": "6.2.1",
-    "@vitest/coverage-v8": "^5.1.0",
-    "dompurify": "^3.4.17",
-    "fast-xml-parser": "^5.12.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "dompurify": "^3.5.1",
+    "fast-xml-parser": "^5.12.1",
     "flexsearch": "^0.8.2",
     "graphql": "^16.11.0",
     "http-server": "14.1.1",
-    "jest-styled-components": "7.2.0",
+    "jest-styled-components": "7.4.0",
     "jotai": "^2.12.5",
     "jotai-family": "^1.0.1",
-    "js-yaml": "^5.2.2",
-    "jsdom": "^25.0.1",
+    "js-yaml": "^5.4.3",
+    "jsdom": "^31.0.1",
     "json-pointer": "^0.6.2",
     "linkedom": "^0.18.9",
-    "openapi-sampler": "^1.7.9",
+    "openapi-sampler": "^1.7.12",
     "oxlint": "1.94.0",
     "path-browserify": "1.0.1",
+    "protobufjs": "7.6.6",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-router": "^8.5.3",
@@ -136,7 +137,7 @@
     "styled-components": "^6.5.3",
     "typescript": "6.0.3",
     "vite": "^8.4.0",
-    "vitest": "^5.1.0",
+    "vitest": "^5.1.2",
     "web-vitals": "^6.2.1"
   },
   "overrides": {
@@ -144,7 +145,7 @@
     "follow-redirects": "^1.16.2",
     "qs": "^6.17.1",
     "@microsoft/api-extractor": {
-      "minimatch": "^11.0.4"
+      "minimatch": "^11.0.10"
     }
   }
 }

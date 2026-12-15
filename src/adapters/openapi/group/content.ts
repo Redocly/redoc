@@ -16,8 +16,13 @@ import { contentType, nodeTypes, panelKind } from '../../../types/common.js';
 import { normalizePath, toRelativePath } from '../../../utils/url.js';
 import { parseMarkdown } from '../../utils/parseMarkdown.js';
 import { extractDescriptionSegments } from '../../utils/markdoc.js';
-import { getOperationColor, getOperationData, getOperationSummary } from '../utils/operation.js';
-import { readRbacScope, rbacProp } from '../../rbac.js';
+import {
+  getOperationColor,
+  getOperationData,
+  getOperationSummary,
+  getUniqueOperationSlugs,
+} from '../utils/operation.js';
+import { operationRbacScope, rbacProp } from '../../rbac.js';
 import { withErrorHandling } from '../../helpers.js';
 
 export type ChildTagInfo = {
@@ -78,9 +83,10 @@ function _buildGroupContent({
   const regularWebhooks: GroupItem[] = [];
   const deprecatedWebhooks: GroupItem[] = [];
 
+  const slugs = getUniqueOperationSlugs(operations, tagSlug);
   for (const operation of operations) {
     const { slug, badges, deprecated, httpVerb, isAdditionalOperation, isWebhook } =
-      getOperationData(operation, tagSlug);
+      getOperationData(operation, tagSlug, slugs.get(operation));
     const httpVerbBadge: Badge = {
       name: httpVerb,
       color: getOperationColor({ httpVerb, deprecated, isAdditionalOperation }),
@@ -91,8 +97,8 @@ function _buildGroupContent({
       prefix: httpVerbBadge,
       badges: badges ?? [],
       link: normalizePath(toRelativePath(slug, basePath)),
-      deprecated,
-      ...rbacProp(readRbacScope(operation)),
+      deprecated: deprecated || undefined,
+      ...rbacProp(operationRbacScope(operation)),
     };
     if (isWebhook) {
       (deprecated ? deprecatedWebhooks : regularWebhooks).push(item);
@@ -111,7 +117,6 @@ function _buildGroupContent({
       title: child.displayName,
       summary: child.summary,
       link: normalizePath(toRelativePath(child.slug, basePath)),
-      deprecated: false,
       childTag: true,
     }));
     groupChildren.push({

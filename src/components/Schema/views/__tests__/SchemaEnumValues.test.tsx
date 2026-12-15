@@ -46,11 +46,11 @@ describe('SchemaEnumValues', () => {
     expect(screen.getByText('"b"')).toBeInTheDocument();
     expect(screen.queryByText('"c"')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '+2 more' }));
+    fireEvent.click(screen.getByRole('button', { name: '+2 more', expanded: false }));
 
     expect(screen.getByText('"c"')).toBeInTheDocument();
     expect(screen.getByText('"d"')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Hide' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide', expanded: true })).toBeInTheDocument();
   });
 
   it('renders all values when limit is zero', () => {

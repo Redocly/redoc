@@ -3,12 +3,12 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { useSetAtom } from 'jotai';
 
 import type { ReactElement } from 'react';
-import type { SegmentedOption } from '@redocly/theme/core/openapi';
+import type { SegmentedOption } from '@redocly/theme/core/types';
 import type { ItemContentNode } from '../../../types/content.js';
 import type { DeepLinkSectionValue } from '../../../hooks/useDeepLinkSection.js';
 
 import { Segmented } from '@redocly/theme/components/Segmented/Segmented';
-import { breakpoints } from '@redocly/theme/core/openapi';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
 
 import { collectMarkdownPlainText } from '../../../adapters/utils/markdoc.js';
 import { SECTION_ATTR } from '../../../constants/openapi.js';
@@ -23,12 +23,12 @@ import {
   ItemIdContext,
   useDeepLinkUrl,
 } from '../../../hooks/useDeepLinkSection.js';
-import { isRecord } from '../../../adapters/helpers.js';
 import { itemStoreAtom } from '../../../jotai/itemStore.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { RESOURCES, useTelemetry } from '../../../telemetry/index.js';
 import { useActiveMessageKey, useKeyFromHash } from '../hooks.js';
 import { useUrlHashReassert } from '../../../hooks/useUrlHashReassert.js';
+import { useHeadingTag } from '../../../hooks/useHeadingTag.js';
 
 type MessageData = NonNullable<ItemContentNode['messages']>[number];
 
@@ -171,6 +171,7 @@ function MessagesContent({ messages }: { messages: MessageData[] }): ReactElemen
 
 function MessageDetail({ message }: { message: MessageData }): ReactElement {
   const translate = useSpecTranslate();
+  const schemaLabelTag = useHeadingTag(5);
   const headersLabel = translate('header', 'Headers');
   const headersData = useMemo<DeepLinkSectionValue | null>(() => {
     if (!message.name) return null;
@@ -251,27 +252,23 @@ function MessageDetail({ message }: { message: MessageData }): ReactElement {
         </MessageDescription>
       )}
 
-      {(message.headerSchemaId || isRecord(message.headers)) && (
+      {message.headerSchemaId && (
         <SchemaBlock id={getDeepLinkId(headersDeepLink)}>
-          <SchemaLabel>
+          <SchemaLabel as={schemaLabelTag}>
             {headersDeepLink && (
               <DeepLinkAnchor to={headersDeepLink} label={`link to ${headersLabel}`} />
             )}
             {headersLabel}
           </SchemaLabel>
           <DeepLinkSectionContext.Provider value={headersData}>
-            {message.headerSchemaId ? (
-              <SchemaView schemaId={message.headerSchemaId} expandByDefault />
-            ) : (
-              <SchemaView schema={message.headers} expandByDefault />
-            )}
+            <SchemaView schemaId={message.headerSchemaId} expandByDefault />
           </DeepLinkSectionContext.Provider>
         </SchemaBlock>
       )}
 
-      {(message.schemaId || isRecord(message.payload)) && (
+      {message.schemaId && (
         <SchemaBlock id={getDeepLinkId(payloadDeepLink)}>
-          <SchemaLabel>
+          <SchemaLabel as={schemaLabelTag}>
             {payloadDeepLink && (
               <DeepLinkAnchor to={payloadDeepLink} label={`link to ${payloadLabel}`} />
             )}
@@ -279,11 +276,7 @@ function MessageDetail({ message }: { message: MessageData }): ReactElement {
             {message.contentType && <ContentType>{message.contentType}</ContentType>}
           </SchemaLabel>
           <DeepLinkSectionContext.Provider value={payloadData}>
-            {message.schemaId ? (
-              <SchemaView schemaId={message.schemaId} expandByDefault />
-            ) : (
-              <SchemaView schema={message.payload} expandByDefault />
-            )}
+            <SchemaView schemaId={message.schemaId} expandByDefault />
           </DeepLinkSectionContext.Provider>
         </SchemaBlock>
       )}

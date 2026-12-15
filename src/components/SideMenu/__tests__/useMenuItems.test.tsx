@@ -45,10 +45,9 @@ function setLocation(pathname: string): void {
 beforeEach(() => {
   mockedUseLocation.mockReset();
   mockedUseSpecTranslate.mockReset();
-  mockedUseSpecTranslate.mockReturnValue(((_key, fallback) =>
-    typeof fallback === 'string' ? fallback : (fallback?.defaultValue ?? '')) as ReturnType<
-    typeof useSpecTranslate
-  >);
+  mockedUseSpecTranslate.mockReturnValue((_key, fallback) =>
+    typeof fallback === 'string' ? fallback : (fallback?.defaultValue ?? ''),
+  );
   setLocation('/');
 });
 

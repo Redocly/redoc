@@ -89,10 +89,16 @@ export function scoreParameter(
   query: ParsedQuery,
 ): number {
   const parameter = (document.parameters ?? [])[index];
-  const at = (kind: ParameterField): string => field(page, index, kind);
-  const weights = isDescriptionPlace(parameter.place)
-    ? SECTION_NAME_WEIGHTS
-    : PARAMETER_NAME_WEIGHTS;
+  return scoreFields((kind) => field(page, index, kind), parameter.place, query);
+}
+
+/** `scoreParameter` for a parameter given as its lowered fields and its place. */
+export function scoreFields(
+  at: (kind: ParameterField) => string,
+  place: string,
+  query: ParsedQuery,
+): number {
+  const weights = isDescriptionPlace(place) ? SECTION_NAME_WEIGHTS : PARAMETER_NAME_WEIGHTS;
 
   if (at(ParameterField.Name) === query.text) return weights.exact;
 

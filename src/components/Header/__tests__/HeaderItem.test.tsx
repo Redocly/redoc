@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 
 import type { ContainerNode, HeaderNode } from '../../../types/content.js';
 
-import { nodeTypes } from '../../../types/common.js';
+import { contentType, nodeTypes } from '../../../types/common.js';
 import { globalStoreAtom } from '../../../jotai/store.js';
 import { normalizeOptions } from '../../../options/normalizeOptions.js';
 import { ItemIdContext } from '../../../hooks/useDeepLinkSection.js';
@@ -74,6 +74,14 @@ describe('HeaderItem', () => {
     expect(screen.getByText('NoPosition')).toBeInTheDocument();
     expect(text.indexOf('BEFORE')).toBeLessThan(text.indexOf('My Operation'));
     expect(text.indexOf('My Operation')).toBeLessThan(text.indexOf('NoPosition'));
+  });
+
+  it('lets a title without spaces break only between its words', () => {
+    const { container } = renderHeader({ level: 3, label: 'listOrganizationProjects' });
+
+    const heading = container.querySelector('h3');
+    expect(heading?.textContent).toBe('listOrganizationProjects');
+    expect(heading?.querySelectorAll('wbr')).toHaveLength(2);
   });
 
   it('renders a Webhook badge on a level-3 webhook operation header', () => {
@@ -194,6 +202,28 @@ describe('HeaderItem', () => {
     const heading = container.querySelector('h6');
     expect(heading).toHaveTextContent('Reply');
     expect(heading).toHaveAttribute('data-component-name', 'Typography/H4');
+  });
+
+  it('renders the title of an item without a tag heading as an h2 with the h3 typography', () => {
+    const store = createGlobalStore();
+    store.set(globalStoreAtom, {
+      ...store.get(globalStoreAtom),
+      items: [
+        {
+          type: 'link',
+          link: ITEM_ID,
+          routeSlug: ITEM_ID,
+          label: 'List pets',
+          content: { contentType: contentType.ITEM, children: [] },
+        },
+      ],
+    });
+
+    const { container } = renderHeader({ level: 3, label: 'List pets' }, { store });
+
+    const heading = container.querySelector('h2');
+    expect(heading).toHaveTextContent('List pets');
+    expect(heading).toHaveAttribute('data-component-name', 'Typography/H3');
   });
 
   it('does not add a protocol-tag group for headers without a protocolTag', () => {

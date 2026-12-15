@@ -5,6 +5,7 @@ import { useAtomValue } from 'jotai';
 import type { ComponentType, JSX } from 'react';
 import type { PageAction } from '@redocly/theme/core/types';
 import type { EventPayload } from '@redocly/redoc-opentelemetry';
+import type { SliceContentKind } from '../../services/spec-slice/index.js';
 
 import { Button } from '@redocly/theme/components/Button/Button';
 import { SplitButton } from '@redocly/theme/components/SplitButton/SplitButton';
@@ -16,7 +17,7 @@ import { ChatGptIcon } from '@redocly/theme/icons/ChatGptIcon/ChatGptIcon';
 import { ClaudeIcon } from '@redocly/theme/icons/ClaudeIcon/ClaudeIcon';
 import { Spinner } from '@redocly/theme/icons/Spinner/Spinner';
 import { CheckmarkFilledIcon } from '@redocly/theme/icons/CheckmarkFilledIcon/CheckmarkFilledIcon';
-import { ClipboardService } from '@redocly/theme/core/openapi';
+import { ClipboardService } from '@redocly/theme/core/utils/clipboard-service';
 
 import { MenuScope } from '../common/BodyPortal.js';
 import { useSpecTranslate } from '../../hooks/useTranslate.js';
@@ -40,6 +41,12 @@ type Outcome = PageActionsPayload['outcome'];
 type Tier = NonNullable<PageActionsPayload['tier']>;
 
 const DONE_DISPLAY_DURATION = 1000;
+
+const COPY_DESCRIPTIONS: Record<SliceContentKind, string> = {
+  yaml: 'Copy page as YAML for LLMs',
+  proto: 'Copy page as Protocol Buffers for LLMs',
+  graphql: 'Copy page as GraphQL SDL for LLMs',
+};
 
 function resolveSpecUrl(specUrl: string | undefined): string | undefined {
   if (!specUrl) return undefined;
@@ -130,9 +137,7 @@ export function PageActions({ pageSlug }: { pageSlug: string }): JSX.Element | n
     title: translate('page.actions.copyTitle', 'Copy for LLM'),
     description: translate(
       'page.actions.copyDescription',
-      specSlice.contentKind === 'graphql'
-        ? 'Copy page as GraphQL SDL for LLMs'
-        : 'Copy page as YAML for LLMs',
+      COPY_DESCRIPTIONS[specSlice.contentKind],
     ),
     iconComponent: CopyIcon,
     onClick: handleCopy,

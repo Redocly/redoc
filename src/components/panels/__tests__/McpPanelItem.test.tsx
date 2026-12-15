@@ -8,7 +8,7 @@ import type { McpNode } from '../../../types/content.js';
 import { panelKind } from '../../../types/common.js';
 import { McpPanelItem } from '../McpPanelItem.js';
 
-vi.mock('@redocly/theme/core/openapi', () => ({
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({
   useThemeHooks: () => createThemeHooksStub(),
 }));
 

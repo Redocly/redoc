@@ -72,11 +72,11 @@ const Wrapper = styled.div<{ $inline: boolean; $size: 'base' | 'lg' }>`
 
 const StyledTypeLink = styled(Link)`
   color: var(--link-color-primary, var(--text-color-secondary));
-  text-decoration: none;
+  text-decoration: var(--link-decoration, underline);
   cursor: pointer;
 
   &:hover {
-    text-decoration: underline;
+    text-decoration: var(--link-decoration-hover, underline);
   }
 `;
 

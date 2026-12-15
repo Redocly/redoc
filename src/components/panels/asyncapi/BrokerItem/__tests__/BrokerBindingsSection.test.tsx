@@ -30,12 +30,10 @@ afterEach(() => {
 it('should render schema registry URL, vendor, and binding version for kafka bindings', () => {
   const { rerender } = render(
     <BrokerBindingsSection
-      broker={
-        {
-          url: 'kafka://broker:9092',
-          bindings: { kafka: { schemaRegistryUrl: 'https://registry.example.com' } },
-        } as never
-      }
+      broker={{
+        url: 'kafka://broker:9092',
+        bindings: { kafka: { schemaRegistryUrl: 'https://registry.example.com' } },
+      }}
       panelLabel="Kafka"
     />,
   );
@@ -46,17 +44,15 @@ it('should render schema registry URL, vendor, and binding version for kafka bin
 
   rerender(
     <BrokerBindingsSection
-      broker={
-        {
-          url: 'kafka://broker:9092',
-          bindings: {
-            kafka: {
-              schemaRegistryUrl: 'https://registry.example.com',
-              schemaRegistryVendor: 'Confluent',
-            },
+      broker={{
+        url: 'kafka://broker:9092',
+        bindings: {
+          kafka: {
+            schemaRegistryUrl: 'https://registry.example.com',
+            schemaRegistryVendor: 'Confluent',
           },
-        } as never
-      }
+        },
+      }}
       panelLabel="Kafka"
     />,
   );
@@ -64,14 +60,12 @@ it('should render schema registry URL, vendor, and binding version for kafka bin
 
   rerender(
     <BrokerBindingsSection
-      broker={
-        {
-          url: 'kafka://broker:9092',
-          bindings: {
-            kafka: { schemaRegistryUrl: 'https://registry.example.com', bindingVersion: '0.4.0' },
-          },
-        } as never
-      }
+      broker={{
+        url: 'kafka://broker:9092',
+        bindings: {
+          kafka: { schemaRegistryUrl: 'https://registry.example.com', bindingVersion: '0.4.0' },
+        },
+      }}
       panelLabel="Kafka"
     />,
   );
@@ -95,7 +89,7 @@ it('should render a JSON viewer for non-kafka bindings and include the panel lab
 
   rerender(
     <BrokerBindingsSection
-      broker={{ url: 'kafka://broker:9092', bindings: { kafka: {} } } as never}
+      broker={{ url: 'kafka://broker:9092', bindings: { kafka: {} } }}
       panelLabel="Event Broker"
     />,
   );

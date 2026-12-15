@@ -4,6 +4,7 @@ import { isRecord } from '../../adapters/helpers.js';
 import { apiSpecType } from '../../types/common.js';
 import { extractOpenApiSlice } from './openapi-slice.js';
 import { asyncApiSliceTarget, extractAsyncApiSlice } from './asyncapi-slice.js';
+import type { ProtoDefinition } from '../../types/proto.js';
 
 import type { ApiSpecType } from '../../types/common.js';
 import type { SpecSliceScope } from './types.js';
@@ -28,6 +29,8 @@ export function describeSliceTarget(scope: SpecSliceScope, document: unknown): s
     case 'channel':
     case 'async-operation':
       return asyncApiSliceTarget(document, scope);
+    case 'grpc-method':
+      return `${scope.callKind} /${scope.service}/${scope.method}`;
     default:
       return undefined;
   }
@@ -70,6 +73,12 @@ export async function buildSpecSlice(
       }
 
       return undefined;
+    }
+    case apiSpecType.GRPC: {
+      if (!isRecord(document)) return undefined;
+      const { extractGrpcSlice } = await import('./grpc-slice.js');
+
+      return extractGrpcSlice(document as ProtoDefinition, scope, options?.maxRefDepth);
     }
     default:
       return undefined;

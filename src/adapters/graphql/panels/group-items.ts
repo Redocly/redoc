@@ -23,7 +23,7 @@ export function buildGroupItemsPanelContent(
           title: item.label ?? item.link,
           summary: getSummary(schema, item.label ?? item.link, options, typeGroup),
           link: normalizePath(toRelativePath(item.link, basePath)),
-          deprecated: item.deprecated ?? false,
+          deprecated: item.deprecated || undefined,
           badges: getBadges(schema, item.label ?? item.link, typeGroup),
         })),
       },

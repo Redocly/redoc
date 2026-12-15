@@ -18,7 +18,7 @@ const CALLBACK_ID = 'jobCompleted/post';
 const CALLBACK_SCOPE = `${ITEM_ID}/callbacks/jobcompleted/post`;
 const LEGACY_SCOPE = `${ITEM_ID}/jobcompleted/post`;
 
-function callbackNode(): ItemContentNode {
+function callbackNode(extensions?: Record<string, unknown>): ItemContentNode {
   return {
     nodeType: nodeTypes.ITEM,
     variant: 'callback',
@@ -28,6 +28,7 @@ function callbackNode(): ItemContentNode {
       summary: 'Job completed callback',
       callbackName: 'jobCompleted',
       callbackId: CALLBACK_ID,
+      extensions,
       contentChildren: [
         { nodeType: nodeTypes.ITEM, variant: 'query', label: 'Query', parameters: [] },
         {
@@ -41,7 +42,7 @@ function callbackNode(): ItemContentNode {
   } as unknown as ItemContentNode;
 }
 
-function renderCallbacksSection(hash: string) {
+function renderCallbacksSection(hash: string, extensions?: Record<string, unknown>) {
   // `useUrlHash` reads `window.location.hash` directly rather than via the router.
   window.location.hash = hash;
   const store = createStore();
@@ -51,7 +52,7 @@ function renderCallbacksSection(hash: string) {
       <JotaiProvider store={store}>
         <MarkdownAdapterProvider value={createMarkdocAdapter()}>
           <ItemIdContext.Provider value={ITEM_ID}>
-            <CallbacksSection node={callbackNode()} />
+            <CallbacksSection node={callbackNode(extensions)} />
           </ItemIdContext.Provider>
         </MarkdownAdapterProvider>
       </JotaiProvider>
@@ -91,6 +92,12 @@ describe('CallbacksSection', () => {
       );
     });
     expect(await screen.findByText('Callback Request')).toBeInTheDocument();
+  });
+
+  it('renders the description of an extension as Markdown', async () => {
+    renderCallbacksSection(`#${CALLBACK_SCOPE}`, { 'x-note': { description: 'Read **this**' } });
+
+    expect(await screen.findByText('this', { selector: 'strong' })).toBeInTheDocument();
   });
 
   it('renders the callback request title one level below the Callbacks section title', async () => {

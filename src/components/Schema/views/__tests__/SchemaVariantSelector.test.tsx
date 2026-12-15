@@ -17,7 +17,7 @@ function makeOptionEntries(
       isDeprecated: false,
       isDefaultMapping: false,
       ...overrideByIndex[idx],
-    } as SwitcherOptionType,
+    },
   ]);
 }
 

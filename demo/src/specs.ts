@@ -9,6 +9,7 @@ export const SPEC_OPTIONS: SpecOption[] = [
   { value: 'specs/cafe-asyncapi-mqtt.yaml', label: 'Cafe MQTT Events (AsyncAPI 3.0)' },
   { value: 'specs/cafe-asyncapi-websocket.yaml', label: 'Cafe WebSocket Events (AsyncAPI 3.0)' },
   { value: 'specs/cafe.graphql', label: 'Cafe (GraphQL)' },
+  { value: 'specs/cafe-grpc/cafe.proto', label: 'Cafe (gRPC)' },
   {
     value: 'https://raw.githubusercontent.com/openai/openai-openapi/refs/heads/main/openapi.json',
     label: 'OpenAI (OpenAPI 3.0)',

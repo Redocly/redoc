@@ -106,6 +106,30 @@ describe('ErrorBoundary scopes', () => {
     ]);
   });
 
+  it('a content node of an unknown type renders nothing and is reported with its type', () => {
+    const sendErrorMessage = vi.fn();
+    render(
+      withTelemetry(
+        sendErrorMessage,
+        <>
+          <ComponentMapper
+            type={'future-node' as never}
+            node={{ nodeType: 'future-node' } as never}
+          />
+          <p>Sibling</p>
+        </>,
+      ),
+    );
+
+    expect(screen.getByText('Sibling')).toBeInTheDocument();
+    expect(sendErrorMessage).toHaveBeenCalledWith([
+      expect.objectContaining({
+        id: 'errorBoundaryCatch.node',
+        details: expect.objectContaining({ message: expect.stringMatching(/^future-node: /) }),
+      }),
+    ]);
+  });
+
   it('a crashing sidebar renders nothing', () => {
     const { container } = render(
       withTelemetry(

@@ -16,8 +16,7 @@ import {
 } from '../../__tests__/harness.js';
 import { ItemContentRenderer } from '../ItemContentRenderer.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({
   useThemeHooks: () => createThemeHooksStub(),
 }));
 
@@ -177,6 +176,17 @@ describe('ItemContentRenderer — OpenAPI sections', () => {
 
     expect(screen.getByText('ACTIVE')).toBeInTheDocument();
     expect(screen.getByText('BLOCKED')).toBeInTheDocument();
+  });
+
+  it('prints a value with a number as a .proto declares it', () => {
+    const node = {
+      nodeType: nodeTypes.ITEM,
+      variant: 'values',
+      values: [{ name: 'ACTIVE', number: 1 }],
+    } as ItemContentNode;
+    renderNode(node, openApi);
+
+    expect(screen.getByText('ACTIVE')).toHaveTextContent('ACTIVE = 1');
   });
 
   it('renders the callback section', () => {

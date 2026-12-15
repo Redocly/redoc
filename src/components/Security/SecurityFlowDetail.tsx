@@ -244,7 +244,11 @@ function OAuthFlowSection({
         )}
         {optionalScopes.length > 0 && (
           <ScopesSection>
-            <OptionalScopesToggle type="button" onClick={handleOptionalScopesToggle}>
+            <OptionalScopesToggle
+              type="button"
+              aria-expanded={showOptionalScopes}
+              onClick={handleOptionalScopesToggle}
+            >
               {showOptionalScopes
                 ? translate('hideOptionalScopes', 'Hide optional scopes')
                 : translate('showOptionalScopes', 'Show optional scopes')}

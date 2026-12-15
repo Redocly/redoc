@@ -1,4 +1,4 @@
-import type { OperationParameter } from '@redocly/theme/core/openapi';
+import type { OperationParameter } from '@redocly/theme/core/types';
 
 const MAX_INDEXED_EXAMPLE_LENGTH = 200;
 

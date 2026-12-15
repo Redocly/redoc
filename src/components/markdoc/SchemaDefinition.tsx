@@ -4,6 +4,8 @@ import { useAtomValue } from 'jotai';
 import type { PanelNode, ExamplesNode } from '../../types/content.js';
 
 import { panelKind } from '../../types/common.js';
+import { schemaDialect } from '../../types/common.js';
+import { grpcReferencesPanel, GRPC_SCHEMA_ID_PREFIX } from '../../utils/grpc-reference-map.js';
 import { refPointerToStoreId } from '../../utils/refPointer.js';
 import { DeepLinkSectionContext } from '../../hooks/useDeepLinkSection.js';
 import { schemaEntryAtom } from '../../jotai/schema.js';
@@ -50,10 +52,17 @@ function SchemaDefinitionComponent({
           exampleIds,
           hideHeaderTitle: true,
           examples: [],
+          ...(schemaEntry.dialect === schemaDialect.PROTOBUF && {
+            hideHeaderTitle: false,
+            panelLabel: 'Message sample',
+          }),
         },
       ],
     };
     const result: PanelNode[] = hasSamples ? [examplesPanel] : [];
+    if (schemaEntry.dialect === schemaDialect.PROTOBUF) {
+      result.push(grpcReferencesPanel(schemaId.slice(GRPC_SCHEMA_ID_PREFIX.length)));
+    }
     return result.length > 0 ? result : undefined;
   }, [schemaId, schemaEntry, hasSamples, exampleIds]);
 

@@ -40,8 +40,7 @@ function renderResponses(node: Partial<ItemContentNode>) {
                 responses: [
                   {
                     code: '200',
-                    schemaId: 'schema-1',
-                    mediaTypes: ['application/json'],
+                    mediaTypeContent: { 'application/json': { schemaId: 'schema-1' } },
                   },
                 ],
                 ...node,

@@ -2,18 +2,15 @@ import type { OpenAPIDiscriminator } from '../../types/openapi.js';
 import type { SchemaEntry } from '../../types/store.js';
 import type { SchemaNode } from '../../types/schema.js';
 
+import { schemaDialect } from '../../types/common.js';
 import { buildVariantStateKey } from '../../utils/variant-state-key.js';
 import { appendVariantSuffix } from '../../utils/deep-link.js';
 import { deriveVariantLabel } from '../schema/variant-label.js';
-import { resolveStorePointer } from '../../utils/refPointer.js';
+import { refPointerToStoreId, resolveStorePointer } from '../../utils/refPointer.js';
 import { openapiAppliesRefSiblings } from '../../utils/openapi-version.js';
 
 function getDiscriminator(data: Record<string, unknown>): OpenAPIDiscriminator | undefined {
   return data.discriminator as OpenAPIDiscriminator | undefined;
-}
-
-function stripRefPrefix(ref: string): string {
-  return ref.startsWith('#/') ? ref.slice(2) : ref;
 }
 
 type EffectiveDiscriminator = {
@@ -50,7 +47,7 @@ export function findEffectiveDiscriminator(
     const record = branch as Record<string, unknown>;
 
     if (typeof record.$ref === 'string') {
-      const refId = stripRefPrefix(record.$ref);
+      const refId = refPointerToStoreId(record.$ref);
       if (visited.has(refId)) continue;
       visited.add(refId);
       const entry = schemaStore[refId];
@@ -81,7 +78,7 @@ function derefSchemaFromStore(
   if (!value || typeof value !== 'object') return undefined;
   const record = value as Record<string, unknown>;
   if (typeof record.$ref !== 'string') return record;
-  const id = stripRefPrefix(record.$ref);
+  const id = refPointerToStoreId(record.$ref);
   return schemaStore[id]?.data;
 }
 
@@ -112,7 +109,7 @@ function resolveStoreIdFromRef(
   if (!value || typeof value !== 'object') return undefined;
   const record = value as Record<string, unknown>;
   if (typeof record.$ref !== 'string') return undefined;
-  const id = stripRefPrefix(record.$ref);
+  const id = refPointerToStoreId(record.$ref);
   return schemaStore[id] ? id : undefined;
 }
 
@@ -134,6 +131,7 @@ export type SchemaVariantAxis = {
 
 const ONE_OF_LOCAL_PART = 'One of:';
 const ANY_OF_LOCAL_PART = 'Any of:';
+const ONE_OF_SCOPE_MARKER = /&oneof=(\d+)/g;
 const DEFAULT_MAPPING_LABEL = 'Default mapping';
 
 function isDeprecated(node: Record<string, unknown> | undefined): boolean {
@@ -147,7 +145,7 @@ function variantSchemaForLabelDerivation(
   if (!variantRef || typeof variantRef !== 'object') return {};
   const record = variantRef as Record<string, unknown>;
   if (typeof record.$ref === 'string') {
-    const entry = schemaStore[stripRefPrefix(record.$ref)];
+    const entry = schemaStore[refPointerToStoreId(record.$ref)];
     // A ref the store cannot resolve — a missing schema, or one hidden from this
     // viewer — must not lend its name to the label.
     if (!entry) return {};
@@ -166,7 +164,7 @@ function storedTarget(
   ref: string,
   schemaStore: Record<string, SchemaEntry>,
 ): { schemaId: string; entry: SchemaEntry } | undefined {
-  const schemaId = stripRefPrefix(ref);
+  const schemaId = refPointerToStoreId(ref);
   const entry = schemaStore[schemaId];
   return entry ? { schemaId, entry } : undefined;
 }
@@ -385,7 +383,7 @@ export function collectNestedVariantAxes(
     const record = value as Record<string, unknown>;
 
     if (typeof record.$ref === 'string') {
-      const refId = stripRefPrefix(record.$ref);
+      const refId = refPointerToStoreId(record.$ref);
       if (visitedRefs.has(refId)) return;
       visitedRefs.add(refId);
       const refData = schemaStore[refId]?.data;
@@ -474,11 +472,22 @@ export function resolveActiveVariantIndex(
   // (`type/One of:` for `rating/type/One of:`); $ref'd roots gain them.
   const matches = Object.entries(stateRecord).filter(
     ([key]) =>
-      key.endsWith(`/${axis.stateKey}`) ||
-      // `&d=0/style` is stored as `drink&d=0/style` when the host sits below a property
-      (axis.stateKey.startsWith('&') && key.endsWith(axis.stateKey)) ||
-      // A bare `One of:` is a root switcher's key — never a suffix of nested axes.
-      (key.includes('/') && axis.stateKey.endsWith(`/${key}`)),
+      (key.endsWith(`/${axis.stateKey}`) ||
+        // `&d=0/style` is stored as `drink&d=0/style` when the host sits below a property
+        (axis.stateKey.startsWith('&') && key.endsWith(axis.stateKey)) ||
+        // A bare `One of:` is a root switcher's key — never a suffix of nested axes.
+        (key.includes('/') && axis.stateKey.endsWith(`/${key}`))) &&
+      // A key below `&oneof=N` is the state of a switcher inside option N of the switcher above
+      // the marker: it counts while that option is selected, and never for that switcher itself.
+      [...key.matchAll(ONE_OF_SCOPE_MARKER)].every((marker) => {
+        const parent = key.slice(0, marker.index);
+        const oneOfKey = buildVariantStateKey([parent], ONE_OF_LOCAL_PART);
+        const anyOfKey = buildVariantStateKey([parent], ANY_OF_LOCAL_PART);
+        const selected = activeOneOf?.[oneOfKey] ?? activeOneOf?.[anyOfKey] ?? 0;
+        return (
+          selected === Number(marker[1]) && axis.stateKey !== oneOfKey && axis.stateKey !== anyOfKey
+        );
+      }),
   );
   if (matches.length === 1) {
     const [, idx] = matches[0];
@@ -606,13 +615,22 @@ function collectVariantLeaves(
   });
 }
 
+/** The variants of `schemaId`, in picker order; each leaf `label` is unique among them. */
 export function findSchemaVariantLeaves(
   schemaId: string,
   schemaStore: Record<string, SchemaEntry>,
   options?: { includeNested?: boolean },
 ): SchemaVariantLeaf[] | undefined {
   const axis = findSchemaVariantAxis(schemaId, schemaStore, options);
-  return axis && collectVariantLeaves(axis, schemaStore, new Set([schemaId]));
+  if (!axis) return undefined;
+  const leaves = collectVariantLeaves(axis, schemaStore, new Set([schemaId]));
+  const labels = new Set<string>();
+  for (const leaf of leaves) {
+    const base = leaf.label;
+    for (let n = 2; labels.has(leaf.label); n++) leaf.label = `${base} (${n})`;
+    labels.add(leaf.label);
+  }
+  return leaves;
 }
 
 /**
@@ -786,12 +804,15 @@ export function applyActiveVariantsToSchema({
   activeDiscriminator,
   activeOneOf,
   openapiVersion,
+  dialect,
 }: {
   schema: Record<string, unknown>;
   schemaStore: Record<string, SchemaEntry>;
   activeDiscriminator?: Record<string, number>;
   activeOneOf?: Record<string, number>;
   openapiVersion?: string;
+  /** The dialect of the store entry that `schema` belongs to. */
+  dialect?: SchemaEntry['dialect'];
 }): Record<string, unknown> {
   const refSiblingsApply = openapiAppliesRefSiblings(openapiVersion);
   const collapse = (value: unknown, path: string[], isEntryRoot = false): unknown => {
@@ -837,6 +858,7 @@ export function applyActiveVariantsToSchema({
         for (const [propName, propSchema] of Object.entries(child)) {
           props[propName] = collapse(propSchema, [...path, propName]);
         }
+        if (dialect === schemaDialect.PROTOBUF) keepOneProtoOneofMember(props, path, activeOneOf);
         next[key] = props;
       } else if (key === 'items') {
         next[key] = collapse(child, itemsPath(path));
@@ -850,6 +872,33 @@ export function applyActiveVariantsToSchema({
   };
 
   return collapse(schema, [], true) as Record<string, unknown>;
+}
+
+/** proto3 JSON sets at most one member of a oneof (`x-proto-oneof`): keep the selected one. */
+function keepOneProtoOneofMember(
+  props: Record<string, unknown>,
+  path: string[],
+  activeOneOf?: Record<string, number>,
+): void {
+  const groups = new Map<string, string[]>();
+  for (const [name, schema] of Object.entries(props)) {
+    const group = isNonEmptyObject(schema) ? schema['x-proto-oneof'] : undefined;
+    if (typeof group === 'string') groups.set(group, [...(groups.get(group) ?? []), name]);
+  }
+  for (const [group, members] of groups) {
+    const localPart = `oneof ${group}`;
+    const axis: SchemaVariantAxis = {
+      kind: 'oneOf',
+      localPart,
+      parentPath: path,
+      stateKey: buildVariantStateKey(path, localPart),
+      options: members.map((label) => ({ label, schemaId: '' })),
+    };
+    const keep = members[resolveActiveVariantIndex(axis, undefined, activeOneOf)];
+    for (const member of members) {
+      if (member !== keep) delete props[member];
+    }
+  }
 }
 
 /**
@@ -873,6 +922,75 @@ function preserveHostType(
   return { ...rewritten, type };
 }
 
+/** The entry with its own variant axis set to the active option, or `data` itself when it declares none. */
+function rewriteEntryRoot(
+  id: string,
+  data: Record<string, unknown>,
+  schemaStore: Record<string, SchemaEntry>,
+  activeDiscriminator?: Record<string, number>,
+  activeOneOf?: Record<string, number>,
+): Record<string, unknown> {
+  const leaves = declaresVariantAxis(data) ? findSchemaVariantLeaves(id, schemaStore) : undefined;
+  const leaf = leaves?.[resolveActiveVariantLeafIndex(leaves, activeDiscriminator, activeOneOf)];
+  const nestedLeaf =
+    leaf && leaf.picks.length > 1 && mergeNestedVariantWithHosts(id, leaf, schemaStore);
+  if (nestedLeaf) {
+    return preserveHostType(nestedLeaf, data, schemaStore[leaf.schemaId]?.data);
+  }
+  const discriminator = getDiscriminator(data);
+  if (
+    discriminator?.propertyName &&
+    (discriminator.mapping || Array.isArray(data.oneOf) || Array.isArray(data.anyOf))
+  ) {
+    const active = resolveActiveVariantOption(id, schemaStore, activeDiscriminator, activeOneOf);
+    const variantData =
+      active && active.schemaId !== id ? schemaStore[active.schemaId]?.data : undefined;
+    if (!variantData) return data;
+    const merged = mergeHostSiblings(variantData, id, data);
+    return preserveHostType(
+      injectDiscriminatorEnum(
+        merged,
+        discriminator.propertyName,
+        active && stampKey(active, discriminator.propertyName, data, schemaStore),
+      ),
+      data,
+      variantData,
+    );
+  }
+
+  for (const compositionKey of ['oneOf', 'anyOf'] as const) {
+    const list = data[compositionKey];
+    if (!Array.isArray(list)) continue;
+    const axis = buildOneOfAxis(list, data, schemaStore, [], compositionKey);
+    // Skip single-variant oneOf/anyOf: rewriting `{oneOf: [V]}` to `V` adds no
+    // information for the sampler and would just churn the spec stub.
+    // Single-mapping discriminators are different (they inherit from the host
+    // via allOf), so the discriminator branch above does rewrite them.
+    if (!axis || axis.options.length <= 1) continue;
+
+    const activeIdx = resolveActiveVariantIndex(axis, undefined, activeOneOf);
+    const activeOption = axis.options[activeIdx] ?? axis.options[0];
+    if (!activeOption?.schemaId || !schemaStore[activeOption.schemaId]) continue;
+
+    const variantData = schemaStore[activeOption.schemaId].data;
+    return preserveHostType(mergeHostSiblings(variantData, id, data), data, variantData);
+  }
+  return data;
+}
+
+function memoized<T>(compute: (key: string) => T): (key: string) => T {
+  const cache = new Map<string, T>();
+  return (key) => {
+    if (!cache.has(key)) cache.set(key, compute(key));
+    return cache.get(key) as T;
+  };
+}
+
+/**
+ * The store as the sampler reads it for one variant selection: every entry's variant axes,
+ * nested inline ones too, set to the active options. An entry is resolved on its first read and
+ * kept, so the cost follows the schemas a sample reaches, not the size of the store.
+ */
 export function applyActiveVariantsToStore({
   schemaStore,
   activeDiscriminator,
@@ -884,92 +1002,61 @@ export function applyActiveVariantsToStore({
   activeOneOf?: Record<string, number>;
   openapiVersion?: string;
 }): Record<string, Record<string, unknown>> {
-  const resolved: Record<string, Record<string, unknown>> = {};
-
-  for (const [id, entry] of Object.entries(schemaStore)) {
-    if (!entry.data) {
-      continue;
-    }
-    const leaves = declaresVariantAxis(entry.data)
-      ? findSchemaVariantLeaves(id, schemaStore)
-      : undefined;
-    const leaf = leaves?.[resolveActiveVariantLeafIndex(leaves, activeDiscriminator, activeOneOf)];
-    const nestedLeaf =
-      leaf && leaf.picks.length > 1 && mergeNestedVariantWithHosts(id, leaf, schemaStore);
-    if (nestedLeaf) {
-      resolved[id] = preserveHostType(nestedLeaf, entry.data, schemaStore[leaf.schemaId]?.data);
-      continue;
-    }
-    const discriminator = getDiscriminator(entry.data);
-    if (
-      discriminator?.propertyName &&
-      (discriminator.mapping || Array.isArray(entry.data.oneOf) || Array.isArray(entry.data.anyOf))
-    ) {
-      const active = resolveActiveVariantOption(id, schemaStore, activeDiscriminator, activeOneOf);
-      const variantData =
-        active && active.schemaId !== id ? schemaStore[active.schemaId]?.data : undefined;
-      if (variantData) {
-        const merged = mergeHostSiblings(variantData, id, entry.data);
-        resolved[id] = preserveHostType(
-          injectDiscriminatorEnum(
-            merged,
-            discriminator.propertyName,
-            active && stampKey(active, discriminator.propertyName, entry.data, schemaStore),
-          ),
-          entry.data,
-          variantData,
-        );
-      } else {
-        resolved[id] = entry.data;
-      }
-      continue;
-    }
-
-    let rewritten = false;
-    for (const compositionKey of ['oneOf', 'anyOf'] as const) {
-      const list = entry.data[compositionKey];
-      if (!Array.isArray(list)) continue;
-      const axis = buildOneOfAxis(list, entry.data, schemaStore, [], compositionKey);
-      // Skip single-variant oneOf/anyOf: rewriting `{oneOf: [V]}` to `V` adds no
-      // information for the sampler and would just churn the spec stub.
-      // Single-mapping discriminators are different (they inherit from the host
-      // via allOf), so the discriminator branch above does rewrite them.
-      if (!axis || axis.options.length <= 1) continue;
-
-      const activeIdx = resolveActiveVariantIndex(axis, undefined, activeOneOf);
-      const activeOption = axis.options[activeIdx] ?? axis.options[0];
-      if (!activeOption?.schemaId || !schemaStore[activeOption.schemaId]) continue;
-
-      const variantData = schemaStore[activeOption.schemaId].data;
-      resolved[id] = preserveHostType(
-        mergeHostSiblings(variantData, id, entry.data),
-        entry.data,
-        variantData,
-      );
-      rewritten = true;
-      break;
-    }
-    if (rewritten) continue;
-
-    resolved[id] = entry.data;
-  }
-
-  const rewritten = new Set(
-    Object.keys(resolved).filter((id) => resolved[id] !== schemaStore[id].data),
-  );
-  // The loop above only rewrites entry roots; nested inline oneOf/anyOf and
+  const dataOf = (id: string): Record<string, unknown> | undefined => schemaStore[id]?.data;
+  const rootOf = memoized((id) => {
+    const data = dataOf(id);
+    return data && rewriteEntryRoot(id, data, schemaStore, activeDiscriminator, activeOneOf);
+  });
+  // The root rewrite only covers entry roots; nested inline oneOf/anyOf and
   // discriminator hosts must collapse too, or samples are stuck on branch 0.
-  for (const [id, data] of Object.entries(resolved)) {
-    resolved[id] = applyActiveVariantsToSchema({
-      schema: data,
-      schemaStore,
-      activeDiscriminator,
-      activeOneOf,
-      openapiVersion,
-    });
-  }
-  addOriginalHosts(resolved, schemaStore, rewritten);
+  const collapsedOf = memoized((id) => {
+    const root = rootOf(id);
+    return (
+      root &&
+      applyActiveVariantsToSchema({
+        schema: root,
+        schemaStore,
+        activeDiscriminator,
+        activeOneOf,
+        openapiVersion,
+        dialect: schemaStore[id]?.dialect,
+      })
+    );
+  });
+  const copies = new Set<string>();
+  const retarget = memoized((ref) => {
+    const host = subPathRefHost(ref, schemaStore);
+    if (
+      !host ||
+      (rootOf(host) === dataOf(host) &&
+        (resolveStorePointer(ref, collapsedOf) || !resolveStorePointer(ref, dataOf)))
+    ) {
+      return undefined;
+    }
+    copies.add(originalHostId(host));
+    return `${REF_PREFIX}${originalHostId(host)}${refPointerToStoreId(ref).slice(host.length)}`;
+  });
+  const entryOf = memoized((id): Record<string, unknown> | undefined => {
+    const host = dataOf(id) ? undefined : copiedHostId(id);
+    const data = host ? dataOf(host) : collapsedOf(id);
+    return data && (retargetHostPointers(data, resolved) as Record<string, unknown>);
+  });
 
+  const resolved = new Proxy<Record<string, Record<string, unknown>>>(
+    {},
+    {
+      get: (_, id) => (typeof id === 'string' ? entryOf(id) : undefined),
+      has: (_, id) => typeof id === 'string' && entryOf(id) !== undefined,
+      ownKeys: () => [
+        ...new Set([...Object.keys(schemaStore).filter((id) => dataOf(id)), ...copies]),
+      ],
+      getOwnPropertyDescriptor: (_, id) => {
+        const value = typeof id === 'string' ? entryOf(id) : undefined;
+        return value && { value, writable: true, enumerable: true, configurable: true };
+      },
+    },
+  );
+  retargetersByResolved.set(resolved, retarget);
   return resolved;
 }
 
@@ -1071,81 +1158,40 @@ function mergeHostSiblings(
 }
 
 const ORIGINAL_HOST_PREFIX = 'components/schemas/__original__';
-const subPathRefCache = new WeakMap<Record<string, SchemaEntry>, Map<string, string>>();
 
-/** Each `$ref` in the store that points inside a stored schema, mapped to that schema's id. */
-function subPathRefHosts(schemaStore: Record<string, SchemaEntry>): Map<string, string> {
-  const cached = subPathRefCache.get(schemaStore);
-  if (cached) return cached;
-  const hosts = new Map<string, string>();
-  const visited = new Set<object>();
-  const visit = (node: unknown): void => {
-    if (!node || typeof node !== 'object' || visited.has(node)) return;
-    visited.add(node);
-    if (Array.isArray(node)) {
-      node.forEach(visit);
-      return;
-    }
-    const ref = (node as Record<string, unknown>).$ref;
-    if (typeof ref === 'string' && !hosts.has(ref) && !schemaStore[stripRefPrefix(ref)]) {
-      const segments = stripRefPrefix(ref).split('/');
-      for (let split = segments.length - 1; split > 0; split--) {
-        const id = segments.slice(0, split).join('/');
-        if (schemaStore[id]) {
-          if (id.startsWith('components/schemas/')) hosts.set(ref, id);
-          break;
-        }
-      }
-    }
-    Object.values(node).forEach(visit);
-  };
-  Object.values(schemaStore).forEach((entry) => visit(entry.data));
-  subPathRefCache.set(schemaStore, hosts);
-  return hosts;
+/** The `components/schemas/` entry a `$ref` points inside of (longest existing store id). */
+function subPathRefHost(ref: string, schemaStore: Record<string, SchemaEntry>): string | undefined {
+  const target = refPointerToStoreId(ref);
+  if (schemaStore[target]) return undefined;
+  const segments = target.split('/');
+  for (let split = segments.length - 1; split > 0; split--) {
+    const id = segments.slice(0, split).join('/');
+    if (schemaStore[id]) return id.startsWith('components/schemas/') ? id : undefined;
+  }
+  return undefined;
 }
 
 function originalHostId(hostId: string): string {
   return ORIGINAL_HOST_PREFIX + hostId.slice('components/schemas/'.length);
 }
 
-const retargetsByResolved = new WeakMap<Record<string, unknown>, Map<string, string>>();
-
-/**
- * Adds an untouched copy of every host a `$ref` points inside of that the rewrite changed, and
- * points the ref at it: the pointer resolves as written while the host samples the selected
- * variant. A host only the deep collapse changed keeps every ref that still resolves in it.
- */
-function addOriginalHosts(
-  resolved: Record<string, Record<string, unknown>>,
-  schemaStore: Record<string, SchemaEntry>,
-  rewritten: Set<string>,
-): void {
-  const retargets = new Map<string, string>();
-  for (const [ref, host] of subPathRefHosts(schemaStore)) {
-    if (
-      !rewritten.has(host) &&
-      (resolveStorePointer(ref, (id) => resolved[id]) ||
-        !resolveStorePointer(ref, (id) => schemaStore[id]?.data))
-    ) {
-      continue;
-    }
-    resolved[originalHostId(host)] = schemaStore[host].data;
-    retargets.set(
-      ref,
-      `${REF_PREFIX}${originalHostId(host)}${stripRefPrefix(ref).slice(host.length)}`,
-    );
-  }
-  if (retargets.size === 0) return;
-  retargetsByResolved.set(resolved, retargets);
-  for (const [id, data] of Object.entries(resolved)) {
-    resolved[id] = retargetHostPointers(data, resolved) as Record<string, unknown>;
-  }
+function copiedHostId(id: string): string | undefined {
+  return id.startsWith(ORIGINAL_HOST_PREFIX)
+    ? `components/schemas/${id.slice(ORIGINAL_HOST_PREFIX.length)}`
+    : undefined;
 }
 
-/** `node` with refs into a rewritten host pointed at the copy `applyActiveVariantsToStore` added to `resolved`. */
+const retargetersByResolved = new WeakMap<object, (ref: string) => string | undefined>();
+
+/**
+ * `node` with refs into a rewritten host pointed at the untouched `__original__` copy
+ * `applyActiveVariantsToStore` keeps in `resolved`: the pointer resolves as written while the
+ * host samples the selected variant. A host only the deep collapse changed keeps every ref that
+ * still resolves in it.
+ */
 export function retargetHostPointers(node: unknown, resolved: Record<string, unknown>): unknown {
-  const retargets = retargetsByResolved.get(resolved);
-  if (!retargets) return node;
+  const retarget = retargetersByResolved.get(resolved);
+  if (!retarget) return node;
   const open = new Set<object>();
   const walk = (value: unknown): unknown => {
     if (!value || typeof value !== 'object' || open.has(value)) return value;
@@ -1162,7 +1208,7 @@ export function retargetHostPointers(node: unknown, resolved: Record<string, unk
       changed ||= next[key] !== child;
     }
     open.delete(record);
-    const target = typeof record.$ref === 'string' ? retargets.get(record.$ref) : undefined;
+    const target = typeof record.$ref === 'string' ? retarget(record.$ref) : undefined;
     if (target) {
       next.$ref = target;
       changed = true;

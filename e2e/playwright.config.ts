@@ -27,7 +27,7 @@ export default defineConfig({
     },
   },
   use: {
-    video: 'retain-on-failure',
+    video: 'on-first-retry',
     screenshot: 'only-on-failure',
     navigationTimeout: 300000,
     testIdAttribute: 'data-component-name',

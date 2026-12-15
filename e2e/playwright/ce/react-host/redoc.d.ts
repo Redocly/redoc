@@ -25,7 +25,7 @@ declare module 'redoc' {
     items: unknown[];
     store: unknown;
     options: Record<string, unknown>;
-    specType: 'openapi' | 'asyncapi' | 'graphql';
+    specType: 'openapi' | 'asyncapi' | 'graphql' | 'grpc';
     document?: Record<string, unknown>;
   };
 
@@ -46,6 +46,11 @@ declare module 'redoc' {
   export function convertSwagger2OpenAPI(
     definition: Record<string, unknown>,
   ): Promise<Record<string, unknown>> | Record<string, unknown>;
+  export function parseProto(options: {
+    entry: string;
+    read: (path: string) => Promise<string | undefined>;
+    importPaths?: string[];
+  }): Promise<Record<string, unknown>>;
   export class ServerStyleSheet {
     collectStyles(children: ReactNode): ReactElement;
     getStyleTags(): string;

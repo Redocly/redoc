@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 
-import { asString, sanitizeItemId, tryDecodeURIComponent } from '../string.js';
+import {
+  asString,
+  safeSlugify,
+  sanitizeItemId,
+  slugifyHeading,
+  tryDecodeURIComponent,
+} from '../string.js';
 
 describe('asString', () => {
   it('keeps non-empty strings', () => {
@@ -61,5 +67,30 @@ describe('sanitizeItemId', () => {
 
   it('percent-encodes backslashes', () => {
     expect(sanitizeItemId('Pets\\Get#One')).toBe('pets%5Cget_one');
+  });
+});
+
+describe('slugifyHeading', () => {
+  it.each([
+    ['Getting started', 'Getting-started'],
+    ['Rate limits:', 'Rate-limits:'],
+    ['Pets & Owners', 'Pets-and-Owners'],
+    ['Café', 'Cafe'],
+    ['⚖️ Legal', 'Legal'],
+    ['🗂️ Procedure: Deletion', 'Procedure:-Deletion'],
+    ['x² + y²', 'x-+-y'],
+    ['½ price', 'price'],
+  ])('slugs %s as safeSlugify does', (heading, slug) => {
+    expect(slugifyHeading(heading)).toBe(slug);
+    expect(slugifyHeading(heading)).toBe(safeSlugify(heading));
+  });
+
+  it.each([
+    ['(あ)', '(あ)'],
+    ['用戶 (說明):', '用戶-(說明):'],
+    ['  한국어  ', '한국어'],
+    ['हिन्दी', 'हिन्दी'],
+  ])('keeps the Unicode letters of %s', (heading, slug) => {
+    expect(slugifyHeading(heading)).toBe(slug);
   });
 });

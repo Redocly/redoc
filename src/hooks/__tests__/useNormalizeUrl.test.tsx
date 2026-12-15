@@ -4,8 +4,6 @@ import { describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 
-import type { GlobalStoreAtom } from '../../jotai/store.js';
-
 import { globalStoreAtom } from '../../jotai/store.js';
 import { normalizeOptions } from '../../options/normalizeOptions.js';
 import {
@@ -25,7 +23,7 @@ function createWrapper(basePath: string) {
       metadata: {},
       basePath,
     }),
-  } as GlobalStoreAtom);
+  });
 
   return function Wrapper({ children }: { children: ReactNode }) {
     return <Provider store={store}>{children}</Provider>;

@@ -1,10 +1,11 @@
+import type { GrpcCallSource, GrpcSignature } from './proto.js';
 import type { AdmonitionProps } from '@redocly/theme/components/Admonition/Admonition';
 import type { Node } from '@redocly/markdoc';
 import type { OpenAPIResponse } from './openapi.js';
 import type { CodeSampleSource } from '../services/code-samples/index.js';
 import type { BadgeData, ContentNodeVariant, ServerData, nodeTypes, panelKind } from './common.js';
 import type { GroupItem, ApiItemContent, SecuritySchemeEntry } from './store.js';
-import type { AsyncAPISchema, BrokerData } from './asyncapi.js';
+import type { BrokerData } from './asyncapi.js';
 import type { BadgeType, ExampleType } from './schema.js';
 import type { FormFieldEncoding } from '../utils/form-urlencoded.js';
 
@@ -71,6 +72,9 @@ export type HeaderNode = {
   graphqlArgs?: { name: string }[];
   graphqlDeprecated?: boolean;
   graphqlOperationType?: 'query' | 'mutation' | 'subscription';
+
+  grpcSignature?: GrpcSignature;
+  grpcMessageRole?: string;
 };
 
 export type EmptyMessageNode = {
@@ -126,11 +130,7 @@ export type ItemContentNode = {
     code: string;
     summary?: string | Node[] | Node;
     description?: string | Node[] | Node;
-    mediaType?: string;
-    mediaTypes?: string[];
     mediaTypeContent?: Record<string, MediaTypeContent>;
-    schemaId?: string;
-    exampleIds?: string[];
     headers?: OpenAPIResponse['headers'];
     headerSchemaId?: string;
   }>;
@@ -158,9 +158,7 @@ export type ItemContentNode = {
     schemaId?: string;
     headerSchemaId?: string;
     exampleIds?: string[];
-    payload?: AsyncAPISchema;
     payloadLabel?: string;
-    headers?: AsyncAPISchema;
     externalDocs?: { url: string; description?: string | Node[] | Node };
     correlationId?: { location: string; description?: string | Node[] | Node };
   }>;
@@ -170,6 +168,7 @@ export type ItemContentNode = {
     description?: string | Node[] | Node;
     deprecated?: boolean;
     type?: string;
+    number?: number;
   }>;
 };
 
@@ -485,8 +484,15 @@ export type CallbackPayloadPanelItem = BaseExamplePanelItem & {
   mediaTypeSchemas?: Record<string, MediaTypeContent>;
 };
 
+/** A gRPC method's request: the payload plus usage examples of the call. */
+export type GrpcRequestPanelItem = BaseExamplePanelItem & {
+  kind: typeof panelKind.GRPC_REQUEST;
+  grpcCall: GrpcCallSource;
+};
+
 export type ExamplePanelItem =
   | PayloadExamplesPanelItem
+  | GrpcRequestPanelItem
   | CodeSamplePanelItem
   | ResponseExamplesPanelItem
   | CallbackPayloadPanelItem
@@ -497,6 +503,7 @@ export type ExamplePanelItem =
 export type ReferencesPanelItem = {
   kind: typeof panelKind.REFERENCES;
   graphqlTypeName?: string;
+  grpcTypeName?: string;
   references: {
     name: string;
     pointer: string;
@@ -597,6 +604,7 @@ export type GraphQLOperationData = {
 
 export type ExamplesNode = MultiChildPanelBase<
   | typeof panelKind.PAYLOAD
+  | typeof panelKind.GRPC_REQUEST
   | typeof panelKind.CODE_SAMPLE
   | typeof panelKind.RESPONSE
   | typeof panelKind.CALLBACK_PAYLOAD

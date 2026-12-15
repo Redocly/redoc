@@ -8,6 +8,7 @@ import { bodyExtractor } from './body.js';
 import { responsesExtractor } from './responses.js';
 import { messagesExtractor } from './asyncapi.js';
 import { examplesExtractor } from './examples.js';
+import { grpcMessageExtractor } from './grpc.js';
 
 const extractors: readonly Extractor[] = [
   parametersExtractor,
@@ -17,6 +18,7 @@ const extractors: readonly Extractor[] = [
   responsesExtractor,
   messagesExtractor,
   examplesExtractor,
+  grpcMessageExtractor,
 ];
 
 export function extractorsFor(node: ItemContentNode): Extractor[] {

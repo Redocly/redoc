@@ -6,7 +6,8 @@ import { styled } from 'styled-components';
 import type { JSX } from 'react';
 import type { ApiItem, ApiStore } from '../../types/store.js';
 
-import { useSearchDialog, SearchSessionProvider } from '@redocly/theme/core/openapi';
+import { useSearchDialog } from '@redocly/theme/core/hooks/search/use-search-dialog';
+import { SearchSessionProvider } from '@redocly/theme/core/contexts/SearchContext';
 
 import { SearchDialog } from './SearchDialog.js';
 import { SearchTrigger } from './SearchTrigger.js';
@@ -51,7 +52,6 @@ export function Search({ items, store, basePath, document }: SearchProps): JSX.E
   return (
     <SearchWrapper>
       <SearchTrigger
-        isReady={isReady}
         onIntent={ensureIndex}
         onClick={() => {
           openedByClickRef.current = true;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createUniqueSlugger, keepPreviousRoutes } from '../unique-slugger.js';
+import { createUniqueSlugger } from '../unique-slugger.js';
 
 describe('createUniqueSlugger', () => {
   it('suffixes names that slugify alike, the first one keeping the plain slug', () => {
@@ -22,7 +22,6 @@ describe('createUniqueSlugger', () => {
       '/api/pets-2',
       '/api/pets-1',
     ]);
-    expect([...slugger.moved]).toEqual([['/api/pets-2', '/api/pets']]);
   });
 
   it('replaces # with _ in a name slugify cannot transliterate', () => {
@@ -40,17 +39,5 @@ describe('createUniqueSlugger', () => {
     const slugger = createUniqueSlugger();
 
     expect(slugger('Pets', '/api')).toBe(slugger('Pets', '/api'));
-  });
-});
-
-describe('keepPreviousRoutes', () => {
-  it('maps pages under a suffixed slug back to their old route', () => {
-    const page: { link: string; previousRouteSlug?: string } = { link: '/api/pets-2/list' };
-    const kept = { link: '/api/pets-1/list' };
-
-    keepPreviousRoutes([page, kept], new Map([['/api/pets-2', '/api/pets']]));
-
-    expect(page.previousRouteSlug).toBe('/api/pets/list');
-    expect(kept).not.toHaveProperty('previousRouteSlug');
   });
 });

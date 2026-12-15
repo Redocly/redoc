@@ -3,8 +3,6 @@ import { render, screen } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
 import { MemoryRouter } from 'react-router';
 
-import type { GlobalStoreAtom } from '../../../jotai/store.js';
-
 import { globalStoreAtom } from '../../../jotai/store.js';
 import { normalizeOptions } from '../../../options/normalizeOptions.js';
 import { itemStoreAtom } from '../../../jotai/itemStore.js';
@@ -23,7 +21,7 @@ function createGlobalStore() {
       metadata: {},
       basePath: '',
     }),
-  } as GlobalStoreAtom);
+  });
   return store;
 }
 

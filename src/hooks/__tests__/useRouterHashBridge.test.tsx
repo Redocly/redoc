@@ -4,7 +4,8 @@ import { MemoryRouter, useNavigate } from 'react-router';
 
 import type { NavigateFunction } from 'react-router';
 
-import { URL_REPLACE_EVENT, useRouterHashBridge } from '../useRouterHashBridge.js';
+import { replaceUrlSilently } from '../../utils/url-channel.js';
+import { useRouterHashBridge } from '../useRouterHashBridge.js';
 import { useUrlHashReassert } from '../useUrlHashReassert.js';
 
 let navigate: NavigateFunction;
@@ -101,12 +102,8 @@ describe('useRouterHashBridge', () => {
     act(() => navigate('/docs#section/foo'));
     expect(onHashChange).toHaveBeenCalledTimes(1);
 
-    // Scroll-spy rewrites the URL via raw replaceState (dropping the hash) and
-    // announces it with URL_REPLACE_EVENT; subscribers are not notified.
-    window.history.replaceState({}, '', '/docs/other-section');
-    act(() => {
-      window.dispatchEvent(new Event(URL_REPLACE_EVENT));
-    });
+    // Scroll-spy rewrites the URL silently (dropping the hash); subscribers are not notified.
+    act(() => replaceUrlSilently('/docs/other-section'));
     expect(onHashChange).toHaveBeenCalledTimes(1);
 
     // A link back to the router's remembered hash changes window.location.hash

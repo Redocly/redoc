@@ -29,6 +29,7 @@ function renderArray(
   property: PropertyType,
   fieldParentsName: string[],
   showExtensions = false,
+  level = 2,
 ): RenderResult {
   const jotaiStore = createStore();
   const options = normalizeOptions({
@@ -49,7 +50,7 @@ function renderArray(
     <MemoryRouter>
       <Provider store={jotaiStore}>
         <MarkdownAdapterProvider value={createMarkdocAdapter()}>
-          <ArrayRenderer property={property} level={2} fieldParentsName={fieldParentsName} />
+          <ArrayRenderer property={property} level={level} fieldParentsName={fieldParentsName} />
         </MarkdownAdapterProvider>
       </Provider>
     </MemoryRouter>,
@@ -152,7 +153,7 @@ describe('ArrayRenderer — object items', () => {
     const { getByText } = renderArray(property, ['articles'], true);
 
     expect(getByText('An article.')).toBeInTheDocument();
-    expect(getByText(/^cross-validation:/)).toBeInTheDocument();
+    expect(getByText('cross-validation')).toBeInTheDocument();
     expect(getByText('publishDate < endDate')).toBeInTheDocument();
   });
 
@@ -160,5 +161,27 @@ describe('ArrayRenderer — object items', () => {
     const { queryByText } = renderArray(property, ['articles']);
 
     expect(queryByText('publishDate < endDate')).toBeNull();
+  });
+});
+
+describe('ArrayRenderer — oneOf items', () => {
+  const dog = { title: 'Dog', type: 'object', properties: { bark: { type: 'string' } } };
+  const nullableCat = {
+    title: 'Cat',
+    type: ['object', 'null'],
+    properties: { meow: { type: 'string' } },
+  };
+
+  it.each([1, 2])('shows that the selected object option can be null at level %i', (level) => {
+    const property = process({ type: 'array', items: { oneOf: [nullableCat, dog] } });
+    const { getByText } = renderArray(property, ['pets'], false, level);
+    expect(getByText('object or null')).toBeTruthy();
+  });
+
+  it('shows no type label for a non-nullable object option', () => {
+    const property = process({ type: 'array', items: { oneOf: [dog, nullableCat] } });
+    const { queryByText } = renderArray(property, ['pets'], false, 1);
+    expect(queryByText('object')).toBeNull();
+    expect(queryByText('object or null')).toBeNull();
   });
 });

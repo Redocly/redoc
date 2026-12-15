@@ -4,12 +4,11 @@ import type {
   PropertyType,
   SwitcherOptionType,
   SwitcherType,
-  SwitcherLabel,
 } from '../../types/schema.js';
 import type { PropertyShellOptions } from './propertyBuilder.js';
 
 import { encodeJsonPointerSegment } from '../../utils/refPointer.js';
-import { isSchemaNode, switcherLabel } from '../../types/schema.js';
+import { isLimitedToMapping, isSchemaNode, switcherLabel } from '../../types/schema.js';
 import {
   arrayItemsHaveOwnRow,
   buildPropertyShell,
@@ -27,7 +26,8 @@ import {
   schemaType,
   toPropertyExample,
 } from './propertyBuilder.js';
-import { deriveVariantLabel } from './variant-label.js';
+import { deriveOwnTypeLabel, deriveVariantLabel } from './variant-label.js';
+import { groupProtoOneofs } from './protoProperties.js';
 
 export type SchemaTreeContext = {
   prepareVariant(ref: SchemaNode): SchemaNode;
@@ -48,6 +48,7 @@ export type SchemaTreeContext = {
   depth: number;
   /** Refs on a reference cycle; memoized by ref alone so a cyclic component expands once. */
   recursiveRefs: ReadonlySet<string>;
+  protobuf?: boolean;
 };
 
 const MAX_REF_DEPTH = 10;
@@ -86,6 +87,7 @@ function buildPropertyForNode(
   const property = buildPropertyShell(schema, {
     ...options,
     exampleSerializer: ctx.exampleSerializer,
+    protobuf: ctx.protobuf,
   });
   if (!property.title) {
     const namedTitle = getNamedDefinitionTitle(jsonPointer);
@@ -304,45 +306,11 @@ function attachNestedStructure(
     return;
   }
 
-  if (schema.oneOf !== undefined) {
-    property.switcher = buildOneOfSwitcher(
-      schema.oneOf,
-      switcherLabel.ONE_OF,
-      ctx,
-      jsonPointer,
-      'oneOf',
-      schema,
-    );
-    hoistVariantExample(property, schema.oneOf, ctx.exampleSerializer);
-    hoistVariantAccessMode(property, schema.oneOf);
-    if (schema.properties) {
-      const siblingProps = buildObjectProperties(schema, ctx, jsonPointer);
-      property.properties = siblingProps;
-      for (const option of Object.values(property.switcher.options)) {
-        option.properties = { ...siblingProps, ...(option.properties || {}) };
-      }
-    }
-    return;
-  }
-
-  if (schema.anyOf !== undefined) {
-    property.switcher = buildOneOfSwitcher(
-      schema.anyOf,
-      switcherLabel.ANY_OF,
-      ctx,
-      jsonPointer,
-      'anyOf',
-      schema,
-    );
-    hoistVariantExample(property, schema.anyOf, ctx.exampleSerializer);
-    hoistVariantAccessMode(property, schema.anyOf);
-    if (schema.properties) {
-      const siblingProps = buildObjectProperties(schema, ctx, jsonPointer);
-      property.properties = siblingProps;
-      for (const option of Object.values(property.switcher.options)) {
-        option.properties = { ...siblingProps, ...(option.properties || {}) };
-      }
-    }
+  if (schema.oneOf !== undefined || schema.anyOf !== undefined) {
+    attachOneOfSwitcher(property, schema, ctx, jsonPointer);
+    const variants = schema.oneOf ?? schema.anyOf;
+    hoistVariantExample(property, variants, ctx.exampleSerializer);
+    hoistVariantAccessMode(property, variants);
     return;
   }
 
@@ -462,6 +430,8 @@ function buildObjectProperties(
       `${parentPointer}/additionalProperties`,
     );
   }
+
+  if (ctx.protobuf) return sortProperties(groupProtoOneofs(result, props), requiredList, ctx);
 
   return sortProperties(result, requiredList, ctx);
 }
@@ -970,8 +940,7 @@ function buildDiscriminatorSwitcher(
   parentPointer: string,
 ): SwitcherType {
   const mapping = discriminator.mapping || {};
-  const isLimitedToMapping =
-    discriminator['x-explicitMappingOnly'] ?? Object.keys(mapping).length > 0;
+  const limitedToMapping = isLimitedToMapping(discriminator);
   const variants = schema.oneOf || schema.anyOf || [];
   // a schema listed as its own variant is not a cycle, so its ref is not "open" for options
   const ownRef = resolveDiscriminatorParentRef(schema, parentPointer);
@@ -1025,7 +994,7 @@ function buildDiscriminatorSwitcher(
     }
   }
 
-  if (variants.length === 0 && !isLimitedToMapping) {
+  if (variants.length === 0 && !limitedToMapping) {
     const explicitRefs = new Set(Object.values(mapping));
     // an inherited ancestor only contributes variants when it is the host of *this*
     // discriminator; an unrelated allOf mixin has its own inheritors, not our variants
@@ -1066,15 +1035,17 @@ function buildDiscriminatorSwitcher(
   };
 }
 
-function buildOneOfSwitcher(
-  variants: SchemaNode[],
-  label: SwitcherLabel,
+function attachOneOfSwitcher(
+  target: Pick<PropertyType, 'switcher' | 'properties'>,
+  parentSchema: SchemaNode,
   ctx: SchemaTreeContext,
   parentPointer: string,
-  compositionKey: 'oneOf' | 'anyOf',
-  parentSchema: SchemaNode,
-): SwitcherType {
+): void {
+  const compositionKey = parentSchema.oneOf !== undefined ? 'oneOf' : 'anyOf';
+  const label = compositionKey === 'oneOf' ? switcherLabel.ONE_OF : switcherLabel.ANY_OF;
+  const variants = parentSchema[compositionKey] ?? [];
   const options: Record<string, SwitcherOptionType> = {};
+  const branchRequired = new Map<SwitcherOptionType, string[]>();
   const variantCtx: SchemaTreeContext = { ...ctx, isChild: false };
   const parentRef = resolveDiscriminatorParentRef(parentSchema, parentPointer);
 
@@ -1099,12 +1070,37 @@ function buildOneOfSwitcher(
       variantPointer,
       variant['x-original-ref'],
     );
-    option.typeLabel = typeLabel;
+    option.typeLabel = option.switcher ? deriveOwnTypeLabel(variant, parentSchema) : typeLabel;
     if (variant.title) option.title = variant.title;
+    if (Array.isArray(variantMergedWithParent.required)) {
+      branchRequired.set(option, variantMergedWithParent.required);
+    }
     options[optionKey] = option;
   }
 
-  return { type: 'oneOf', label, jsonPointer: parentPointer, options };
+  target.switcher = { type: 'oneOf', label, jsonPointer: parentPointer, options };
+  if (!parentSchema.properties) return;
+
+  const declared = parentSchema.properties;
+  const siblingProps = buildObjectProperties(parentSchema, ctx, parentPointer);
+  target.properties = siblingProps;
+  for (const option of Object.values(options)) {
+    const properties = { ...siblingProps, ...option.properties };
+    const newlyRequired = (branchRequired.get(option) ?? []).filter(
+      (name) =>
+        Object.hasOwn(declared, name) &&
+        Object.hasOwn(properties, name) &&
+        !properties[name].isRequired,
+    );
+    for (const name of newlyRequired) {
+      const row = properties[name];
+      properties[name] = reuseNestedStructure(row, { type: row.type, isRequired: true });
+    }
+    option.properties =
+      ctx.sortRequiredPropsFirst && newlyRequired.length > 0
+        ? sortProperties(properties, [...(parentSchema.required ?? []), ...newlyRequired], ctx)
+        : properties;
+  }
 }
 
 function buildConditionalSwitcher(
@@ -1185,26 +1181,8 @@ function buildSwitcherOption(
     if (discriminatorSwitcher) {
       option.switcher = discriminatorSwitcher;
       if (schema.properties) option.properties = buildObjectProperties(schema, ctx, optionPointer);
-    } else if (schema.oneOf !== undefined) {
-      option.switcher = buildOneOfSwitcher(
-        schema.oneOf,
-        switcherLabel.ONE_OF,
-        ctx,
-        optionPointer,
-        'oneOf',
-        schema,
-      );
-      if (schema.properties) option.properties = buildObjectProperties(schema, ctx, optionPointer);
-    } else if (schema.anyOf !== undefined) {
-      option.switcher = buildOneOfSwitcher(
-        schema.anyOf,
-        switcherLabel.ANY_OF,
-        ctx,
-        optionPointer,
-        'anyOf',
-        schema,
-      );
-      if (schema.properties) option.properties = buildObjectProperties(schema, ctx, optionPointer);
+    } else if (schema.oneOf !== undefined || schema.anyOf !== undefined) {
+      attachOneOfSwitcher(option, schema, ctx, optionPointer);
     } else if (
       !isPrimitiveLikeSchema(schema, type) &&
       (schemaHasType(type, 'object') || schema.properties)

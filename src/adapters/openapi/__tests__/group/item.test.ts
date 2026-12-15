@@ -202,23 +202,6 @@ describe('tag route slugs', () => {
     expect(second[0]).toMatch(/^\/api\/demo-1\//);
   });
 
-  it('keeps the old route of every page under a tag that got a suffix', () => {
-    const context = makeContext({
-      Pets: makeTagData('Pets', [operationTagged('Pets', '/pets')]),
-      pets: makeTagData('pets', [operationTagged('pets', '/pets-legacy')]),
-    });
-    const items: ApiItem[] = [];
-
-    openApiContext.run(context, () => processRootTags(['Pets', 'pets'], new Set(), items));
-
-    const [kept, moved] = items;
-    const [keptPage] = kept.items as ApiItem[];
-    const [movedPage] = moved.items as ApiItem[];
-    expect(keptPage.previousRouteSlug).toBeUndefined();
-    expect(moved.previousRouteSlug).toBeUndefined();
-    expect(movedPage.previousRouteSlug).toBe(movedPage.link?.replace('/api/pets-1/', '/api/pets/'));
-  });
-
   it('gives tags that differ only in letter case their own links', () => {
     const context = makeContext({
       Pets: makeTagData('Pets', [operationTagged('Pets', '/pets')]),
@@ -244,9 +227,6 @@ describe('tag route slugs', () => {
     );
 
     expect(items.map((i) => i.link)).toEqual(['/api/pets', '/api/pets-2', '/api/pets-1']);
-    const [, moved, kept] = items.map((group) => (group.items as ApiItem[])[0]);
-    expect(kept.previousRouteSlug).toBeUndefined();
-    expect(moved.previousRouteSlug).toBe(moved.link?.replace('/api/pets-2/', '/api/pets/'));
   });
 
   it('dedupes tags listed in x-tagGroups and keeps one link for a tag listed in two groups', () => {

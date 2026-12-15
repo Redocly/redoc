@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import '@testing-library/jest-dom/vitest';
 
-import type { GlobalStoreAtom } from '../../../jotai/store.js';
 import type { PanelNode } from '../../../types/content.js';
 
 import { globalStoreAtom } from '../../../jotai/store.js';
@@ -25,7 +24,7 @@ function renderContentWrapper(panels?: PanelNode[], sectionId?: string) {
       metadata: {},
       basePath: '',
     }),
-  } as GlobalStoreAtom);
+  });
 
   return render(
     <Provider store={jotaiStore}>

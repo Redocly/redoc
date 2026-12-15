@@ -61,13 +61,13 @@ describe('ParametersSection parameter-object extensions', () => {
   it('renders the parameter-level extension on the row', () => {
     const { getByText } = renderParametersSection(['x-foo']);
 
-    expect(getByText('foo:')).toBeTruthy();
+    expect(getByText('foo')).toBeTruthy();
     expect(getByText('param level')).toBeTruthy();
   });
 
   it('renders nothing when showExtensions is off', () => {
     const { queryByText } = renderParametersSection(false);
 
-    expect(queryByText('foo:')).toBeNull();
+    expect(queryByText('foo')).toBeNull();
   });
 });

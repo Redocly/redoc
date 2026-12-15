@@ -4,7 +4,6 @@ import type { ApiItem } from '../../../types/store.js';
 
 import { contentType, nodeTypes } from '../../../types/common.js';
 import { asString } from '../../../utils/string.js';
-import { keepPreviousRoutes } from '../../../utils/unique-slugger.js';
 import {
   buildMarkdownSectionItem,
   extractMarkdownSections,
@@ -163,15 +162,6 @@ export function buildNavigationItems(): ApiItem[] {
     }),
     ...context.items,
   ];
-  keepPreviousRoutes(
-    navItems,
-    new Map(
-      [...context.tagSlugger.moved].map(([slug, plainSlug]) => [
-        combineUrls(basePath, slug).toLowerCase(),
-        combineUrls(basePath, plainSlug).toLowerCase(),
-      ]),
-    ),
-  );
 
   if (document['x-tagGroups'] && document['x-tagGroups'].length > 0) {
     const groupedNavItems: ApiItem[] = [];

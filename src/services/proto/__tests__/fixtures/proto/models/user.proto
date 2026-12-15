@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package models;
+
+import "proto/shared/types.proto";
+
+// User model with nested imports
+message User {
+  string id = 1;
+  string email = 2;
+  string name = 3;
+  
+  // Imported from shared/types.proto
+  shared.Address address = 4;
+  shared.Status status = 5;
+  
+  UserProfile profile = 6;
+}
+
+message UserProfile {
+  string bio = 1;
+  string avatar_url = 2;
+  string phone = 3;
+}
+

@@ -24,7 +24,7 @@ export const sectionOf = (converted: Obj, section: string): Obj =>
 
 /** Converts a document holding one path item at `/orders` and returns that converted item. */
 export const convertPath = (pathItem: Obj, extra: Obj = {}): Obj =>
-  pathsOf(convert(cafe({ paths: { '/orders': pathItem }, ...extra })))['/orders'] as Obj;
+  pathsOf(convert(cafe({ paths: { '/orders': pathItem }, ...extra })))['/orders'];
 
 /** Converts a document holding one `post /orders` operation and returns that converted operation. */
 export const convertOp = (operation: Obj, extra: Obj = {}, pathItem: Obj = {}): Obj =>

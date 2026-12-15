@@ -272,7 +272,7 @@ export const extraLanguages = [
     [
       // `#` starts a comment only where a token can start; here-strings come before plain quotes
       commentsAndStrings(
-        /<#[\s\S]*?#>|(?<![^\s;(){}|,])#[^\n]*|@"\n[\s\S]*?\n"@|@'\n[\s\S]*?\n'@|"(?:`[\s\S]|""|[^"`])*"|'(?:''|[^'])*'/g,
+        /<#[\s\S]*?(?:#>|$)|(?<![^\s;(){}|,"'\]])#[^\n]*|@"\n(?:"@|[\s\S]*?(?:\n"@|$))|@'\n(?:'@|[\s\S]*?(?:\n'@|$))|"(?:`[\s\S]|""|[^"`])*"|'(?:''|[^'])*'/g,
         /^<?#/,
       ),
       { className: 'literal', regex: /\$(?:true|false|null)\b/gi },
@@ -282,7 +282,7 @@ export const extraLanguages = [
       },
       { className: 'type', regex: /(?<![\w\])])\[[A-Za-z_][\w.]*(?:\[\])?\]/g },
       // cmdlets are `Verb-Noun`; a `-name` after a space is an operator or a parameter
-      { className: 'function', regex: /(?<![\w$.:/\-])[A-Za-z]+-[A-Za-z]\w*(?![\w-])/g },
+      { className: 'function', regex: /(?<![\w$.:/\\-])[A-Za-z]+-[A-Za-z]\w*(?![\w-])/g },
       {
         className: 'operator',
         regex:
@@ -313,6 +313,26 @@ export const extraLanguages = [
         'alias and attr_accessor attr_reader attr_writer begin break case class def defined do else elsif end ensure extend for if in include lambda module next not or private proc protected public puts raise redo require require_relative rescue retry return self super then undef unless until when while yield',
       ),
       words('literal', 'true false nil'),
+      CAPITALIZED_TYPE,
+      NUMBER,
+    ],
+  ),
+  patternLanguage(
+    'elixir',
+    ['ex', 'exs'],
+    [
+      commentsAndStrings(
+        /~[A-Za-z]+(?:"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/(?:\\.|[^/\\\n])*\/|\|(?:\\.|[^|\\\n])*\||\((?:\\.|[^)\\\n])*\)|\[(?:\\.|[^\]\\\n])*\]|\{(?:\\.|[^}\\\n])*\}|<(?:\\.|[^>\\\n])*>)[A-Za-z]*|#[^\n]*|"""[\s\S]*?"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\\n])*'/g,
+        /^#/,
+      ),
+      { className: 'literal', regex: /(?<![:\w]):[A-Za-z_]\w*[?!]?/g },
+      { className: 'variable', regex: /@[A-Za-z_]\w*/g },
+      words(
+        'keyword',
+        'after alias and case catch cond def defdelegate defexception defguard defimpl defmacro defmacrop defmodule defoverridable defp defprotocol defstruct do else end fn for if import in not or quote raise receive require rescue try unless unquote use when with',
+      ),
+      words('literal', 'true false nil'),
+      FUNCTION_CALL,
       CAPITALIZED_TYPE,
       NUMBER,
     ],

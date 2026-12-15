@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('jotai', async (importOriginal) => {
-  const jotai = (await importOriginal()) as typeof Jotai;
+  const jotai = await importOriginal<typeof Jotai>();
   return {
     ...jotai,
     useAtomValue: (...args: unknown[]) =>

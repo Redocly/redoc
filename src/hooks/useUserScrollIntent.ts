@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
-import { IS_BROWSER } from '@redocly/theme/core/openapi';
+import { IS_BROWSER } from '@redocly/theme/core/utils/dom';
+
+import { currentHistoryKey } from '../utils/router-history.js';
 
 /** Gestures that mean the user is scrolling (not a programmatic scroll). */
 export const USER_SCROLL_INTENT_EVENTS = ['wheel', 'touchmove', 'keydown', 'mousedown'] as const;
@@ -52,19 +54,6 @@ export function createScrollIntentTracker(): (event: Event) => boolean {
     }
     return isScrollIntentEvent(event);
   };
-}
-
-/** The router key of the current history entry; `default` when the entry has none (the first
- *  entry), as React Router reads it. Differs from `location.key` between a navigation's
- *  history write and the commit of its location. */
-export function currentHistoryKey(): string {
-  const state: unknown = window.history.state;
-  return typeof state === 'object' &&
-    state !== null &&
-    'key' in state &&
-    typeof state.key === 'string'
-    ? state.key
-    : 'default';
 }
 
 /** True once a user gesture has scrolled the page (a gesture that moves nothing does not count);

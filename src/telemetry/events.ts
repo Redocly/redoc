@@ -24,6 +24,7 @@ export const RESOURCES = {
   examplesSwitcherButton: uiResource('button', 'examplesSwitcherButton'),
   expandCollapseAllButton: uiResource('button', 'expandCollapseAllButton'),
   graphqlDocsReferencedInLink: uiResource('link', 'graphqlDocsReferencedInLink'),
+  grpcDocsReferencedInLink: uiResource('link', 'grpcDocsReferencedInLink'),
   messageLink: uiResource('link', 'messageLink'),
   pageActions: uiResource('button', 'pageActions'),
   redoclyAttribution: uiResource('link', 'redoclyAttribution'),

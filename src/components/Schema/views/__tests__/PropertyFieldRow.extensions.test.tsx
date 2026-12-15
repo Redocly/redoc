@@ -55,21 +55,21 @@ describe('PropertyFieldRow vendor extensions', () => {
   it('shows only the listed extensions when showExtensions is an allowlist', () => {
     const { getByText, queryByText } = renderRow(['x-foo']);
 
-    expect(getByText('foo:')).toBeTruthy();
-    expect(queryByText('bar:')).toBeNull();
+    expect(getByText('foo')).toBeTruthy();
+    expect(queryByText('bar')).toBeNull();
   });
 
   it('shows every non-reserved extension when showExtensions is true', () => {
     const rendered = renderRow(true);
 
-    expect(rendered.getByText('foo:')).toBeTruthy();
-    expect(rendered.getByText('bar:')).toBeTruthy();
+    expect(rendered.getByText('foo')).toBeTruthy();
+    expect(rendered.getByText('bar')).toBeTruthy();
   });
 
   it('shows nothing when showExtensions is false', () => {
     const { queryByText } = renderRow(false);
 
-    expect(queryByText('foo:')).toBeNull();
-    expect(queryByText('bar:')).toBeNull();
+    expect(queryByText('foo')).toBeNull();
+    expect(queryByText('bar')).toBeNull();
   });
 });
