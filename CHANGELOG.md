@@ -1,5 +1,11 @@
 # Redoc
 
+## 3.4.1
+
+### Patch Changes
+
+- ccacdc5: Fixed a critical issue that affected gRPC documentation in some cases.
+
 ## 3.4.0
 
 ### Minor Changes
