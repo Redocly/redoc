@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
-import { MemoryRouter, useNavigate } from 'react-router';
+import { HashRouter, MemoryRouter, useNavigate } from 'react-router';
 
 import type { ReactNode } from 'react';
 import type * as ReactRouterDom from 'react-router';
@@ -15,10 +15,7 @@ import { buildApiDocsRouteIndex } from '../../utils/routing.js';
 import { makeLinkItem } from '../../utils/__tests__/routing.utils.js';
 import { useApiDocsScroll } from '../useApiDocsScroll.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
-  return { ...actual, IS_BROWSER: true };
-});
+vi.mock('@redocly/theme/core/utils/dom', () => ({ IS_BROWSER: true }));
 
 const { navigateSpy } = vi.hoisted(() => ({ navigateSpy: vi.fn() }));
 // Pass-through spy: records calls (for the legacy-hash redirect assertions)
@@ -65,7 +62,7 @@ function makeElementWithScrollSpy(): {
 type RenderOpts = {
   initialEntries?: string[];
   routingBasePath?: string;
-  activeRoute?: RouteItem | undefined;
+  activeRoute?: RouteItem;
   routes?: RouteItem[];
 };
 
@@ -79,11 +76,9 @@ function renderUseApiDocsScroll(opts: RenderOpts = {}) {
   // An overview leads the page, so by default the active route is not its first section.
   const routes =
     opts.routes ?? (activeRoute ? [makeRoute({ path: '/overview' }), activeRoute] : []);
-  const buildIndex = () =>
+  const buildIndex = (from: RouteItem[] = routes) =>
     buildApiDocsRouteIndex(
-      routes.map(({ path, label, content, previousPath }) =>
-        Object.assign(makeLinkItem(path, label, content), { previousRouteSlug: previousPath }),
-      ),
+      from.map(({ path, label, content }) => makeLinkItem(path, label, content)),
     );
 
   const store = createStore();
@@ -99,23 +94,34 @@ function renderUseApiDocsScroll(opts: RenderOpts = {}) {
     </JotaiProvider>
   );
 
+  let props = { routeIndex: buildIndex(), isHydrated: false };
   const rendered = renderHook(
-    ({ routeIndex }) => {
-      useApiDocsScroll({ activeRoute, routeIndex, basePath: routingBasePath });
+    ({ routeIndex, isHydrated }) => {
+      useApiDocsScroll({ activeRoute, routeIndex, basePath: routingBasePath, isHydrated });
       return useNavigate();
     },
-    { wrapper, initialProps: { routeIndex: buildIndex() } },
+    { wrapper, initialProps: props },
   );
-  return { ...rendered, rebuild: () => rendered.rerender({ routeIndex: buildIndex() }) };
+  const rerender = (next: Partial<typeof props>): void => {
+    props = { ...props, ...next };
+    rendered.rerender(props);
+  };
+  return {
+    ...rendered,
+    rebuild: (nextRoutes?: RouteItem[]) => rerender({ routeIndex: buildIndex(nextRoutes) }),
+    hydrate: () => rerender({ isHydrated: true }),
+  };
 }
 
 describe('useApiDocsScroll', () => {
   let getElementByIdSpy: ReturnType<typeof vi.spyOn>;
   let querySelectorSpy: ReturnType<typeof vi.spyOn>;
   let scrollToSpy: ReturnType<typeof vi.spyOn>;
+  let scrollBySpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    scrollBySpy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
     // Default stub so scrollIntoView calls on plain test elements don't throw —
     // tests that care about the call use their own spy via makeElementWithScrollSpy.
     HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -129,10 +135,11 @@ describe('useApiDocsScroll', () => {
     getElementByIdSpy.mockRestore();
     querySelectorSpy.mockRestore();
     scrollToSpy.mockRestore();
+    scrollBySpy.mockRestore();
   });
 
   describe('section by path', () => {
-    it('scrollIntoView({block:start}) on the [data-section-id] matching the active route', () => {
+    it('pins the [data-section-id] matching the active route instantly, whatever the page scroll-behavior', () => {
       const { el, scrollIntoViewSpy } = makeElementWithScrollSpy();
       querySelectorSpy.mockImplementation((selector: string) =>
         selector === '[data-section-id="/section/pets"]' ? el : null,
@@ -143,7 +150,7 @@ describe('useApiDocsScroll', () => {
       });
 
       expect(querySelectorSpy).toHaveBeenCalledWith('[data-section-id="/section/pets"]');
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     });
 
     it('works for section pointer routes with the base prefix', () => {
@@ -161,7 +168,7 @@ describe('useApiDocsScroll', () => {
         }),
       });
 
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     });
 
     it('lands at the document top when the active route is the first one on the page', () => {
@@ -171,7 +178,7 @@ describe('useApiDocsScroll', () => {
 
       renderUseApiDocsScroll({ activeRoute, routes: [activeRoute] });
 
-      expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
       expect(scrollIntoViewSpy).not.toHaveBeenCalled();
     });
 
@@ -188,7 +195,7 @@ describe('useApiDocsScroll', () => {
         activeRoute: makeRoute({ path: '/section/pets' }),
       });
 
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
       expect(scrollToSpy).not.toHaveBeenCalled();
     });
 
@@ -229,7 +236,7 @@ describe('useApiDocsScroll', () => {
       renderUseApiDocsScroll({ initialEntries: ['/pets#response/headers'] });
 
       expect(getElementByIdSpy).toHaveBeenCalledWith('response/headers');
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     });
 
     it('wins over the section-by-routeSlug strategy when both could fire', () => {
@@ -266,7 +273,7 @@ describe('useApiDocsScroll', () => {
         initialEntries: ['/pets#ai-jobs/listaijobs/t=response&c=200&path=items&d=1/options'],
       });
 
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
       document.body.removeChild(el);
     });
 
@@ -310,7 +317,7 @@ describe('useApiDocsScroll', () => {
         'other/createjob/jobcompleted/post/request/body',
       );
 
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     });
 
     it('retries the lookup on the &-stripped section id (legacy response-tab links)', () => {
@@ -319,7 +326,7 @@ describe('useApiDocsScroll', () => {
         'other/createjob/jobcompleted/post/callback-response&c=200',
       );
 
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     });
 
     it('does not match a different callback', () => {
@@ -395,7 +402,7 @@ describe('useApiDocsScroll', () => {
         result.current(-1);
       });
 
-      expect(scrollIntoViewSpy).toHaveBeenLastCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenLastCalledWith({ block: 'start', behavior: 'instant' });
     });
 
     it('jumps without animation when the user prefers reduced motion', () => {
@@ -408,7 +415,7 @@ describe('useApiDocsScroll', () => {
         result.current('/pets#pets/t=field', { state: { smoothScroll: true } });
       });
 
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     });
   });
 
@@ -509,7 +516,7 @@ describe('useApiDocsScroll', () => {
       querySelectorSpy.mockReturnValue(el);
       renderUseApiDocsScroll({ routes: [makeRoute()] });
 
-      expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
       expect(scrollIntoViewSpy).not.toHaveBeenCalled();
       expect(ResizeObserverStub.instances).toHaveLength(0);
     });
@@ -520,7 +527,7 @@ describe('useApiDocsScroll', () => {
       observer.trigger();
 
       expect(scrollIntoViewSpy).toHaveBeenCalledTimes(2);
-      expect(scrollIntoViewSpy).toHaveBeenLastCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenLastCalledWith({ block: 'start', behavior: 'instant' });
     });
 
     it('stops re-aligning on user scroll intent', () => {
@@ -588,10 +595,107 @@ describe('useApiDocsScroll', () => {
 
         expect(observer.disconnected).toBe(false);
         expect(scrollIntoViewSpy).toHaveBeenCalledTimes(2);
-        expect(scrollIntoViewSpy).toHaveBeenLastCalledWith({ block: 'start' });
+        expect(scrollIntoViewSpy).toHaveBeenLastCalledWith({ block: 'start', behavior: 'instant' });
       } finally {
         delete (document.documentElement as unknown as { scrollHeight?: number }).scrollHeight;
       }
+    });
+
+    it('pins the target again in the hydration flip', () => {
+      const { scrollIntoViewSpy, hydrate } = renderAnchored();
+
+      hydrate();
+
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not pin the target in a hydration flip after the user scrolled away', () => {
+      const { scrollIntoViewSpy, hydrate } = renderAnchored();
+
+      window.dispatchEvent(new Event('wheel'));
+      hydrate();
+
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+      expect(ResizeObserverStub.instances).toHaveLength(1);
+    });
+
+    it('does not pin the target in a hydration flip after a scroll moved it away', () => {
+      const { el, scrollIntoViewSpy, hydrate } = renderAnchored();
+
+      el.getBoundingClientRect = () => ({ top: 300 }) as unknown as DOMRect;
+      window.dispatchEvent(new Event('scroll'));
+      hydrate();
+
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the target where the user scrolled it to when the hydration flip adds content above', () => {
+      const { el, hydrate } = renderAnchored();
+      vi.spyOn(el, 'isConnected', 'get').mockReturnValue(true);
+
+      window.dispatchEvent(new Event('wheel'));
+      el.getBoundingClientRect = () => ({ top: -900 }) as unknown as DOMRect;
+      window.dispatchEvent(new Event('scroll'));
+      el.getBoundingClientRect = () => ({ top: 4300 }) as unknown as DOMRect;
+      hydrate();
+
+      expect(scrollBySpy).toHaveBeenCalledTimes(1);
+      expect(scrollBySpy).toHaveBeenCalledWith({ top: 5200, behavior: 'instant' });
+    });
+
+    it('does not move the page in a hydration flip that removed the target element', () => {
+      const { el, hydrate } = renderAnchored();
+
+      window.dispatchEvent(new Event('wheel'));
+      el.getBoundingClientRect = () => ({ top: 4300 }) as unknown as DOMRect;
+      hydrate();
+
+      expect(scrollBySpy).not.toHaveBeenCalled();
+    });
+
+    it('does not move the page in a rebuild after the hydration flip', () => {
+      const { el, hydrate, rebuild } = renderAnchored();
+      vi.spyOn(el, 'isConnected', 'get').mockReturnValue(true);
+
+      window.dispatchEvent(new Event('wheel'));
+      hydrate();
+      scrollBySpy.mockClear();
+      el.getBoundingClientRect = () => ({ top: 300 }) as unknown as DOMRect;
+      rebuild([makeRoute({ path: '/overview' }), makeRoute(), makeRoute({ path: '/orders' })]);
+
+      expect(scrollBySpy).not.toHaveBeenCalled();
+    });
+
+    it('stops following the target once the page is hydrated', () => {
+      const { el, hydrate } = renderAnchored();
+      hydrate();
+      const readPosition = vi.fn(() => ({ top: 0 }) as unknown as DOMRect);
+
+      window.dispatchEvent(new Event('wheel'));
+      el.getBoundingClientRect = readPosition;
+      window.dispatchEvent(new Event('scroll'));
+
+      expect(readPosition).not.toHaveBeenCalled();
+    });
+
+    it('does not pin the target in a rebuild with other routes after the user scrolled away', () => {
+      const { scrollIntoViewSpy, rebuild } = renderAnchored();
+
+      window.dispatchEvent(new Event('wheel'));
+      rebuild([makeRoute({ path: '/overview' }), makeRoute(), makeRoute({ path: '/orders' })]);
+
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('pins again on the next navigation after the user scrolled away', () => {
+      const { result, scrollIntoViewSpy } = renderAnchored();
+
+      window.dispatchEvent(new Event('wheel'));
+      act(() => {
+        result.current('/pets');
+      });
+
+      expect(scrollIntoViewSpy).toHaveBeenCalledTimes(2);
     });
 
     it('disconnects on effect cleanup', () => {
@@ -660,7 +764,7 @@ describe('useApiDocsScroll', () => {
       const [observer] = ResizeObserverStub.instances;
       observer.trigger();
 
-      expect(fieldSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(fieldSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     });
 
     it('anchors the active section while a deep-link field has not mounted yet', () => {
@@ -682,7 +786,7 @@ describe('useApiDocsScroll', () => {
 
       renderUseApiDocsScroll({ initialEntries: [`/pets#${hashId}`] });
 
-      expect(sectionSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(sectionSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
       expect(fieldSpy).not.toHaveBeenCalled();
 
       // Once the field exists it takes over as the anchor.
@@ -690,7 +794,7 @@ describe('useApiDocsScroll', () => {
       const [observer] = ResizeObserverStub.instances;
       observer.trigger();
 
-      expect(fieldSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(fieldSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     });
 
     it('stops anchoring the section once the deep-link field has resolved', () => {
@@ -818,7 +922,7 @@ describe('useApiDocsScroll', () => {
       expect(navigateSpy).toHaveBeenCalledWith('/docs/pets/getpetbyid#pets/getpetbyid/callbacks', {
         replace: true,
       });
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     });
 
     it('does not navigate again when the rewritten hash resolves to the current URL (no replace loop)', () => {
@@ -847,7 +951,7 @@ describe('useApiDocsScroll', () => {
         routes: [makeRoute({ path: '/docs/pets' })],
       });
 
-      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start' });
+      expect(scrollIntoViewSpy).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
       expect(navigateSpy).not.toHaveBeenCalled();
     });
 
@@ -913,39 +1017,36 @@ describe('useApiDocsScroll', () => {
       });
     });
 
-    describe('the old id of a renamed description heading', () => {
-      const routes = [
-        makeRoute({ path: '/docs' }),
-        makeRoute({
-          path: '/docs/section/intro-now',
-          previousPath: '/docs/section/intro',
-          content: null as unknown as ApiItemContent,
-        }),
-      ];
-
-      it('redirects the old path to the renamed section', () => {
-        renderUseApiDocsScroll({
-          routingBasePath: '/docs',
-          initialEntries: ['/docs/section/intro'],
-          activeRoute: undefined,
-          routes,
+    it('redirects a legacy #section sub-heading fragment under HashRouter, not a #/ path', () => {
+      const routeIndex = buildApiDocsRouteIndex([
+        makeLinkItem('/', 'Overview'),
+        makeLinkItem('/section/intro', 'Intro', null),
+      ]);
+      const originalHash = window.location.hash;
+      try {
+        window.location.hash = '#section/intro/sub';
+        renderHook(
+          () => {
+            useApiDocsScroll({ activeRoute: undefined, routeIndex, basePath: '/' });
+          },
+          { wrapper: HashRouter },
+        );
+        expect(navigateSpy).toHaveBeenCalledWith('/section/intro#section/intro/sub', {
+          replace: true,
         });
 
-        expect(navigateSpy).toHaveBeenCalledWith('/docs/section/intro-now', { replace: true });
-      });
-
-      it('redirects the old single-page hash to the renamed section', () => {
-        getElementByIdSpy.mockReturnValue(null);
-
-        renderUseApiDocsScroll({
-          routingBasePath: '/docs',
-          initialEntries: ['/docs#section/intro'],
-          activeRoute: routes[0],
-          routes,
-        });
-
-        expect(navigateSpy).toHaveBeenCalledWith('/docs/section/intro-now', { replace: true });
-      });
+        navigateSpy.mockClear();
+        window.location.hash = '#/section/intro/anything';
+        renderHook(
+          () => {
+            useApiDocsScroll({ activeRoute: undefined, routeIndex, basePath: '/' });
+          },
+          { wrapper: HashRouter },
+        );
+        expect(navigateSpy).not.toHaveBeenCalled();
+      } finally {
+        window.location.hash = originalHash;
+      }
     });
 
     it('does not navigate when a missing hash matches no route', () => {

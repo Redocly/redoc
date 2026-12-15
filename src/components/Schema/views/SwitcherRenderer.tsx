@@ -43,6 +43,7 @@ import { PropertyFieldRow } from './PropertyFieldRow.js';
 import { DiscriminatorPropertyRow } from './DiscriminatorPropertyRow.js';
 import { SchemaVariantSelector } from './SchemaVariantSelector.js';
 import { CollapsibleNestedFields } from './CollapsibleNestedFields.js';
+import { renderRootTypeHeader } from './RootTypeHeader.js';
 
 function sharedHostProperties(
   hostProps: Record<string, PropertyType>,
@@ -73,6 +74,7 @@ type SwitcherRendererProps = {
   onOneOfChange?: (params: OneOfChangeParams) => void;
   outerDiscriminators?: DiscriminatorRow[];
   outerProperties?: OuterProperties;
+  isArrayItem?: boolean;
 };
 
 export function SwitcherRenderer({
@@ -85,6 +87,7 @@ export function SwitcherRenderer({
   onOneOfChange,
   outerDiscriminators,
   outerProperties,
+  isArrayItem,
 }: SwitcherRendererProps): ReactElement {
   const switcher = property.switcher;
   if (!switcher) {
@@ -102,6 +105,7 @@ export function SwitcherRenderer({
         skipReadOnly={skipReadOnly}
         skipWriteOnly={skipWriteOnly}
         onOneOfChange={onOneOfChange}
+        isArrayItem={isArrayItem}
       />
     );
   }
@@ -118,6 +122,7 @@ export function SwitcherRenderer({
       onOneOfChange={onOneOfChange}
       outerDiscriminators={outerDiscriminators}
       outerProperties={outerProperties}
+      isArrayItem={isArrayItem}
     />
   );
 }
@@ -131,6 +136,7 @@ function OneOfSwitcher({
   skipReadOnly,
   skipWriteOnly,
   onOneOfChange,
+  isArrayItem,
 }: {
   property: PropertyType;
   switcher: SwitcherType;
@@ -140,6 +146,7 @@ function OneOfSwitcher({
   skipReadOnly?: boolean;
   skipWriteOnly?: boolean;
   onOneOfChange?: (params: OneOfChangeParams) => void;
+  isArrayItem?: boolean;
 }): ReactElement {
   const itemId = useContext(ItemIdContext);
   const variantStoreId = buildVariantStoreId(itemId ?? '', useContext(DeepLinkSectionContext));
@@ -180,18 +187,21 @@ function OneOfSwitcher({
 
   const activeOption = optionEntries[activeIdx] ?? optionEntries[0];
   const opt = activeOption?.[1];
-  const mergedProperty: PropertyType | null =
-    opt && (opt.properties || opt.switcher || opt.items)
-      ? {
-          ...property,
-          type: getMergedVariantType(property, opt),
-          description: undefined,
-          externalDocs: undefined,
-          switcher: opt.switcher,
-          properties: opt.properties,
-          items: opt.items,
-        }
-      : null;
+  const mergedProperty = useMemo<PropertyType | null>(
+    () =>
+      opt && (opt.properties || opt.switcher || opt.items)
+        ? {
+            ...property,
+            type: getMergedVariantType(opt),
+            description: undefined,
+            externalDocs: undefined,
+            switcher: opt.switcher,
+            properties: opt.properties,
+            items: opt.items,
+          }
+        : null,
+    [property, opt],
+  );
 
   const variantParentsName = useMemo(
     () => appendVariantSuffix(fieldParentsName, `&oneof=${activeIdx}`),
@@ -258,6 +268,7 @@ function OneOfSwitcher({
       {opt?.externalDocs && opt.externalDocs.url !== property.externalDocs?.url ? (
         <SchemaExternalDocs externalDocs={opt.externalDocs} />
       ) : null}
+      {isArrayItem && mergedProperty ? renderRootTypeHeader(mergedProperty.type) : null}
       {mergedProperty ? (
         wrappedVariantBody
       ) : activeOption?.[1] ? (
@@ -278,6 +289,7 @@ function DiscriminatorSwitcher({
   onOneOfChange,
   outerDiscriminators = [],
   outerProperties = {},
+  isArrayItem,
 }: {
   property: PropertyType;
   switcher: SwitcherType;
@@ -289,6 +301,7 @@ function DiscriminatorSwitcher({
   onOneOfChange?: (params: OneOfChangeParams) => void;
   outerDiscriminators?: DiscriminatorRow[];
   outerProperties?: OuterProperties;
+  isArrayItem?: boolean;
 }): ReactElement {
   const itemId = useContext(ItemIdContext);
   const variantStoreId = buildVariantStoreId(itemId ?? '', useContext(DeepLinkSectionContext));
@@ -427,8 +440,11 @@ function DiscriminatorSwitcher({
       return true;
     });
 
+  const header = level <= 1 || isArrayItem ? renderRootTypeHeader(property.type) : null;
+
   return (
     <PropertyList>
+      {header}
       {entries.flatMap(([name, prop], index) => {
         const rows = discriminatorRows.filter((row) => row.propertyName === name);
         if (rows.length > 0) {
@@ -438,7 +454,7 @@ function DiscriminatorSwitcher({
               fieldName={name}
               fieldParentsName={row.fieldParentsName}
               property={prop}
-              isFirst={index === 0 && rowIdx === 0}
+              isFirst={!header && index === 0 && rowIdx === 0}
               optionEntries={row.optionEntries}
               activeIdx={row.activeIdx}
               onSelect={row.onSelect}
@@ -453,7 +469,7 @@ function DiscriminatorSwitcher({
             property={prop}
             level={level}
             expandByDefault={expand}
-            isFirst={index === 0}
+            isFirst={!header && index === 0}
             fieldParentsName={
               Object.hasOwn(activeOptionProps, name)
                 ? rowParentsName
@@ -469,14 +485,12 @@ function DiscriminatorSwitcher({
   );
 }
 
-function getMergedVariantType(property: PropertyType, opt: SwitcherOptionType): string {
-  if (opt.properties && Object.keys(opt.properties).length > 0) {
-    return 'object';
-  }
-  if (opt.items && opt.items.length > 0) {
+function getMergedVariantType(opt: SwitcherOptionType): string {
+  const hasProperties = opt.properties && Object.keys(opt.properties).length > 0;
+  if (!opt.switcher && !hasProperties && opt.items && opt.items.length > 0) {
     return 'array';
   }
-  return property.type;
+  return opt.typeLabel ?? 'object';
 }
 
 function PrimitiveOptionRenderer({

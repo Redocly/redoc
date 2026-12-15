@@ -5,7 +5,7 @@ import { LayoutVariant } from '@redocly/config';
 
 import type { PanelNode } from '../../types/content.js';
 
-import { breakpoints } from '@redocly/theme/core/openapi';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
 
 import { SECTION_ATTR } from '../../constants/openapi.js';
 import { layoutAtom } from '../../jotai/app.js';

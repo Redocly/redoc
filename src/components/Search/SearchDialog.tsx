@@ -12,13 +12,11 @@ import { styled } from 'styled-components';
 
 import type { SearchItemData } from '../../services/search/types.js';
 
-import {
-  breakpoints,
-  useModalScrollLock,
-  useDialogHotKeys,
-  SearchSessionContext,
-} from '@redocly/theme/core/openapi';
-import { SEARCH_DEBOUNCE_TIME_MS } from '@redocly/theme/core/constants';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
+import { useModalScrollLock } from '@redocly/theme/core/hooks/use-modal-scroll-lock';
+import { useDialogHotKeys } from '@redocly/theme/core/hooks/use-dialog-hotkeys';
+import { SearchSessionContext } from '@redocly/theme/core/contexts/SearchContext';
+import { SEARCH_DEBOUNCE_TIME_MS } from '@redocly/theme/core/constants/search';
 import { SearchInput } from '@redocly/theme/components/Search/SearchInput';
 import { SearchItem } from '@redocly/theme/components/Search/SearchItem';
 import { SearchShortcut } from '@redocly/theme/components/Search/SearchShortcut';

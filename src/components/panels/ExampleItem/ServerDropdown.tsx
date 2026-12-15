@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useMemo, type ReactElement, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  type ReactElement,
+  type ReactNode,
+  type MouseEvent,
+} from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import { styled } from 'styled-components';
 
-import { getOperationColor, breakpoints } from '@redocly/theme/core/openapi';
+import { getOperationColor } from '@redocly/theme/core/utils/get-operation-color';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
 import { Dropdown } from '@redocly/theme/components/Dropdown/Dropdown';
 import { DropdownMenu } from '@redocly/theme/components/Dropdown/DropdownMenu';
 import { DropdownMenuItem } from '@redocly/theme/components/Dropdown/DropdownMenuItem';
@@ -31,6 +39,8 @@ type ServerDropdownProps = {
   method: string;
   path: string;
   operation?: EventOperation;
+  /** Replaces the method and path in the trigger; the menu still joins `path` to each server. */
+  label?: ReactNode;
 };
 
 type ResolvedServer = ServerEntry & {
@@ -65,6 +75,7 @@ export function ServerDropdown({
   method,
   path,
   operation,
+  label,
 }: ServerDropdownProps): ReactElement {
   const [environment, setEnvironment] = useAtom(environmentAtom);
   const events = useOperationEvents(operation);
@@ -153,21 +164,18 @@ export function ServerDropdown({
   // server, so render it static (no switcher).
   const isRuntimeExpression = path.includes('{$');
 
-  if (servers.length === 0 || isRuntimeExpression) {
-    return (
-      <StaticPathWrapper>
-        <HttpVerb color={httpColor}>{method}</HttpVerb>
-        <PathLabel>{path}</PathLabel>
-      </StaticPathWrapper>
-    );
-  }
-
-  const trigger = (
-    <PathWrapper variant="ghost">
+  const content = label ?? (
+    <>
       <HttpVerb color={httpColor}>{method}</HttpVerb>
       <PathLabel>{path}</PathLabel>
-    </PathWrapper>
+    </>
   );
+
+  if (servers.length === 0 || isRuntimeExpression) {
+    return <StaticPathWrapper>{content}</StaticPathWrapper>;
+  }
+
+  const trigger = <PathWrapper variant="ghost">{content}</PathWrapper>;
 
   const items = resolvedServers.map((server) => {
     const displayUrl = resolveServerUrl(server.resolvedUrl);

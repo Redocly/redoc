@@ -1,4 +1,4 @@
-import { createElement, useEffect, useMemo, useState } from 'react';
+import { createElement, startTransition, useEffect, useMemo, useState } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import {
   createPath,
@@ -16,7 +16,7 @@ import { TypeOfUsageContext } from './telemetry/TypeOfUsageContext.js';
 import { RedoclyApiDocsStandalone } from './RedoclyApiDocsStandalone.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { logoFromSpec } from './utils/x-logo.js';
-import { decodeDeepLinkSeparator } from './hooks/deepLinkHash.js';
+import { installDeepLinkSeparatorRepair } from './utils/url-channel.js';
 import { argValueToBoolean, isTelemetryDisabled } from './options/helpers.js';
 import { prefetchDefinition } from './utils/definitionRequest.js';
 import pkg from '../package.json' with { type: 'json' };
@@ -107,26 +107,27 @@ function resolveArgs(
   };
 }
 
-function restoreDeepLinkSeparator(): void {
-  const canonical = decodeDeepLinkSeparator(window.location.hash);
-  if (canonical !== window.location.hash) {
-    window.location.replace(new URL(canonical, window.location.href).href);
-  }
-}
-
 type HashHistory = ReturnType<typeof UNSAFE_createHashHistory>;
 type HashRouterProps = { history: HashHistory; children?: ReactNode };
+
+type RoutedApp = {
+  element: ReactElement;
+  /** Stops what the router installed on the page; call it when the root unmounts. */
+  stopRouting: () => void;
+};
 
 function wrapInRouter(
   app: ReactElement,
   router: 'hash' | 'history' | undefined,
   Router: ComponentType<HashRouterProps> = HistoryRouter,
-): ReactElement {
+): RoutedApp {
   // hash routing works from file:// and any static host, so it's the default
-  if (router === 'history') return app;
-  restoreDeepLinkSeparator();
-  window.addEventListener('hashchange', restoreDeepLinkSeparator);
-  return createElement(Router, { history: createDocumentHashHistory() }, app);
+  if (router === 'history') return { element: app, stopRouting: () => {} };
+  const stopRouting = installDeepLinkSeparatorRepair();
+  return {
+    element: createElement(Router, { history: createDocumentHashHistory() }, app),
+    stopRouting,
+  };
 }
 
 // React keeps mismatched attributes during hydration, so hash hrefs are written in a later update.
@@ -175,15 +176,15 @@ export function init(
     { value: typeOfUsage },
     createElement(RedocStandalone, props),
   );
+  const { element: routedApp, stopRouting } = wrapInRouter(app, router);
   const root = createRoot(target);
-  root.render(wrapInRouter(app, router));
-  if (releasePrefetch) {
-    const unmount = root.unmount.bind(root);
-    root.unmount = () => {
-      releasePrefetch();
-      unmount();
-    };
-  }
+  root.render(routedApp);
+  const unmount = root.unmount.bind(root);
+  root.unmount = () => {
+    releasePrefetch?.();
+    stopRouting();
+    unmount();
+  };
   return root;
 }
 
@@ -226,19 +227,22 @@ export async function hydrate(
     </ErrorBoundary>
   );
 
+  // hydrate() hands out no root to unmount, so its routing lasts as long as the page.
   if (target.childElementCount === 0) {
-    createRoot(target).render(wrapInRouter(app, router));
+    createRoot(target).render(wrapInRouter(app, router).element);
     return;
   }
 
-  hydrateRoot(target, wrapInRouter(app, router, HashRouterAfterHydration), {
-    onRecoverableError: (error, errorInfo) => {
-      const message = error instanceof Error ? error.message : String(error);
-      if (HYDRATION_MISMATCH.test(message)) {
-        return;
-      }
-      console.error(message, errorInfo);
-    },
+  startTransition(() => {
+    hydrateRoot(target, wrapInRouter(app, router, HashRouterAfterHydration).element, {
+      onRecoverableError: (error, errorInfo) => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (HYDRATION_MISMATCH.test(message)) {
+          return;
+        }
+        console.error(message, errorInfo);
+      },
+    });
   });
 }
 

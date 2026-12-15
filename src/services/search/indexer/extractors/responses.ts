@@ -17,7 +17,7 @@ import {
   responseSectionPlace,
   scopedPlace,
 } from '../places.js';
-import { addRow, describe } from './context.js';
+import { addRow, addSchemaUse, describe } from './context.js';
 import { extractHeadingSections } from './heading-sections.js';
 
 type Response = NonNullable<ItemContentNode['responses']>[number];
@@ -68,44 +68,44 @@ function extractResponseFields(
 ): void {
   const respPlace = scopedPlace(responseFieldsPlace(resp.code), ctx.scope.callbackId);
 
-  const entries: Array<[string | undefined, string]> = resp.mediaTypeContent
-    ? Object.entries(resp.mediaTypeContent)
-        .filter(([, content]) => !hasRbacScope(content) && content.schemaId)
-        .map(([mediaType, content]) => [mediaType, content.schemaId as string])
-    : resp.schemaId
-      ? [[resp.mediaType, resp.schemaId]]
-      : [];
+  const entries: Array<[string, string]> = Object.entries(resp.mediaTypeContent ?? {})
+    .filter(([, content]) => !hasRbacScope(content) && content.schemaId)
+    .map(([mediaType, content]) => [mediaType, content.schemaId as string]);
   const hasMultipleMediaTypes = entries.length > 1;
 
   for (const [mediaType, schemaId] of entries) {
-    ctx.walker.extractSchemaFields(
-      {
-        schemaId,
-        place: respPlace,
-        paramsMap: ctx.paramsMap,
-        link: ctx.link,
-        mediaType,
-        hasMultipleMediaTypes,
-        isResponse: true,
-        accessFilter,
-      },
-      ctx.scope,
+    addSchemaUse(
+      ctx,
+      ctx.walker.extractSchemaFields(
+        {
+          schemaId,
+          place: respPlace,
+          link: ctx.link,
+          mediaType,
+          hasMultipleMediaTypes,
+          isResponse: true,
+          accessFilter,
+        },
+        ctx.scope,
+      ),
     );
   }
 
   if (resp.headerSchemaId) {
     const [firstMediaType] = entries[0] ?? [];
-    ctx.walker.extractSchemaFields(
-      {
-        schemaId: resp.headerSchemaId,
-        place: scopedPlace(responseHeadersPlace(resp.code), ctx.scope.callbackId),
-        paramsMap: ctx.paramsMap,
-        link: ctx.link,
-        mediaType: firstMediaType,
-        hasMultipleMediaTypes,
-        isResponse: true,
-      },
-      ctx.scope,
+    addSchemaUse(
+      ctx,
+      ctx.walker.extractSchemaFields(
+        {
+          schemaId: resp.headerSchemaId,
+          place: scopedPlace(responseHeadersPlace(resp.code), ctx.scope.callbackId),
+          link: ctx.link,
+          mediaType: firstMediaType,
+          hasMultipleMediaTypes,
+          isResponse: true,
+        },
+        ctx.scope,
+      ),
     );
   }
 }

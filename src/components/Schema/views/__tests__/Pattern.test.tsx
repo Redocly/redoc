@@ -62,9 +62,11 @@ describe('Pattern', () => {
 
     expect(screen.queryByText(LONG_PATTERN)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show pattern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show pattern', expanded: false }));
     expect(screen.getByText(LONG_PATTERN)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Hide pattern' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hide pattern', expanded: true }),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide pattern' }));
     expect(screen.queryByText(LONG_PATTERN)).not.toBeInTheDocument();

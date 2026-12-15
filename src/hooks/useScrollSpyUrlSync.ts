@@ -4,9 +4,9 @@ import { useHref, useLocation } from 'react-router';
 
 import {
   ACTIVE_SECTION_CHANGE_EVENT,
-  IS_BROWSER,
   useActiveSectionId,
-} from '@redocly/theme/core/openapi';
+} from '@redocly/theme/core/hooks/use-active-section-id';
+import { IS_BROWSER } from '@redocly/theme/core/utils/dom';
 
 import { activeScrollSectionAtom } from '../jotai/app.js';
 import { routeIndexAtom } from '../jotai/routes.js';
@@ -14,15 +14,9 @@ import { routingBasePathAtom } from '../jotai/store.js';
 import { resolveRouteByPathname } from '../utils/routing.js';
 import { encodeBackSlashes } from '../utils/string.js';
 import { normalizePath } from '../utils/url.js';
-import { currentHistoryKey, useUserScrollIntent } from './useUserScrollIntent.js';
-import { URL_REPLACE_EVENT } from './useRouterHashBridge.js';
-
-/** Rewrites the URL, keeping the router's history state, without router/native events, then
- *  lets the router-hash bridge re-sync its guard ref (subscribers are deliberately not notified). */
-function replaceUrlSilently(url: string): void {
-  window.history.replaceState(window.history.state, '', url);
-  window.dispatchEvent(new Event(URL_REPLACE_EVENT));
-}
+import { currentHistoryKey } from '../utils/router-history.js';
+import { replaceUrlSilently } from '../utils/url-channel.js';
+import { useUserScrollIntent } from './useUserScrollIntent.js';
 
 /** Silently rewrites the URL to the section under the viewport while scrolling, and announces
  *  the active section to a host-rendered sidebar via `ACTIVE_SECTION_CHANGE_EVENT`.

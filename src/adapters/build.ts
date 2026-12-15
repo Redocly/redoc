@@ -4,6 +4,7 @@ import type { OpenAPIDefinition } from '../types/openapi.js';
 import type { AsyncApiDefinition } from '../types/asyncapi.js';
 import type { ApiSpecType } from '../types/common.js';
 import type { ApiDocsOptions, RawApiDocsOptions } from '../types/options.js';
+import type { ProtoDefinition } from '../types/proto.js';
 
 import { contentType } from '../types/common.js';
 import { normalizeOptions } from '../options/normalizeOptions.js';
@@ -102,7 +103,9 @@ function fallbackOverviewItem(
 async function processDocument(
   props: ApiDocProps,
   processContent = true,
-): Promise<{ items: ApiItem[]; store: ApiStore } | undefined> {
+): Promise<
+  { items: ApiItem[]; store: ApiStore; componentExampleOf?: WeakMap<object, string> } | undefined
+> {
   const options: ApiDocsOptions = {
     ...normalizeOptions(props.options),
     markdownParser: props.markdownParser,
@@ -119,6 +122,10 @@ async function processDocument(
     if (isGraphqlDefinition(props)) {
       const { processGraphqlDocument } = await import('./graphql/index.js');
       return processGraphqlDocument({ ...props, options, processContent });
+    }
+    if (isGrpcDefinition(props)) {
+      const { processGrpcDocument } = await import('./grpc/index.js');
+      return processGrpcDocument({ ...props, options, processContent });
     }
     return undefined;
   } catch (error) {
@@ -155,4 +162,10 @@ function isGraphqlDefinition(
   def: ApiDocProps,
 ): def is ApiDocProps & { type: 'graphql'; document: DocumentNode } {
   return def.type === 'graphql';
+}
+
+function isGrpcDefinition(
+  def: ApiDocProps,
+): def is ApiDocProps & { type: 'grpc'; document: ProtoDefinition } {
+  return def.type === 'grpc';
 }

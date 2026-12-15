@@ -22,9 +22,7 @@ afterEach(() => {
 
 describe('SecurityFlowDetail rendering', () => {
   it('renders the basic HTTP authorization scheme without a bearer format', () => {
-    render(
-      <SecurityFlowDetail scheme={{ name: 'BasicAuth', type: 'http', scheme: 'basic' }} />,
-    );
+    render(<SecurityFlowDetail scheme={{ name: 'BasicAuth', type: 'http', scheme: 'basic' }} />);
 
     const schemeLabel = screen.getByText('HTTP Authorization Scheme');
     expect(screen.getByText('basic').parentElement).toBe(schemeLabel.parentElement);
@@ -51,14 +49,12 @@ describe('SecurityFlowDetail rendering', () => {
   ])('labels an apiKey scheme by its location (%s)', (location, expectedLabel) => {
     render(
       <SecurityFlowDetail
-        scheme={
-          {
-            name: 'api_key',
-            type: 'apiKey',
-            in: location,
-            paramName: 'X-Api-Key',
-          } as SecurityScheme
-        }
+        scheme={{
+          name: 'api_key',
+          type: 'apiKey',
+          in: location,
+          paramName: 'X-Api-Key',
+        }}
       />,
     );
     expect(screen.getByText(expectedLabel)).toBeInTheDocument();
@@ -68,14 +64,12 @@ describe('SecurityFlowDetail rendering', () => {
   it('labels an httpApiKey scheme by its location', () => {
     render(
       <SecurityFlowDetail
-        scheme={
-          {
-            name: 'gatewayKey',
-            type: 'httpApiKey',
-            in: 'header',
-            paramName: 'X-Api-Key',
-          } as SecurityScheme
-        }
+        scheme={{
+          name: 'gatewayKey',
+          type: 'httpApiKey',
+          in: 'header',
+          paramName: 'X-Api-Key',
+        }}
       />,
     );
     expect(screen.getByText('Header parameter name:')).toBeInTheDocument();
@@ -83,11 +77,7 @@ describe('SecurityFlowDetail rendering', () => {
   });
 
   it('shows the type and location of an apiKey scheme without a parameter name', () => {
-    render(
-      <SecurityFlowDetail
-        scheme={{ name: 'brokerKey', type: 'apiKey', in: 'user' } as SecurityScheme}
-      />,
-    );
+    render(<SecurityFlowDetail scheme={{ name: 'brokerKey', type: 'apiKey', in: 'user' }} />);
     expect(screen.getByText('Scheme type:')).toBeInTheDocument();
     expect(screen.getByText('apiKey')).toBeInTheDocument();
     expect(screen.getByText('Location:')).toBeInTheDocument();
@@ -97,11 +87,7 @@ describe('SecurityFlowDetail rendering', () => {
   it.each(['userPassword', 'X509', 'scramSha256', 'gssapi'])(
     'shows the scheme type and required scopes for a %s scheme',
     (type) => {
-      render(
-        <SecurityFlowDetail
-          scheme={{ name: 'brokerAuth', type, scopes: ['orders:read'] } as SecurityScheme}
-        />,
-      );
+      render(<SecurityFlowDetail scheme={{ name: 'brokerAuth', type, scopes: ['orders:read'] }} />);
       expect(screen.getByText('Scheme type:')).toBeInTheDocument();
       expect(screen.getByText(type)).toBeInTheDocument();
       expect(screen.getByText('Required scopes')).toBeInTheDocument();
@@ -109,7 +95,7 @@ describe('SecurityFlowDetail rendering', () => {
   );
 
   it('adds no scheme type row for a mutualTLS scheme', () => {
-    render(<SecurityFlowDetail scheme={{ name: 'mtls', type: 'mutualTLS' } as SecurityScheme} />);
+    render(<SecurityFlowDetail scheme={{ name: 'mtls', type: 'mutualTLS' }} />);
     expect(screen.queryByText('Scheme type:')).toBeNull();
   });
 
@@ -162,22 +148,22 @@ describe('SecurityFlowDetail rendering', () => {
   it('toggles the optional-scopes section visibility on click', () => {
     render(
       <SecurityFlowDetail
-        scheme={
-          {
-            name: 'oauth2',
-            type: 'oauth2',
-            flows: {
-              clientCredentials: {
-                tokenUrl: 'https://auth.example.com/token',
-                scopes: { 'read:pets': 'Read pets' },
-              },
+        scheme={{
+          name: 'oauth2',
+          type: 'oauth2',
+          flows: {
+            clientCredentials: {
+              tokenUrl: 'https://auth.example.com/token',
+              scopes: { 'read:pets': 'Read pets' },
             },
-          } as SecurityScheme
-        }
+          },
+        }}
       />,
     );
-    const toggle = screen.getByRole('button', { name: /Show optional scopes/ });
+    const toggle = screen.getByRole('button', { name: /Show optional scopes/, expanded: false });
     fireEvent.click(toggle);
-    expect(screen.getByRole('button', { name: /Hide optional scopes/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Hide optional scopes/, expanded: true }),
+    ).toBeInTheDocument();
   });
 });

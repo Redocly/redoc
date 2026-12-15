@@ -33,6 +33,16 @@ function buildGlobalServers(document: OpenAPIDefinition): ServerData[] {
   });
 }
 
+type StoreServersAndInfo = Pick<ApiStore, 'servers'>;
+
+/** The document-level store fields; absent when the document has none. */
+export function buildStoreServersAndInfo(document: OpenAPIDefinition): StoreServersAndInfo {
+  const servers = buildGlobalServers(document);
+  return {
+    ...(servers.length > 0 && { servers }),
+  };
+}
+
 export async function processOpenApiDocument({
   document,
   basePath = '/',
@@ -42,7 +52,7 @@ export async function processOpenApiDocument({
   document: OpenAPIDefinition;
   options: ApiDocsOptions;
   processContent?: boolean;
-}): Promise<{ items: ApiItem[]; store: ApiStore }> {
+}): Promise<{ items: ApiItem[]; store: ApiStore; componentExampleOf: WeakMap<object, string> }> {
   const storeCtx = createOpenApiStoreContext(toRecord(document), options.ignoreNamedSchemas);
 
   if (processContent) {
@@ -50,9 +60,14 @@ export async function processOpenApiDocument({
     await yieldToMainThread();
   }
 
-  const context = createBuildContext({ document, options, basePath, storeCtx, processContent });
+  const context = createBuildContext({
+    document,
+    options,
+    basePath,
+    storeCtx,
+    processContent,
+  });
 
-  const globalServers = buildGlobalServers(document);
   const logo = toSidebarLogo(document.info?.['x-logo'], document.info?.contact?.url);
 
   return openApiContext.run(context, () => ({
@@ -63,9 +78,10 @@ export async function processOpenApiDocument({
       securitySchemeStore: storeCtx.securitySchemeStore,
       mcp: storeCtx.document['x-mcp'] as ApiStore['mcp'],
       specVersion: document.openapi,
-      ...(globalServers.length > 0 && { servers: globalServers }),
+      ...buildStoreServersAndInfo(document),
       ...(logo && { logo }),
     },
+    componentExampleOf: storeCtx.componentExampleOf,
   }));
 }
 

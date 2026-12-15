@@ -42,7 +42,7 @@ function tool(overrides: Partial<AgentTool> = {}): AgentTool {
 
 afterEach(() => {
   for (const target of [document, navigator] as const) {
-    Reflect.deleteProperty(target as unknown as Record<string, unknown>, 'modelContext');
+    Reflect.deleteProperty(target, 'modelContext');
   }
   vi.restoreAllMocks();
 });

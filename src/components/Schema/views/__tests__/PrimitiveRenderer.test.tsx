@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import '@testing-library/jest-dom/vitest';
 
-import type { GlobalStoreAtom } from '../../../../jotai/store.js';
 import type { PropertyType } from '../../../../types/schema.js';
 import type { ApiDocsOptions } from '../../../../types/options.js';
 
@@ -16,7 +15,7 @@ function renderPrimitive(property: PropertyType, options?: Partial<ApiDocsOption
     items: [],
     store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
     options: { ...(options ?? {}) } as ApiDocsOptions,
-  } as GlobalStoreAtom);
+  });
 
   return render(
     <Provider store={jotaiStore}>

@@ -8,6 +8,11 @@ const document: Record<string, unknown> = {
     schemas: {
       Hidden: { type: 'object', properties: { secret: { type: 'string' } } },
       Pet: { type: 'object', properties: { name: { type: 'string' } } },
+      PetWithExample: { $ref: '#/components/schemas/Pet', example: { name: 'Rex' } },
+      PetWithProperties: {
+        $ref: '#/components/schemas/Pet',
+        properties: { status: { type: 'string' } },
+      },
       AnyValue: true,
       Deep: {
         type: 'object',
@@ -39,6 +44,16 @@ describe('createOpenApiStoreContext resolver', () => {
         (document.components as { schemas: Record<string, unknown> }).schemas.Pet,
       );
     });
+
+    it.each(['PetWithExample', 'PetWithProperties'])(
+      'returns the component %s, a $ref with siblings, with its siblings',
+      (name) => {
+        const components = document.components as { schemas: Record<string, unknown> };
+        expect(resolverFor([]).schema({ $ref: `#/components/schemas/${name}` })).toEqual(
+          components.schemas[name],
+        );
+      },
+    );
 
     it('returns a non-ref schema as it is', () => {
       const schema = { type: 'string' };

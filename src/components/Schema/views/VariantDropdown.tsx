@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { styled } from 'styled-components';
 
-import type { SegmentedOption } from '@redocly/theme/core/openapi';
+import type { SegmentedOption } from '@redocly/theme/core/types';
 import type { ReactElement } from 'react';
 
-import { typedMemo } from '@redocly/theme/core/openapi';
+import { typedMemo } from '@redocly/theme/core/hoc/typed-memo';
 import { Dropdown as DropdownTheme } from '@redocly/theme/components/Dropdown/Dropdown';
 import { CheckmarkIcon } from '@redocly/theme/icons/CheckmarkIcon/CheckmarkIcon';
 import { DropdownMenu } from '@redocly/theme/components/Dropdown/DropdownMenu';

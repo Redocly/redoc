@@ -8,7 +8,7 @@ import { buildItems } from '../../../adapters/build.js';
 import { extractFullText } from '../../../adapters/utils/markdoc.js';
 import { markdocParser } from '../../../components/markdoc/markdocParser.js';
 import { resolveSpec } from '../../../utils/resolveSpec.js';
-import { ApiDocsSearchIndexer } from '../indexer/index.js';
+import { ApiDocsSearchIndexer, documentParameters } from '../indexer/index.js';
 
 type IndexerClass = typeof ApiDocsSearchIndexer;
 type Prepared = { items: ApiItem[]; store: ApiStore; document?: Record<string, unknown> };
@@ -157,5 +157,230 @@ describe('field deep links', () => {
     expect(links.every((link) => link.startsWith('/other/submitorder#other/submitorder/t='))).toBe(
       true,
     );
+  });
+});
+
+describe('shared schema rows', () => {
+  function addressSpec(): string {
+    const order = {
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/Order' } } },
+    };
+    return JSON.stringify({
+      openapi: '3.1.0',
+      info: { title: 'Orders', version: '1' },
+      paths: Object.fromEntries(
+        ['/a', '/b'].map((path) => [
+          path,
+          { get: { responses: { '200': { description: 'ok', ...order } } } },
+        ]),
+      ),
+      components: {
+        schemas: {
+          Order: {
+            type: 'object',
+            properties: {
+              billing: { $ref: '#/components/schemas/Address' },
+              shipping: { $ref: '#/components/schemas/Address' },
+            },
+          },
+          Address: { type: 'object', properties: { street: { type: 'string' } } },
+        },
+      },
+    });
+  }
+
+  it('walks a schema once for every page that shows it', async () => {
+    const prepared = await prepare(addressSpec());
+    const indexer = new ApiDocsSearchIndexer({ basePath: '/api', ...prepared });
+    const documents = [...indexer.sharedDocuments(prepared.items)];
+    const uses = documents.flatMap((doc) => doc.schemaUses ?? []);
+
+    expect(uses).toHaveLength(2);
+    expect(uses[0].group).toBe(uses[1].group);
+    expect(indexer.groups.flatMap((group) => group.rows.map((row) => row.name)).sort()).toEqual([
+      'billing',
+      'shipping',
+      'street',
+    ]);
+  });
+
+  it('lists a referenced schema once per page, under the first field that leads to it', async () => {
+    const prepared = await prepare(addressSpec());
+    const indexer = new ApiDocsSearchIndexer({ basePath: '/api', ...prepared });
+    const pages = [...indexer.sharedDocuments(prepared.items)].filter((doc) => doc.schemaUses);
+    const rows = pages.map((doc) =>
+      documentParameters(doc, indexer.groups)
+        .map((row) => row.deepLink?.split('path=')[1])
+        .filter(Boolean),
+    );
+
+    expect(rows).toEqual([
+      ['billing', 'billing/street'],
+      ['billing', 'billing/street'],
+    ]);
+  });
+
+  it('gives every row of a page through documents, without schema uses', async () => {
+    const prepared = await prepare(addressSpec());
+    const indexer = new ApiDocsSearchIndexer({ basePath: '/api', ...prepared });
+    const pages = [...indexer.documents(prepared.items)].filter((doc) => doc.parameters);
+
+    expect(
+      pages.map((doc) =>
+        (doc.parameters ?? []).flatMap((row) =>
+          row.path ? [[...row.path, row.name].join('.')] : [],
+        ),
+      ),
+    ).toEqual([
+      ['billing', 'billing.street'],
+      ['billing', 'billing.street'],
+    ]);
+    expect(pages.every((doc) => doc.schemaUses === undefined)).toBe(true);
+  });
+
+  function rowPaths(schemas: Record<string, unknown>): Promise<string[]> {
+    const spec = JSON.stringify({
+      openapi: '3.1.0',
+      info: { title: 'Rows', version: '1' },
+      paths: {
+        '/root': {
+          get: {
+            responses: {
+              '200': {
+                description: 'ok',
+                content: { 'application/json': { schema: { $ref: '#/components/schemas/Root' } } },
+              },
+            },
+          },
+        },
+      },
+      components: { schemas },
+    });
+    return prepare(spec).then((prepared) =>
+      [...new ApiDocsSearchIndexer({ basePath: '/api', ...prepared }).documents(prepared.items)]
+        .flatMap((doc) => doc.parameters ?? [])
+        .flatMap((row) => (row.path ? [[...row.path, row.name].join('.')] : [])),
+    );
+  }
+
+  it('lists a schema wrapped in allOf once per page, under the first field that leads to it', async () => {
+    const wrapped = (description: string) => ({
+      allOf: [{ $ref: '#/components/schemas/Address' }],
+      description,
+    });
+    const paths = await rowPaths({
+      Root: {
+        type: 'object',
+        properties: { billing: wrapped('Billing'), shipping: wrapped('Shipping') },
+      },
+      Address: { type: 'object', properties: { street: { type: 'string' } } },
+    });
+
+    expect(paths).toEqual(['billing', 'billing.street', 'shipping']);
+  });
+
+  it('lists a field of a later variant when an earlier variant with the same field was walked', async () => {
+    const day = { type: 'object', properties: { day: { type: 'integer', description: 'Day.' } } };
+    const paths = await rowPaths({
+      Root: {
+        type: 'object',
+        properties: {
+          first: { $ref: '#/components/schemas/Monthly' },
+          schedule: {
+            oneOf: [
+              { $ref: '#/components/schemas/Monthly' },
+              { $ref: '#/components/schemas/Weekly' },
+            ],
+          },
+        },
+      },
+      Monthly: day,
+      Weekly: day,
+    });
+
+    expect(paths).toContain('first.day');
+    expect(paths).toContain('schedule.day');
+  });
+
+  it('lists the discriminator of a variant list when the page walked its first variant before', async () => {
+    const paths = await rowPaths({
+      Root: {
+        type: 'object',
+        properties: {
+          favorite: { $ref: '#/components/schemas/Cat' },
+          pet: { $ref: '#/components/schemas/Pet' },
+        },
+      },
+      Pet: {
+        oneOf: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/Dog' }],
+        discriminator: { propertyName: 'petType' },
+      },
+      Cat: {
+        type: 'object',
+        required: ['petType'],
+        properties: { petType: { type: 'string', enum: ['cat'] } },
+      },
+      Dog: {
+        type: 'object',
+        required: ['petType'],
+        properties: { petType: { type: 'string', enum: ['dog'] } },
+      },
+    });
+
+    expect(paths).toContain('pet.petType');
+  });
+
+  it('does not walk a variant again when its fields all repeat an earlier variant', async () => {
+    const same = { type: 'object', properties: { id: { type: 'string', description: 'Id.' } } };
+    const paths = await rowPaths({
+      Root: {
+        type: 'object',
+        properties: {
+          choice: {
+            oneOf: [{ $ref: '#/components/schemas/A' }, { $ref: '#/components/schemas/B' }],
+          },
+          again: { $ref: '#/components/schemas/B' },
+        },
+      },
+      A: same,
+      B: same,
+    });
+
+    expect(paths).not.toContain('again.id');
+  });
+
+  it('indexes an array whose items refer back to the array', async () => {
+    const prepared = await prepare(
+      JSON.stringify({
+        openapi: '3.1.0',
+        info: { title: 'Trees', version: '1' },
+        paths: {
+          '/tree': {
+            get: {
+              responses: {
+                '200': {
+                  description: 'ok',
+                  content: {
+                    'application/json': { schema: { $ref: '#/components/schemas/Tree' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+        components: {
+          schemas: {
+            Tree: { type: 'object', properties: { nodes: { $ref: '#/components/schemas/Nodes' } } },
+            Nodes: { type: 'array', items: { $ref: '#/components/schemas/Nodes' } },
+          },
+        },
+      }),
+    );
+    const indexer = new ApiDocsSearchIndexer({ basePath: '/api', ...prepared });
+    const names = [...indexer.documents(prepared.items)].flatMap((doc) =>
+      (doc.parameters ?? []).map((row) => row.name),
+    );
+
+    expect(names).toContain('nodes');
   });
 });

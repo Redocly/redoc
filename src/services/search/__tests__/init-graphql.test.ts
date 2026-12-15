@@ -20,7 +20,7 @@ describe('initializeSearch (graphql)', () => {
       options: { specType: 'graphql', metadata: { type: 'graphql' } } as RawApiDocsOptions,
       basePath: '/docs',
       markdownParser: markdocParser,
-    } as Parameters<typeof buildItems>[0]);
+    });
 
     expect(items.length).toBeGreaterThan(0);
 

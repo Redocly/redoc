@@ -1,0 +1,198 @@
+syntax = "proto3";
+
+package example;
+
+import "common.proto";
+
+// A simple greeting service
+service GreeterService {
+  // Sends a greeting
+  rpc SayHello (HelloRequest) returns (HelloResponse);
+  
+  // Streams multiple greetings
+  rpc SayHelloStream (HelloRequest) returns (stream HelloResponse);
+  
+  // Accepts a stream of names and returns aggregated response
+  // Deprecated: Use SayHelloStream instead
+  rpc SayHelloToAll (stream HelloRequest) returns (HelloResponse) {
+    option deprecated = true;
+  }
+  
+  // Bidirectional streaming chat
+  rpc Chat (stream ChatMessage) returns (stream ChatMessage);
+}
+
+// The request message containing the user's name
+message HelloRequest {
+  string name = 1;
+  int32 age = 2;
+  repeated string interests = 3;
+  // Map of user metadata (key-value pairs)
+  map<string, string> metadata = 4;
+  // Repeated numeric field with explicit packed encoding
+  repeated int32 favorite_numbers = 5 [packed = true];
+  // Deprecated field - use favorite_numbers instead
+  repeated int32 lucky_numbers = 6 [deprecated = true, packed = false];
+  
+  // Reserved fields that can't be used (were used in previous versions)
+  reserved 10, 15, 20 to 25;
+  reserved "old_field", "deprecated_field", "removed_field";
+}
+
+// The response message containing the greetings
+message HelloResponse {
+  string message = 1;
+  common.Timestamp timestamp = 2;
+  common.StatusCode status = 3;
+  
+  // Response can either be successful or contain an error
+  oneof result {
+    string success_message = 4;
+    common.Error error = 5;
+  }
+}
+
+// Chat message with oneof for different content types
+message ChatMessage {
+  string user_id = 1;
+  int64 sent_at = 2;
+  
+  // Only one of these fields can be set at a time
+  oneof message_content {
+    string text = 3;
+    string image_url = 4;
+    string file_url = 5;
+    string audio_url = 6;
+  }
+}
+
+// User status enumeration
+enum UserStatus {
+  OFFLINE = 0;
+  ONLINE = 1;
+  AWAY = 2;
+  BUSY = 3;
+  // Deprecated status - use AWAY instead
+  IDLE = 4 [deprecated = true];
+  
+  // Reserved values from old API versions
+  reserved 10, 11, 15 to 20;
+  reserved "INVISIBLE", "DO_NOT_DISTURB";
+}
+
+// User service for managing users
+service UserService {
+  // Lists all users with pagination
+  rpc ListUsers (common.PaginationRequest) returns (UserListResponse);
+}
+
+// User list response
+message UserListResponse {
+  repeated string users = 1;
+  common.PaginationResponse pagination = 2;
+  // Map of user IDs to their status
+  map<string, UserStatus> user_statuses = 3;
+  // Map of user IDs to their profile data
+  map<int32, HelloRequest> user_profiles = 4;
+}
+
+// Example of nested messages and enums
+message Order {
+  string order_id = 1;
+  string customer_id = 2;
+  
+  // Nested enum - order status
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    PENDING = 1;
+    CONFIRMED = 2;
+    SHIPPED = 3;
+    DELIVERED = 4;
+    CANCELLED = 5;
+  }
+  Status status = 3;
+  
+  // Nested message - shipping address
+  message Address {
+    string street = 1;
+    string city = 2;
+    string state = 3;
+    string zip_code = 4;
+    string country = 5;
+    
+    // Nested enum inside nested message
+    enum AddressType {
+      HOME = 0;
+      WORK = 1;
+      OTHER = 2;
+    }
+    AddressType type = 6;
+  }
+  Address shipping_address = 4;
+  Address billing_address = 5;
+  
+  // Nested message - line item
+  message LineItem {
+    string product_id = 1;
+    string product_name = 2;
+    int32 quantity = 3;
+    
+    // Nested message inside nested message (3 levels deep)
+    message Price {
+      double amount = 1;
+      string currency = 2;
+      
+      // Enum nested 3 levels deep
+      enum PriceType {
+        REGULAR = 0;
+        SALE = 1;
+        PROMOTIONAL = 2;
+      }
+      PriceType type = 3;
+    }
+    Price unit_price = 4;
+    Price total_price = 5;
+  }
+  repeated LineItem items = 6;
+  
+  // Nested message - payment info
+  message Payment {
+    string payment_id = 1;
+    
+    enum PaymentMethod {
+      CREDIT_CARD = 0;
+      DEBIT_CARD = 1;
+      PAYPAL = 2;
+      BANK_TRANSFER = 3;
+    }
+    PaymentMethod method = 2;
+    
+    enum PaymentStatus {
+      PAYMENT_PENDING = 0;
+      PAYMENT_AUTHORIZED = 1;
+      PAYMENT_CAPTURED = 2;
+      PAYMENT_FAILED = 3;
+      PAYMENT_REFUNDED = 4;
+    }
+    PaymentStatus status = 3;
+  }
+  Payment payment = 7;
+  
+  common.Timestamp created_at = 8;
+  common.Timestamp updated_at = 9;
+}
+
+// Service that uses nested types
+service OrderService {
+  // Create an order with nested address and line items
+  rpc CreateOrder(Order) returns (Order);
+  
+  // Update order status using nested enum
+  rpc UpdateOrderStatus(UpdateOrderStatusRequest) returns (Order);
+}
+
+message UpdateOrderStatusRequest {
+  string order_id = 1;
+  // Using the nested enum type
+  Order.Status new_status = 2;
+}

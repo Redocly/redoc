@@ -73,7 +73,6 @@ describe('buildGroupItemsPanel', () => {
           name: 'Topic',
           color: 'topic',
         },
-        deprecated: false,
       },
       {
         title: 'item',
@@ -83,7 +82,6 @@ describe('buildGroupItemsPanel', () => {
           name: 'Topic',
           color: 'topic',
         },
-        deprecated: false,
       },
     ]);
   });
@@ -137,7 +135,6 @@ describe('buildGroupItemsPanel', () => {
         name: 'Channel',
         color: 'channel',
       },
-      deprecated: false,
     });
   });
 

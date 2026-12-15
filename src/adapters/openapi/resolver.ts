@@ -1,6 +1,7 @@
 import type { OpenApiResolver, OpenApiStoreContext } from '../../types/openapi.js';
 
 import { createStoreContext, isRecord, resolveRef } from '../helpers.js';
+import { nestedRbacScope, rbacProp, readRbacScope } from '../rbac.js';
 
 /** A store context for an OpenAPI document whose resolver hides the schemas named in `ignoreNamedSchemas`. */
 export function createOpenApiStoreContext(
@@ -10,6 +11,7 @@ export function createOpenApiStoreContext(
   return {
     ...createStoreContext(document),
     resolver: createOpenApiResolver(document, ignoreNamedSchemas ?? new Set()),
+    componentExampleOf: new WeakMap(),
   };
 }
 
@@ -51,10 +53,9 @@ function createOpenApiResolver(
     parameter(value) {
       const { $ref, ...siblings } = value;
       const target = resolveRef<Record<string, unknown>>(document, value) ?? value;
-      return hide(typeof $ref === 'string' ? { ...target, ...siblings } : target) as Record<
-        string,
-        unknown
-      >;
+      if (typeof $ref !== 'string') return hide(target) as Record<string, unknown>;
+      const scope = nestedRbacScope(readRbacScope(siblings), readRbacScope(target));
+      return hide({ ...target, ...siblings, ...rbacProp(scope) }) as Record<string, unknown>;
     },
   };
 }

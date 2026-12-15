@@ -27,13 +27,10 @@ vi.mock('../../pages/EntryPage.js', () => ({
   },
 }));
 
-vi.mock('@redocly/theme/core/openapi', async () => {
-  const actual = await vi.importActual<Record<string, unknown>>('@redocly/theme/core/openapi');
-  return {
-    ...actual,
-    GlobalStyle: () => <div data-testid="global-style" />,
-  };
-});
+vi.mock('@redocly/theme/core/styles/global', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  GlobalStyle: () => <div data-testid="global-style" />,
+}));
 
 function ThrowingChild(): null {
   throw new Error('child crashed');

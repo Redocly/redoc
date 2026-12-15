@@ -23,6 +23,8 @@ export const SECURITY_PLACE = 'security';
 export const REQUEST_EXAMPLES_PLACE = 'request examples';
 export const MESSAGE_EXAMPLES_PLACE = 'message examples';
 export const GRAPHQL_ARGUMENTS_PLACE = 'arguments';
+export const GRPC_REQUEST_MESSAGE_PLACE = 'request message';
+export const GRPC_RESPONSE_MESSAGE_PLACE = 'response message';
 export const MCP_INPUT_SCHEMA_PLACE = 'input schema';
 export const MCP_OUTPUT_SCHEMA_PLACE = 'output schema';
 export const MCP_PROMPT_ARGUMENTS_PLACE = 'arguments';
@@ -51,6 +53,10 @@ export function fieldsPlaceOf(variant: string | undefined): string {
     case 'body':
       return REQUEST_FIELDS_PLACE;
     case 'responses':
+      return 'response fields';
+    case 'grpc-request':
+      return REQUEST_FIELDS_PLACE;
+    case 'grpc-response':
       return 'response fields';
     case 'graphql-fields':
       return 'fields';

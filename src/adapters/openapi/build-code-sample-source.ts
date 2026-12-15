@@ -1,5 +1,4 @@
 import type {
-  OpenAPIExample,
   OpenAPIMediaType,
   OpenAPISecurityRequirement,
   OperationInfo,
@@ -21,12 +20,22 @@ import type {
 } from '../../services/code-samples/index.js';
 
 import { isRecord, registerSchema, resolveContent, resolveRef } from '../helpers.js';
-import { isStatusCode } from '../../utils/status-code.js';
+import {
+  admitsEveryReaderOf,
+  nestedRbacScope,
+  operationRbacScope,
+  rbacFrom,
+  rbacProp,
+  readRbacScope,
+  type RbacScope,
+} from '../rbac.js';
+import { sortedStatusCodes } from '../../utils/status-code.js';
 import { usesItemSchema } from '../../utils/media-type.js';
 import { securityRequirements } from './utils/security.js';
 import { encodeJsonPointerSegment } from '../../utils/refPointer.js';
 import { pickFormFieldEncoding, pickPositionalEncoding } from './utils/form-encoding.js';
 import { registerMediaTypeContent } from './register-media-type-content.js';
+import { namedOpenApiExamples } from './named-examples.js';
 import { parameterList } from './utils/operation.js';
 import { resolveOperationServers, toServerEntry } from './utils/servers.js';
 import {
@@ -34,36 +43,29 @@ import {
   resolveOpenApiExampleValue,
 } from './resolve-openapi-example-value.js';
 
-function pickNamedExampleValue(
-  examples: Record<string, unknown> | undefined,
-  doc: Record<string, unknown>,
-): unknown {
-  for (const rawNamedExample of Object.values(examples ?? {})) {
-    if (!rawNamedExample || typeof rawNamedExample !== 'object') continue;
-    const resolvedNamedExample =
-      resolveRef<OpenAPIExample>(doc, rawNamedExample) ?? rawNamedExample;
-    if (hasOpenApiExampleValue(resolvedNamedExample)) {
-      return resolveOpenApiExampleValue(resolvedNamedExample);
-    }
-  }
-  return undefined;
-}
-
 export function buildCodeSampleSource(
   operationInfo: OperationInfo,
   storeCtx: OpenApiStoreContext,
   isWebhook?: boolean,
   href?: string,
+  inheritedRbac?: RbacScope,
+  readerScopes: readonly RbacScope[] = [],
 ): CodeSampleSource {
   const doc = storeCtx?.document ?? {};
   const requirements = securityRequirements(operationInfo.security);
   const opServers = buildOperationServers(operationInfo, doc);
-  const paramsByLocation = buildParametersByLocation(operationInfo, doc, storeCtx);
+  const paramsByLocation = buildParametersByLocation(
+    operationInfo,
+    doc,
+    storeCtx,
+    inheritedRbac,
+    readerScopes,
+  );
   const security = buildSecurityRequirements(requirements, storeCtx);
   const requestBodyMap = buildRequestBodyMap(operationInfo, doc, storeCtx);
 
   const responsesMap = (operationInfo as Record<string, unknown>).responses;
-  const responseCodes = responsesMap ? Object.keys(responsesMap).filter(isStatusCode) : undefined;
+  const responseCodes = responsesMap ? sortedStatusCodes(responsesMap) : undefined;
 
   return {
     kind: panelKind.CODE_SAMPLE,
@@ -92,17 +94,17 @@ function buildOperationServers(
 
 /**
  * The parameter's documented example, or `undefined` when nothing is documented. Picks the first
- * non-null of the parameter `example`, the first named `examples` value and the schema `example`.
- * In a query, a `null` with nothing else documented is an empty value; the schema's `const`,
- * `examples`, `enum` or `default` outranks it. In other locations `null` documents nothing.
+ * non-null of `example`, the named example and the schema `example`, the last two only when every
+ * reader of the copy may see them. In a query, a `null` with nothing else documented is empty; the
+ * schema's `const`, `examples`, `enum` or `default` outranks it. Elsewhere `null` documents none.
  */
 function pickParameterExample(
   loc: ParameterEntry['in'],
   paramExample: unknown,
   namedExample: unknown,
+  schemaExample: unknown,
   schema: Record<string, unknown> | undefined,
 ): unknown {
-  const schemaExample = schema && 'example' in schema ? schema.example : undefined;
   const candidates = [paramExample, namedExample, schemaExample];
   const value = candidates.find((candidate) => candidate != null);
   if (value !== undefined || loc !== 'query' || !candidates.includes(null)) return value;
@@ -122,6 +124,8 @@ function buildParametersByLocation(
   operationInfo: OperationInfo,
   doc: Record<string, unknown>,
   storeCtx: OpenApiStoreContext,
+  inheritedRbac: RbacScope | undefined,
+  readerScopes: readonly RbacScope[],
 ): CodeSampleSource['parameters'] {
   const rawParams = parameterList(operationInfo.parameters) ?? [];
   const allParams = rawParams.map((p) => storeCtx.resolver.parameter(p)) as {
@@ -146,6 +150,8 @@ function buildParametersByLocation(
     cookie: [],
   };
 
+  const operationScopes = [operationRbacScope(operationInfo, inheritedRbac), ...readerScopes];
+
   for (const param of allParams) {
     const loc = param.in as ParameterEntry['in'] | undefined;
     if (!loc || !paramsByLocation[loc]) continue;
@@ -167,24 +173,39 @@ function buildParametersByLocation(
       });
     }
 
-    const exampleFromNamedExamples = pickNamedExampleValue(param.examples, doc);
-
     const mediaType = serializationMime ? paramContent?.[serializationMime] : undefined;
-    const exampleFromMediaType =
-      mediaType?.example !== undefined
-        ? mediaType.example
-        : pickNamedExampleValue(mediaType?.examples, doc);
+    const recordScope = nestedRbacScope(
+      nestedRbacScope(readRbacScope(param), readRbacScope(mediaType)),
+      readRbacScope(rawEffectiveSchema),
+    );
+    const seenByEveryReader = (marker: RbacScope | undefined) =>
+      [recordScope, ...operationScopes].some((scope) => admitsEveryReaderOf(marker, scope));
+    const firstVisible = (examples: unknown) =>
+      namedOpenApiExamples(examples, doc).find(
+        ({ example, rbac }) => hasOpenApiExampleValue(example) && seenByEveryReader(rbac),
+      );
+    const named =
+      firstVisible(param.examples) ??
+      (mediaType?.example === undefined ? firstVisible(mediaType?.examples) : undefined);
+    const namedExample = named ? resolveOpenApiExampleValue(named.example) : mediaType?.example;
+    const schema = isRecord(effectiveSchema) ? effectiveSchema : undefined;
+    const schemaScope = nestedRbacScope(
+      schemaId ? readRbacScope(storeCtx.schemaStore[schemaId]) : undefined,
+      readRbacScope(schema),
+    );
+    const example = pickParameterExample(
+      loc,
+      param.example,
+      namedExample,
+      schema && seenByEveryReader(schemaScope) ? schema.example : undefined,
+      schema,
+    );
 
-    paramsByLocation[loc].push({
+    const entry = {
       name: param.name ?? '',
       in: loc,
       required: param.required,
-      example: pickParameterExample(
-        loc,
-        param.example,
-        exampleFromNamedExamples !== undefined ? exampleFromNamedExamples : exampleFromMediaType,
-        isRecord(effectiveSchema) ? effectiveSchema : undefined,
-      ),
+      example,
       // `allowEmptyValue` applies to query parameters only.
       ...(loc === 'query' && param.allowEmptyValue && { allowEmptyValue: true }),
       schemaId,
@@ -192,7 +213,12 @@ function buildParametersByLocation(
       style: param.style,
       explode: param.explode,
       allowReserved: param.allowReserved,
-    });
+      ...rbacProp(recordScope),
+    };
+    if (named?.componentId && example === namedExample) {
+      storeCtx.componentExampleOf.set(entry, named.componentId);
+    }
+    paramsByLocation[loc].push(entry);
   }
 
   return paramsByLocation;
@@ -206,24 +232,27 @@ function buildSecurityRequirements(
   if (!securityArr || !storeCtx) return security;
 
   for (const req of securityArr) {
-    const schemeNames = Object.keys(req);
-    const schemes = schemeNames
-      .map((name) => storeCtx.securitySchemeStore[name])
-      .filter(Boolean)
-      .map((scheme) => ({
-        id: scheme.id,
-        type: scheme.type as Exclude<SecuritySchemeType, typeof securitySchemeType.MUTUAL_TLS>,
-        name: scheme.paramName,
-        in: scheme.in as Exclude<typeof scheme.in, 'user' | 'password'>,
-        scheme: scheme.scheme,
-        bearerFormat: scheme.bearerFormat,
-        openIdConnectUrl: scheme.openIdConnectUrl,
-        flows: scheme.flows,
-      }));
-    if (schemes.length > 0) {
-      const scopes = schemeNames.flatMap((name) => req[name] ?? []);
-      security.push({ schemes, scopes });
-    }
+    const schemes = Object.entries(req).flatMap(([name, scopes]) => {
+      const scheme = storeCtx.securitySchemeStore[name];
+      if (!scheme) return [];
+      return [
+        Object.assign(
+          {
+            id: scheme.id,
+            type: scheme.type as Exclude<SecuritySchemeType, typeof securitySchemeType.MUTUAL_TLS>,
+            name: scheme.paramName,
+            in: scheme.in as Exclude<typeof scheme.in, 'user' | 'password'>,
+            scheme: scheme.scheme,
+            bearerFormat: scheme.bearerFormat,
+            openIdConnectUrl: scheme.openIdConnectUrl,
+            flows: scheme.flows,
+            scopes: scopes ?? [],
+          },
+          rbacFrom(scheme),
+        ),
+      ];
+    });
+    if (schemes.length > 0) security.push({ schemes });
   }
 
   return security;
@@ -242,16 +271,19 @@ function buildRequestBodyMap(
 
   if (!rbContent || !storeCtx) return undefined;
 
+  const bodyScope = nestedRbacScope(readRbacScope(rawRequestBody), readRbacScope(requestBody));
   const requestBodyMap: Record<string, MediaTypeEntry> = {};
   for (const [mediaType, content] of Object.entries(rbContent)) {
     const encoding = pickFormFieldEncoding(mediaType, content.encoding, doc, content.schema);
+    const registered = registerMediaTypeContent(
+      storeCtx,
+      content,
+      operationInfo.pointer &&
+        `${operationInfo.pointer}/requestBody/content/${encodeJsonPointerSegment(mediaType)}`,
+    );
     requestBodyMap[mediaType] = {
-      ...registerMediaTypeContent(
-        storeCtx,
-        content,
-        operationInfo.pointer &&
-          `${operationInfo.pointer}/requestBody/content/${encodeJsonPointerSegment(mediaType)}`,
-      ),
+      ...registered,
+      ...rbacProp(nestedRbacScope(bodyScope, readRbacScope(registered))),
       ...(encoding && { encoding }),
       ...pickPositionalEncoding(mediaType, content, doc),
       ...(usesItemSchema(content) && { isItemSchema: true }),

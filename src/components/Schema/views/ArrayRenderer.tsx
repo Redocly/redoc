@@ -70,6 +70,7 @@ export function ArrayRenderer({
           skipReadOnly={skipReadOnly}
           skipWriteOnly={skipWriteOnly}
           onOneOfChange={onOneOfChange}
+          isArrayItem
         />
       </>
     );

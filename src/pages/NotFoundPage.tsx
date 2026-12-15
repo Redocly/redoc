@@ -5,8 +5,8 @@ import type { ReactElement } from 'react';
 
 import { Button } from '@redocly/theme/components/Button/Button';
 import { ArrowLeftIcon } from '@redocly/theme/icons/ArrowLeftIcon/ArrowLeftIcon';
-import { breakpoints } from '@redocly/theme/core/openapi';
-import { withoutPathPrefix } from '@redocly/theme/core/utils';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
+import { withoutPathPrefix } from '@redocly/theme/core/utils/urls';
 
 import { useNormalizeUrl } from '../hooks/useNormalizeUrl.js';
 import { useTranslate } from '../hooks/useTranslate.js';

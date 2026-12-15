@@ -1,4 +1,5 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
+import { Suspense, use } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useIsHydrated } from '../useIsHydrated.js';
@@ -39,6 +40,25 @@ describe('useIsHydrated', () => {
 
     act(() => vi.runAllTimers());
     expect(result.current).toBe(true);
+  });
+
+  it('keeps the painted first render on screen while the hydrated render suspends', () => {
+    const pending = new Promise<never>(() => {});
+    function Page() {
+      if (useIsHydrated()) use(pending);
+      return <span>first render</span>;
+    }
+    render(
+      <Suspense fallback={<span>fallback</span>}>
+        <Page />
+      </Suspense>,
+    );
+
+    act(() => runFrame());
+    act(() => vi.runAllTimers());
+
+    expect(screen.getByText('first render')).toBeInTheDocument();
+    expect(screen.queryByText('fallback')).not.toBeInTheDocument();
   });
 
   it('drops the pending frame when unmounted before it runs', () => {

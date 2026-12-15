@@ -15,3 +15,8 @@ export function decodeDeepLinkSeparator(fragment: string): string {
   if (separator === -1) return fragment;
   return `${fragment.slice(0, separator)}#${fragment.slice(separator + '%23'.length)}`;
 }
+
+/** The part of `hash` that names a section. */
+export function sectionHash(hash: string): string {
+  return hash;
+}

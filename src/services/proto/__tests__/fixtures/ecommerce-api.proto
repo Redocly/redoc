@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package ecommerce;
+
+// Top-level API file demonstrating nested imports
+// This imports from multiple nested directories in proto/ folder
+
+import "proto/shared/types.proto";
+import "proto/models/user.proto";
+import "proto/models/product.proto";
+import "proto/services/v1/order.proto";
+
+// E-commerce Service
+service EcommerceService {
+  // User operations
+  rpc CreateUser(CreateUserRequest) returns (models.User);
+  rpc GetUser(GetUserRequest) returns (models.User);
+  
+  // Product operations
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+  rpc GetProduct(GetProductRequest) returns (models.Product);
+  
+  // Order operations
+  rpc CreateOrder(CreateOrderRequest) returns (services.v1.Order);
+  rpc GetOrder(GetOrderRequest) returns (services.v1.Order);
+  rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse);
+}
+
+// User requests
+message CreateUserRequest {
+  string email = 1;
+  string name = 2;
+  shared.Address address = 3;
+}
+
+message GetUserRequest {
+  string user_id = 1;
+}
+
+// Product requests
+message ListProductsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  shared.Status status_filter = 3;
+}
+
+message ListProductsResponse {
+  repeated models.Product products = 1;
+  string next_page_token = 2;
+  int32 total_count = 3;
+}
+
+message GetProductRequest {
+  string product_id = 1;
+}
+
+// Order requests
+message CreateOrderRequest {
+  string user_id = 1;
+  repeated OrderItemRequest items = 2;
+  shared.Address shipping_address = 3;
+}
+
+message OrderItemRequest {
+  string product_id = 1;
+  int32 quantity = 2;
+}
+
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+message ListOrdersRequest {
+  string user_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+  services.v1.OrderStatus status_filter = 4;
+}
+
+message ListOrdersResponse {
+  repeated services.v1.Order orders = 1;
+  string next_page_token = 2;
+  int32 total_count = 3;
+}
+

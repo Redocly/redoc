@@ -31,11 +31,27 @@ const callsUseLocation = (source: string): boolean =>
     return !/^(\/\/|\/?\*)/.test(code) && code.includes('useLocation()');
   });
 
+const sourceFiles = (): string[] =>
+  readdirSync(SRC, { recursive: true, encoding: 'utf-8' }).filter(
+    (file) => /\.tsx?$/.test(file) && !file.includes('__tests__'),
+  );
+
+// A URL write that bypasses the router must re-sync the router tracker, or deep links go stale.
+const URL_WRITE =
+  /\.(replaceState|pushState)\(|location\.(replace|assign)\(|new (HashChangeEvent|PopStateEvent)\(|new Event\(\s*['"](hashchange|popstate)['"]|['"]redocly:urlreplace['"]/;
+
 describe('router subscriptions', () => {
-  it('call useLocation() only from the sanctioned root subscribers', () => {
-    const files = readdirSync(SRC, { recursive: true, encoding: 'utf-8' }).filter(
-      (file) => /\.tsx?$/.test(file) && !file.includes('__tests__'),
+  it('write the URL outside the router and dispatch URL events only in the URL channel', () => {
+    const offenders = sourceFiles().filter(
+      (file) =>
+        file !== 'utils/url-channel.ts' &&
+        URL_WRITE.test(readFileSync(resolve(SRC, file), 'utf-8')),
     );
+    expect(offenders).toEqual([]);
+  });
+
+  it('call useLocation() only from the sanctioned root subscribers', () => {
+    const files = sourceFiles();
     const offenders = files.filter(
       (file) =>
         !ALLOWED.has(file.replace(/\.ce(\.tsx?)$/, '$1')) &&

@@ -35,6 +35,14 @@ const definition = {
 
 const DOWNLOAD_URLS = [{ title: 'Bespoke download', url: '/specs/cafe.yaml' }];
 
+const mountedRoots: ReturnType<typeof init>[] = [];
+
+function mount(...args: Parameters<typeof init>): ReturnType<typeof init> {
+  const root = init(...args);
+  mountedRoots.push(root);
+  return root;
+}
+
 describe('standalone init()', () => {
   let host: HTMLElement;
   let consoleError: ReturnType<typeof vi.spyOn>;
@@ -46,6 +54,7 @@ describe('standalone init()', () => {
   });
 
   afterEach(async () => {
+    for (const root of mountedRoots.splice(0)) root.unmount();
     consoleError.mockRestore();
     document.body.innerHTML = '';
     // The published theme's useActiveSectionId leaves a 10ms initial-scan timer
@@ -57,14 +66,14 @@ describe('standalone init()', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
 
-    init(definition, { disableTelemetry: true }, container);
+    mount(definition, { disableTelemetry: true }, container);
 
     await waitFor(() => expect(container.textContent).toContain('Inline definition object'));
     expect(host.innerHTML).toBe('');
   });
 
   it('carries object-valued options that no attribute could express', async () => {
-    init(definition, { disableTelemetry: true, downloadUrls: DOWNLOAD_URLS }, host);
+    mount(definition, { disableTelemetry: true, downloadUrls: DOWNLOAD_URLS }, host);
 
     await waitFor(() => expect(host.textContent).toContain('Bespoke download'));
   });
@@ -72,7 +81,7 @@ describe('standalone init()', () => {
   it('throws the directed error when no element is given and no <redoc> tag exists', () => {
     host.remove();
 
-    expect(() => init(definition, {}, null)).toThrow(
+    expect(() => mount(definition, {}, null)).toThrow(
       '"element" argument is not provided and <redoc> tag is not found on the page',
     );
   });
@@ -85,14 +94,14 @@ describe('standalone init()', () => {
     it('restores a separator that was percent-encoded in transit', async () => {
       window.location.hash = '#/ping%23ping/request';
 
-      init(definition, { disableTelemetry: true }, host);
+      mount(definition, { disableTelemetry: true }, host);
 
       expect(window.location.hash).toBe('#/ping#ping/request');
       await waitFor(() => expect(host.textContent).toContain('Ping from an inline object'));
     });
 
     it('restores it again when a mangled link lands on an open page', async () => {
-      init(definition, { disableTelemetry: true }, host);
+      mount(definition, { disableTelemetry: true }, host);
       await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
 
       window.location.hash = '#/ping%23ping/request';
@@ -100,8 +109,26 @@ describe('standalone init()', () => {
       await waitFor(() => expect(window.location.hash).toBe('#/ping#ping/request'));
     });
 
+    it('removes its hashchange listener when the root unmounts', () => {
+      const add = vi.spyOn(window, 'addEventListener');
+      const remove = vi.spyOn(window, 'removeEventListener');
+      const hashListeners = (spy: typeof add): unknown[] =>
+        spy.mock.calls.filter(([type]) => type === 'hashchange').map(([, listener]) => listener);
+      try {
+        const root = mount(definition, { disableTelemetry: true }, host);
+        const installed = hashListeners(add);
+        root.unmount();
+
+        expect(installed).not.toEqual([]);
+        expect(hashListeners(remove)).toEqual(expect.arrayContaining(installed));
+      } finally {
+        add.mockRestore();
+        remove.mockRestore();
+      }
+    });
+
     async function renderedRouteHrefs(): Promise<(string | null)[]> {
-      init(definition, { disableTelemetry: true }, host);
+      mount(definition, { disableTelemetry: true }, host);
       await waitFor(() => expect(host.querySelector('a[href*="#/other/ping"]')).not.toBeNull());
       return [...host.querySelectorAll('a[href*="#/"]')].map((a) => a.getAttribute('href'));
     }
@@ -141,7 +168,7 @@ describe('standalone init()', () => {
     ])('opens the overview at %s with basePath %s', async (path, basePath) => {
       window.history.replaceState(null, '', path);
 
-      init(definition, { disableTelemetry: true, router: 'history', basePath }, host);
+      mount(definition, { disableTelemetry: true, router: 'history', basePath }, host);
 
       await waitFor(() => expect(host.querySelector('[data-section-id="/docs"]')).not.toBeNull());
       expect(host.querySelector('.not-found-page')).toBeNull();
@@ -150,7 +177,7 @@ describe('standalone init()', () => {
     it('opens an operation at its path with a trailing slash', async () => {
       window.history.replaceState(null, '', '/docs/other/ping/');
 
-      init(definition, { disableTelemetry: true, router: 'history', basePath: '/docs' }, host);
+      mount(definition, { disableTelemetry: true, router: 'history', basePath: '/docs' }, host);
 
       await waitFor(() =>
         expect(host.querySelector('[data-section-id="/docs/other/ping"]')).not.toBeNull(),
@@ -163,7 +190,7 @@ describe('standalone init()', () => {
     it('lets an attribute override the same option passed to init', async () => {
       host.setAttribute('hide-download-buttons', 'false');
 
-      init(
+      mount(
         definition,
         { disableTelemetry: true, downloadUrls: DOWNLOAD_URLS, hideDownloadButtons: true },
         host,
@@ -173,7 +200,7 @@ describe('standalone init()', () => {
     });
 
     it('applies the init option when no attribute contradicts it', async () => {
-      init(
+      mount(
         definition,
         { disableTelemetry: true, downloadUrls: DOWNLOAD_URLS, hideDownloadButtons: true },
         host,
@@ -205,20 +232,20 @@ describe('standalone init()', () => {
     });
 
     it('offers the spec URL for download when downloadUrls is not configured', async () => {
-      init(SPEC_URL, { disableTelemetry: true }, host);
+      mount(SPEC_URL, { disableTelemetry: true }, host);
 
       await waitFor(() => expect(host.textContent).toContain('inline.json'));
     });
 
     it('loads a spec URL that has surrounding whitespace', async () => {
-      init(`  ${SPEC_URL}\n`, { disableTelemetry: true }, host);
+      mount(`  ${SPEC_URL}\n`, { disableTelemetry: true }, host);
 
       await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
       expect(fetch).toHaveBeenCalled();
     });
 
     it('requests the spec URL once, before the first render', async () => {
-      init(SPEC_URL, { disableTelemetry: true }, host);
+      mount(SPEC_URL, { disableTelemetry: true }, host);
       expect(fetch).toHaveBeenCalledTimes(1);
 
       await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
@@ -226,11 +253,11 @@ describe('standalone init()', () => {
     });
 
     it('requests the spec URL once more after the previous root unmounted', async () => {
-      init(SPEC_URL, { disableTelemetry: true }, host).unmount();
+      mount(SPEC_URL, { disableTelemetry: true }, host).unmount();
       const next = document.createElement('redoc');
       document.body.appendChild(next);
 
-      init(SPEC_URL, { disableTelemetry: true }, next);
+      mount(SPEC_URL, { disableTelemetry: true }, next);
 
       await waitFor(() => expect(next.textContent).toContain('Inline definition object'));
       expect(fetch).toHaveBeenCalledTimes(2);
@@ -240,8 +267,8 @@ describe('standalone init()', () => {
       const other = document.createElement('redoc');
       document.body.appendChild(other);
 
-      init(SPEC_URL, { disableTelemetry: true }, host);
-      init(`${SPEC_URL}?copy=2`, { disableTelemetry: true }, other);
+      mount(SPEC_URL, { disableTelemetry: true }, host);
+      mount(`${SPEC_URL}?copy=2`, { disableTelemetry: true }, other);
 
       await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
       await waitFor(() => expect(other.textContent).toContain('Inline definition object'));
@@ -257,8 +284,8 @@ describe('standalone init()', () => {
       const other = document.createElement('redoc');
       document.body.appendChild(other);
 
-      init(SPEC_URL, { disableTelemetry: true }, host);
-      init(SPEC_URL, { disableTelemetry: true }, other);
+      mount(SPEC_URL, { disableTelemetry: true }, host);
+      mount(SPEC_URL, { disableTelemetry: true }, other);
 
       await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
       await waitFor(() => expect(other.textContent).toContain('Inline definition object'));
@@ -266,7 +293,7 @@ describe('standalone init()', () => {
     });
 
     it('releases the early request of a root unmounted before it loads', async () => {
-      init(SPEC_URL, { disableTelemetry: true }, host).unmount();
+      mount(SPEC_URL, { disableTelemetry: true }, host).unmount();
 
       await prepareApiDocs({ specUrl: SPEC_URL });
 
@@ -274,21 +301,21 @@ describe('standalone init()', () => {
     });
 
     it('requests nothing early when skipBundle rejects a spec URL', async () => {
-      init(SPEC_URL, { disableTelemetry: true, skipBundle: true }, host);
+      mount(SPEC_URL, { disableTelemetry: true, skipBundle: true }, host);
 
       await waitFor(() => expect(host.textContent).toContain('Failed to load API description'));
       expect(fetch).not.toHaveBeenCalled();
     });
 
     it('keeps explicit downloadUrls instead of the spec URL', async () => {
-      init(SPEC_URL, { disableTelemetry: true, downloadUrls: DOWNLOAD_URLS }, host);
+      mount(SPEC_URL, { disableTelemetry: true, downloadUrls: DOWNLOAD_URLS }, host);
 
       await waitFor(() => expect(host.textContent).toContain('Bespoke download'));
       expect(host.textContent).not.toContain('inline.json');
     });
 
     it('renders no download panel for an inline spec without downloadUrls', async () => {
-      init(definition, { disableTelemetry: true }, host);
+      mount(definition, { disableTelemetry: true }, host);
 
       await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
       expect(host.textContent).not.toContain('Download OpenAPI description');

@@ -17,8 +17,7 @@ import { McpTool } from '../McpTool.js';
 import { McpPrompt } from '../McpPrompt.js';
 import { McpResource } from '../McpResource.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({
   useThemeHooks: () => createThemeHooksStub(),
 }));
 

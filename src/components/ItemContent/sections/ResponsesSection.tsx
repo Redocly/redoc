@@ -48,29 +48,19 @@ export function ResponsesSection({ node }: { node: ItemContentNode }): ReactElem
 
   const bodyDeepLink = useResponseSectionDeepLink(activeCode, 'body');
   const headersDeepLink = useResponseSectionDeepLink(activeCode, 'headers');
-  const {
-    mediaTypes: responseMediaTypes,
-    mediaType,
-    mediaTypeContent,
-    schemaId,
-    summary,
-    description,
-    headers,
-    headerSchemaId,
-  } = responses?.find((r) => r.code === activeCode) ?? responses?.[0] ?? {};
+  const { mediaTypeContent, summary, description, headers, headerSchemaId } =
+    responses?.find((r) => r.code === activeCode) ?? responses?.[0] ?? {};
 
   const { skipReadOnly, skipWriteOnly } = accessFilterOf(node);
 
-  const mediaTypes = mediaTypeContent
-    ? Object.keys(mediaTypeContent)
-    : (responseMediaTypes ?? (mediaType ? [mediaType] : []));
+  const mediaTypes = mediaTypeContent ? Object.keys(mediaTypeContent) : [];
   const [activeMediaType, setActiveMediaType] = useAtom(activeMediaTypeAtom);
   useMediaTypeFromHash(itemId ?? undefined, mediaTypes);
 
   const currentMediaType =
     activeMediaType && mediaTypes.includes(activeMediaType) ? activeMediaType : mediaTypes[0];
 
-  const activeSchemaId = mediaTypeContent?.[currentMediaType]?.schemaId ?? schemaId;
+  const activeSchemaId = mediaTypeContent?.[currentMediaType]?.schemaId;
 
   const callbackScope = useCallbackScope();
   const sectionData = useMemo<DeepLinkSectionValue>(

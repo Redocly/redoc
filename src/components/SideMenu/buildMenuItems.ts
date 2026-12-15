@@ -10,6 +10,7 @@ export type MenuItemState = {
   label?: string;
   link?: string;
   httpVerb?: string;
+  httpVerbLabel?: string;
   isAdditionalOperation?: boolean;
   badges?: ItemBadge[];
   active: boolean;
@@ -79,6 +80,7 @@ function buildState(
     label,
     link,
     httpVerb: 'httpVerb' in item ? item.httpVerb : undefined,
+    httpVerbLabel: 'httpVerbLabel' in item ? item.httpVerbLabel : undefined,
     isAdditionalOperation: 'isAdditionalOperation' in item ? item.isAdditionalOperation : undefined,
     badges: 'badges' in item ? item.badges : undefined,
     deprecated: 'deprecated' in item ? item.deprecated : undefined,

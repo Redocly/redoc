@@ -10,6 +10,8 @@ import type {
 import { pickRenderableDescription } from '../../adapters/helpers.js';
 import { ARRAY_TYPE_PREFIX, isSchemaNode, isStructuredExample } from '../../types/schema.js';
 import { normalizeBadges } from '../../utils/normalize-badges.js';
+import { isRecord } from '../../utils/is-record.js';
+import { protoTypeOf } from './protoProperties.js';
 
 const INTERNAL_EXTENSIONS = new Set([
   'x-circular-ref',
@@ -23,6 +25,10 @@ const INTERNAL_EXTENSIONS = new Set([
   'x-displayName',
   'x-parentRefs',
   'x-original-ref',
+  'x-proto-file',
+  'x-proto-oneof',
+  'x-proto-optional',
+  'x-proto-type',
 ]);
 
 const KEYWORD_TYPE_MAP: Record<string, string> = {
@@ -89,12 +95,11 @@ export function isPrimitiveLikeSchema(schema: SchemaNode, type: string | string[
 
   if (schemaHasType(type, 'object')) {
     const props = schema.properties;
-    const hasNoStructure =
-      props !== undefined
-        ? Object.keys(props).length === 0
-        : schema.additionalProperties === undefined &&
-          schema.unevaluatedProperties === undefined &&
-          schema.patternProperties === undefined;
+    const hasNoStructure = isSchemaNode(props)
+      ? Object.keys(props).length === 0
+      : schema.additionalProperties === undefined &&
+        schema.unevaluatedProperties === undefined &&
+        schema.patternProperties === undefined;
     if (!hasNoStructure) return false;
   }
 
@@ -197,8 +202,34 @@ function joinTypes(type: string | string[]): string {
   return Array.isArray(type) ? type.map((t) => (t === null ? 'null' : t)).join(' or ') : type;
 }
 
+// The allOf merge moves a host's `nullable` into each of its `oneOf` / `anyOf` variants.
+export function isNullable(schema: SchemaNode): boolean {
+  if (schema.nullable || schema['x-nullable']) return true;
+  const variants = schema.oneOf ?? schema.anyOf;
+  return (
+    Array.isArray(variants) &&
+    variants.some((variant) => isSchemaNode(variant) && (variant.nullable || variant['x-nullable']))
+  );
+}
+
+/** `type`, or for a `oneOf` / `anyOf` host without one, the types of its variants. */
+function typeWithVariants(schema: SchemaNode, type: string | string[]): string | string[] {
+  const variants = schema.oneOf ?? schema.anyOf;
+  if (type !== 'any' || !Array.isArray(variants)) return type;
+  const types = new Set<string>();
+  for (const variant of variants) {
+    if (!isSchemaNode(variant)) return type;
+    for (const variantType of [schemaType(variant)].flat()) {
+      types.add(variantType === null ? 'null' : variantType);
+    }
+  }
+  if (types.size === 0 || types.has('any')) return type;
+  const list = [...types];
+  return list.length === 1 ? list[0] : list;
+}
+
 function withNullable(label: string, schema: SchemaNode, type: string | string[]): string {
-  if (!schema.nullable && !schema['x-nullable']) return label;
+  if (!isNullable(schema)) return label;
   const types = Array.isArray(type) ? type : [type];
   return types.includes('null') || types.some((t) => t === null) ? label : `${label} or null`;
 }
@@ -257,7 +288,7 @@ export function buildDisplayType(
   }
 
   let typePrefix = '';
-  let displayType = joinTypes(type);
+  let displayType = joinTypes(typeWithVariants(schema, type));
   let displayFormat = schema.format || '';
 
   if (schemaHasType(type, 'array')) {
@@ -271,7 +302,7 @@ export function buildDisplayType(
       if (isStructuredArrayItems(items)) {
         displayType = 'items';
       } else {
-        const itemType = schemaType(items);
+        const itemType = typeWithVariants(items, schemaType(items));
         const itemLabel = withNullable(pluralizeType(joinTypes(itemType)), items, itemType);
         displayType = itemLabel.includes(' or ') ? `(${itemLabel})` : itemLabel;
         // documented primitive items show their format on the nested items row
@@ -396,12 +427,29 @@ function stringifyExtension(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value, collapseResolvedRefs);
 }
 
-function extractExtensions(schema: SchemaNode): Record<string, string> | undefined {
-  const exts: Record<string, string> = {};
+// An object with a `description` keeps one entry per key, so the description can render as Markdown.
+function toExtensionValue(value: unknown): unknown {
+  if (
+    !isRecord(value) ||
+    !('description' in value) ||
+    typeof value['x-original-ref'] === 'string'
+  ) {
+    return stringifyExtension(value);
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, field]) => [
+      key,
+      key === 'description' ? field : stringifyExtension(field),
+    ]),
+  );
+}
+
+function extractExtensions(schema: SchemaNode): Record<string, unknown> | undefined {
+  const exts: Record<string, unknown> = {};
   let found = false;
   for (const key of Object.keys(schema)) {
     if (key.startsWith('x-') && !key.startsWith('x-redocly') && !INTERNAL_EXTENSIONS.has(key)) {
-      exts[key] = stringifyExtension(schema[key]);
+      exts[key] = toExtensionValue(schema[key]);
       found = true;
     }
   }
@@ -435,6 +483,7 @@ export type PropertyShellOptions = {
   isAdditionalProperty?: boolean;
   isPatternProperty?: boolean;
   exampleSerializer?: (value: unknown) => string;
+  protobuf?: boolean;
 };
 
 export function buildPropertyShell(
@@ -464,6 +513,7 @@ export function buildPropertyShell(
   }
   if (title) property.title = title;
   if (schemaName) property.schemaName = schemaName;
+  if (options.protobuf) property.protoType = protoTypeOf(schema);
   if (isAdditionalProperty) property.isAdditionalProperty = true;
   if (isPatternProperty) property.isPatternProperty = true;
   if (schema['x-circular-ref']) property.isCircular = true;
@@ -480,6 +530,7 @@ export function buildPropertyShell(
   }
   if (schema.default !== undefined) {
     property.default = JSON.stringify(schema.default);
+    if (property.protoType !== undefined && schema.enum) property.default = String(schema.default);
   }
 
   const namedExamples = extractNamedExamples(schema, exampleSerializer);

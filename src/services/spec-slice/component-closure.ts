@@ -103,7 +103,6 @@ export function collectComponentClosure(
       }
       refTargets.set(ref, resolved);
       nextLayer.push(resolved);
-      return;
     }
   };
 

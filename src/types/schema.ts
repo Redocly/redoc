@@ -10,6 +10,12 @@ export type DiscriminatorObject = {
   'x-explicitMappingOnly'?: boolean;
 };
 
+export function isLimitedToMapping(discriminator: DiscriminatorObject): boolean {
+  return (
+    discriminator['x-explicitMappingOnly'] ?? Object.keys(discriminator.mapping ?? {}).length > 0
+  );
+}
+
 export type SchemaNode = {
   type?: string | string[];
   format?: string;
@@ -113,13 +119,20 @@ export type PropertyType = {
   accessMode?: AccessMode;
   enum?: Record<string, string | Node | Node[]> | string[];
   examples?: Record<string, ExampleType>;
-  extensions?: Record<string, string>;
+  extensions?: Record<string, unknown>;
   externalDocs?: ExternalDocsType;
   const?: string;
   properties?: Record<string, PropertyType>;
   items?: PropertyType[];
   switcher?: SwitcherType;
+  /** Set by the protobuf dialect instead of `type` + `title`. */
+  protoType?: ProtoTypeLabel;
+  /** Set by the protobuf dialect on the entry that stands for a oneof group's members. */
+  protoOneof?: string;
 };
+
+/** `array of ` + `Shelf`, linked through `schemaName` when it has a page. */
+export type ProtoTypeLabel = { prefix: string; name: string; schemaName?: string };
 
 export type BadgeType = {
   name: string;
@@ -191,4 +204,6 @@ export type SchemaProcessorOptions = {
   rootJsonPointer?: string;
   exampleSerializer?: (value: unknown) => string;
   sortRequiredPropsFirst?: boolean;
+  /** Builds the tree with proto type labels and oneof groups. */
+  protobuf?: boolean;
 };

@@ -124,4 +124,19 @@ test.describe('spec type resolution', () => {
     await expect(operation).toContainText('"name": "Rex"');
     expect(pageErrors).toEqual([]);
   });
+
+  test('a .proto spec-url renders gRPC services with their imports', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+
+    const apiDocs = new StandalonePage(page);
+    await apiDocs.goto(optionsUrl({ 'spec-url': '/specs/cafe-grpc/cafe.proto' }));
+    await apiDocs.clickThroughMenu('MenuService', 'GetMenuItem');
+
+    const method = apiDocs.section('/cafe.v1.menuservice/getmenuitem').first();
+    await expect(method).toContainText('GetMenuItem');
+    // MenuItem is declared in menu.proto, which cafe.proto imports
+    await expect(method).toContainText('MenuItem');
+    expect(pageErrors).toEqual([]);
+  });
 });

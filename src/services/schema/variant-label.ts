@@ -1,6 +1,6 @@
 import type { SchemaNode } from '../../types/schema.js';
 
-import { buildDisplayType, schemaType, stringifyValue } from './propertyBuilder.js';
+import { buildDisplayType, isNullable, schemaType, stringifyValue } from './propertyBuilder.js';
 
 export type VariantLabel = {
   label: string;
@@ -23,4 +23,18 @@ export function deriveVariantLabel(variant: SchemaNode, parentSchema: SchemaNode
     (variant.const !== undefined ? stringifyValue(variant.const) : undefined) ||
     typeLabel;
   return { label, typeLabel };
+}
+
+/**
+ * The type of a variant that has its own `oneOf`, `anyOf` or discriminator, without the types of
+ * those nested options: `object`, or `object or null` when the variant can be null. `object` when
+ * the variant declares no type.
+ */
+export function deriveOwnTypeLabel(variant: SchemaNode, parentSchema: SchemaNode): string {
+  const { oneOf: _oneOf, anyOf: _anyOf, ...own } = variant;
+  const { typeLabel } = deriveVariantLabel(
+    isNullable(variant) ? { ...own, nullable: true } : own,
+    parentSchema,
+  );
+  return typeLabel === 'any' ? 'object' : typeLabel;
 }

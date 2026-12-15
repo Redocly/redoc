@@ -7,7 +7,7 @@ import type { MarkdownHeading } from '../../types/openapi.js';
 import { isForAgentsOnly } from '@redocly/theme/markdoc/tags/visibility';
 
 import { contentType, itemVariant, nodeTypes } from '../../types/common.js';
-import { safeSlugify, slugifyHeading } from '../../utils/string.js';
+import { slugifyHeading } from '../../utils/string.js';
 import type { ParseMarkdownOptions } from './parseMarkdown.js';
 import { parseMarkdown } from './parseMarkdown.js';
 import { hasStrippedSyntax, isPlainText } from './isPlainText.js';
@@ -264,9 +264,11 @@ export function resolveMarkdocHeadingIds(
   }
 }
 
-// `saveHeading` overwrites `attributes.id`, and items can be built again over the same nodes;
-// the authored id kept here lets every run derive the same `id` and `previousId`.
-const authoredHeadingIds = new WeakMap<Node, string | undefined>();
+function withHeadingId(node: Node, id: string): Node {
+  return Object.assign(Object.create(Object.getPrototypeOf(node)), node, {
+    attributes: { ...node.attributes, id },
+  });
+}
 
 export function extractMarkdownSections(
   description: Node | Node[] | string | undefined,
@@ -283,33 +285,16 @@ export function extractMarkdownSections(
   const items: MarkdownHeading[] = [];
   let currentTopHeading: MarkdownHeading | undefined;
 
-  const headingId = (
-    name: string,
-    authoredId: string | undefined,
-    parentId: string | undefined,
-    slugifyName: (value: string) => string,
-  ): string => {
-    const hasParent = parentId !== undefined;
-
-    const base = hasParent ? parentId : operationId;
-
-    let relativeFragment: string;
-    if (authoredId) {
-      relativeFragment = stripBasePrefixes(authoredId, base);
-    } else if (hasParent || isTagContext) {
-      relativeFragment = slugifyName(name);
-    } else {
-      relativeFragment = `section/${slugifyName(name)}`;
-    }
-
-    return joinWithSeparator(base, relativeFragment).toLowerCase();
-  };
-
   const headingName = (node: Node): string => unescapeHTMLChars(collectTextContent(node).trim());
 
-  const getAuthoredId = (node: Node): string | undefined => {
-    if (!authoredHeadingIds.has(node)) authoredHeadingIds.set(node, node.attributes.id);
-    return authoredHeadingIds.get(node);
+  const headingId = (node: Node, parentId?: string): string => {
+    const base = parentId ?? operationId;
+    const relativeFragment = node.attributes.id
+      ? stripBasePrefixes(node.attributes.id, base)
+      : parentId !== undefined || isTagContext
+        ? slugifyHeading(headingName(node))
+        : `section/${slugifyHeading(headingName(node))}`;
+    return joinWithSeparator(base, relativeFragment).toLowerCase();
   };
 
   const topLevel = Array.isArray(ast) ? ast : (ast.children ?? []);
@@ -332,51 +317,29 @@ export function extractMarkdownSections(
   // The ids headings get from their own text, so a suffixed duplicate never takes one.
   const reserved = new Set<string>();
   const reserve = (nodes: Node[], parentId?: string): void => {
-    for (const node of nodes) {
-      reserved.add(headingId(headingName(node), getAuthoredId(node), parentId, slugifyHeading));
-    }
+    for (const node of nodes) reserved.add(headingId(node, parentId));
   };
   reserve(rootHeadings);
   const claimAnchor = createAnchorClaimer(reserved);
 
   const saveHeading = (node: Node, parent?: MarkdownHeading): MarkdownHeading => {
-    const authoredId = getAuthoredId(node);
     const name = headingName(node);
-    const slug = authoredId || slugifyHeading(name);
-    const plainId = headingId(name, authoredId, parent?.id, slugifyHeading);
+    const isAuthored = Boolean(node.attributes.id);
+    const plainId = headingId(node, parent?.id);
     // A heading with nothing to slug resolves to its section's own id: there is nothing to suffix.
-    const id = slug ? claimAnchor(plainId, Boolean(authoredId)) : plainId;
-    const previousId = headingId(
-      unescapeHTMLChars(getMarkdownContent(node) || ''),
-      authoredId,
-      parent?.previousId,
-      safeSlugify,
-    );
-
-    node.attributes.id = id;
+    const id = isAuthored || slugifyHeading(name) ? claimAnchor(plainId, isAuthored) : plainId;
     // Children's ids are built on this id, so they are reserved once it is final.
     reserve(childHeadings.get(node) ?? [], id);
 
     const item: MarkdownHeading = {
       id,
-      previousId,
       name,
       level: node.attributes.level,
       items: [],
-      ast: [node],
+      ast: [withHeadingId(node, id)],
     };
     (parent?.items ?? items).push(item);
     return item;
-  };
-
-  const getMarkdownContent = (node: Node | undefined): string | undefined => {
-    if (typeof node?.attributes?.content === 'string') {
-      return node.attributes.content;
-    }
-    if (node?.children) {
-      return getMarkdownContent(node.children[0]);
-    }
-    return undefined;
   };
 
   const processAst = (node: Node): void => {
@@ -399,13 +362,6 @@ export function extractMarkdownSections(
     processAst(node);
   }
 
-  const headings = items.flatMap((item) => [item, ...item.items]);
-  const ids = new Set(headings.map(({ id }) => id));
-  for (const heading of headings) {
-    if (heading.previousId === undefined) continue;
-    if (ids.has(heading.previousId)) delete heading.previousId;
-    else ids.add(heading.previousId);
-  }
   return items;
 }
 
@@ -441,15 +397,10 @@ export function buildMarkdownSectionItem({
     label: heading.name,
     link: slug,
     routeSlug: slug,
-    previousRouteSlug: toPreviousRouteSlug(heading, basePath),
     items: hasChildren ? childItems : undefined,
     content: withContent ? buildSectionContent(heading) : null,
     ...rbacProp(rbac),
   };
-}
-
-function toPreviousRouteSlug(heading: MarkdownHeading, basePath: string): string | undefined {
-  return heading.previousId && joinWithSeparator(basePath, heading.previousId).toLowerCase();
 }
 
 export function collectMarkdownSections(
@@ -499,7 +450,6 @@ function buildSectionItemWithChildren(
     label: heading.name,
     link: slug,
     routeSlug: slug,
-    previousRouteSlug: toPreviousRouteSlug(heading, basePath),
     items: hasNestedItems ? nestedItems : undefined,
     content: null as unknown as ApiItem['content'],
   };

@@ -13,7 +13,7 @@ import {
   MESSAGE_PLACE,
   SERVER_PLACE,
 } from '../places.js';
-import { addRow, describe } from './context.js';
+import { addRow, addSchemaUse, describe } from './context.js';
 import { extractServerVariableRows } from './panels.js';
 
 type Message = NonNullable<ItemContentNode['messages']>[number];
@@ -47,30 +47,27 @@ function extractMessageFields(message: Message, ctx: ExtractContext): void {
   );
 
   const scope = { ...ctx.scope, messageKey: message.name };
-  const msgVisited = new Set<string>();
   if (message.schemaId) {
-    ctx.walker.extractSchemaFields(
-      {
-        schemaId: message.schemaId,
-        place: MESSAGE_PAYLOAD_PLACE,
-        paramsMap: ctx.paramsMap,
-        link: ctx.link,
-        mediaType: message.contentType,
-        visited: msgVisited,
-      },
-      scope,
+    addSchemaUse(
+      ctx,
+      ctx.walker.extractSchemaFields(
+        {
+          schemaId: message.schemaId,
+          place: MESSAGE_PAYLOAD_PLACE,
+          link: ctx.link,
+          mediaType: message.contentType,
+        },
+        scope,
+      ),
     );
   }
   if (message.headerSchemaId) {
-    ctx.walker.extractSchemaFields(
-      {
-        schemaId: message.headerSchemaId,
-        place: MESSAGE_HEADERS_PLACE,
-        paramsMap: ctx.paramsMap,
-        link: ctx.link,
-        visited: msgVisited,
-      },
-      scope,
+    addSchemaUse(
+      ctx,
+      ctx.walker.extractSchemaFields(
+        { schemaId: message.headerSchemaId, place: MESSAGE_HEADERS_PLACE, link: ctx.link },
+        scope,
+      ),
     );
   }
 }
@@ -83,15 +80,12 @@ export function extractMessageBindingFields(container: ContainerNode, ctx: Extra
       const bindings = child.bindingsByMessageKey ?? {};
       for (const [messageKey, binding] of Object.entries(bindings)) {
         if (!binding?.keySchemaId) continue;
-        ctx.walker.extractSchemaFields(
-          {
-            schemaId: binding.keySchemaId,
-            place: MESSAGE_BINDINGS_PLACE,
-            paramsMap: ctx.paramsMap,
-            link: ctx.link,
-            visited: new Set<string>(),
-          },
-          { ...ctx.scope, messageKey },
+        addSchemaUse(
+          ctx,
+          ctx.walker.extractSchemaFields(
+            { schemaId: binding.keySchemaId, place: MESSAGE_BINDINGS_PLACE, link: ctx.link },
+            { ...ctx.scope, messageKey },
+          ),
         );
       }
     }

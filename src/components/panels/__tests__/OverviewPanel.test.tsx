@@ -18,12 +18,12 @@ afterEach(() => {
 });
 
 it('should return null when no renderable items are provided', () => {
-  const { container, rerender } = render(<OverviewPanelItem node={{ children: [] } as never} />);
+  const { container, rerender } = render(<OverviewPanelItem node={{ children: [] }} />);
   expect(container.firstChild).toBeNull();
 
   rerender(
     <OverviewPanelItem
-      node={{ children: [{ kind: panelKind.DOWNLOAD, label: 'spec', url: '/spec.yaml' }] } as never}
+      node={{ children: [{ kind: panelKind.DOWNLOAD, label: 'spec', url: '/spec.yaml' }] }}
     />,
   );
   expect(container.firstChild).toBeNull();
@@ -32,17 +32,15 @@ it('should return null when no renderable items are provided', () => {
 it('should render website as a link', () => {
   render(
     <OverviewPanelItem
-      node={
-        {
-          children: [
-            {
-              kind: panelKind.EXTERNAL_LINK,
-              label: 'https://example.com',
-              url: 'https://example.com',
-            },
-          ],
-        } as never
-      }
+      node={{
+        children: [
+          {
+            kind: panelKind.EXTERNAL_LINK,
+            label: 'https://example.com',
+            url: 'https://example.com',
+          },
+        ],
+      }}
     />,
   );
   expect(screen.getByRole('link', { name: 'https://example.com' })).toHaveAttribute(
@@ -54,11 +52,9 @@ it('should render website as a link', () => {
 it('should render contact email as a mailto link and use name as label when provided', () => {
   const { rerender } = render(
     <OverviewPanelItem
-      node={
-        {
-          children: [{ kind: panelKind.EMAIL, label: 'api@example.com', email: 'api@example.com' }],
-        } as never
-      }
+      node={{
+        children: [{ kind: panelKind.EMAIL, label: 'api@example.com', email: 'api@example.com' }],
+      }}
     />,
   );
   expect(screen.getByRole('link', { name: 'api@example.com' })).toHaveAttribute(
@@ -68,11 +64,9 @@ it('should render contact email as a mailto link and use name as label when prov
 
   rerender(
     <OverviewPanelItem
-      node={
-        {
-          children: [{ kind: panelKind.EMAIL, label: 'Support Team', email: 'api@example.com' }],
-        } as never
-      }
+      node={{
+        children: [{ kind: panelKind.EMAIL, label: 'Support Team', email: 'api@example.com' }],
+      }}
     />,
   );
   expect(screen.getByText('Support Team')).toBeInTheDocument();
@@ -81,18 +75,16 @@ it('should render contact email as a mailto link and use name as label when prov
 it('should render license as identifier link, plain identifier, or name link depending on available fields', () => {
   const { rerender } = render(
     <OverviewPanelItem
-      node={
-        {
-          children: [
-            {
-              kind: panelKind.EXTERNAL_LINK,
-              title: 'License',
-              label: 'MIT',
-              url: 'https://spdx.org/licenses/MIT',
-            },
-          ],
-        } as never
-      }
+      node={{
+        children: [
+          {
+            kind: panelKind.EXTERNAL_LINK,
+            title: 'License',
+            label: 'MIT',
+            url: 'https://spdx.org/licenses/MIT',
+          },
+        ],
+      }}
     />,
   );
   expect(screen.getByRole('link', { name: 'MIT' })).toHaveAttribute(
@@ -102,11 +94,9 @@ it('should render license as identifier link, plain identifier, or name link dep
 
   rerender(
     <OverviewPanelItem
-      node={
-        {
-          children: [{ kind: panelKind.ATTRIBUTE, title: 'License', label: 'MIT', value: 'MIT' }],
-        } as never
-      }
+      node={{
+        children: [{ kind: panelKind.ATTRIBUTE, title: 'License', label: 'MIT', value: 'MIT' }],
+      }}
     />,
   );
   expect(screen.getByText('MIT')).toBeInTheDocument();
@@ -114,18 +104,16 @@ it('should render license as identifier link, plain identifier, or name link dep
 
   rerender(
     <OverviewPanelItem
-      node={
-        {
-          children: [
-            {
-              kind: panelKind.EXTERNAL_LINK,
-              title: 'License',
-              label: 'MIT License',
-              url: 'https://spdx.org/licenses/MIT',
-            },
-          ],
-        } as never
-      }
+      node={{
+        children: [
+          {
+            kind: panelKind.EXTERNAL_LINK,
+            title: 'License',
+            label: 'MIT License',
+            url: 'https://spdx.org/licenses/MIT',
+          },
+        ],
+      }}
     />,
   );
   expect(screen.getByRole('link', { name: 'MIT License' })).toHaveAttribute(
@@ -137,17 +125,15 @@ it('should render license as identifier link, plain identifier, or name link dep
 it('should render terms of service as a link', () => {
   render(
     <OverviewPanelItem
-      node={
-        {
-          children: [
-            {
-              kind: panelKind.EXTERNAL_LINK,
-              label: 'Terms of Service',
-              url: 'https://example.com/terms',
-            },
-          ],
-        } as never
-      }
+      node={{
+        children: [
+          {
+            kind: panelKind.EXTERNAL_LINK,
+            label: 'Terms of Service',
+            url: 'https://example.com/terms',
+          },
+        ],
+      }}
     />,
   );
   expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute(

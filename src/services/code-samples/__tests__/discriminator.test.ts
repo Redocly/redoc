@@ -714,6 +714,93 @@ describe('resolveActiveVariantIndex', () => {
     };
     expect(resolveActiveVariantIndex(nestedAxis, undefined, { 'One of:': 1 })).toBe(0);
   });
+
+  describe('keys of switchers inside a oneOf or anyOf option', () => {
+    const axisAt = (...parentPath: string[]): SchemaVariantAxis => ({
+      ...axis,
+      parentPath,
+      stateKey: [...parentPath, 'One of:'].join('/'),
+    });
+    const indexOf = (target: SchemaVariantAxis, activeOneOf: Record<string, number>) =>
+      resolveActiveVariantIndex(target, undefined, activeOneOf);
+
+    it('does not read the pick of a switcher from a switcher inside one of its options', () => {
+      expect(indexOf(axis, { '&oneof=0/details/One of:': 1 })).toBe(0);
+      expect(indexOf(axisAt('result'), { 'result&oneof=0/result/One of:': 1 })).toBe(0);
+    });
+
+    it('reads a switcher inside an option of a switcher at a property', () => {
+      const anyOfAxis = { ...axis, stateKey: 'Any of:', localPart: 'Any of:' };
+      expect(indexOf(anyOfAxis, { 'plan/One of:': 1, 'plan&oneof=1/Any of:': 2 })).toBe(2);
+      expect(indexOf(axis, { 'result&oneof=0/details/One of:': 1 })).toBe(1);
+    });
+
+    it('ignores a switcher inside an option that is not selected', () => {
+      const details = axisAt('details');
+      expect(indexOf(details, { 'One of:': 1, '&oneof=0/details/One of:': 2 })).toBe(0);
+      expect(
+        indexOf(details, {
+          'One of:': 1,
+          '&oneof=0/details/One of:': 2,
+          '&oneof=1/details/One of:': 1,
+        }),
+      ).toBe(1);
+      expect(
+        indexOf(details, { '&oneof=0/details/One of:': 2, '&oneof=1/details/One of:': 1 }),
+      ).toBe(2);
+    });
+
+    it('reads the selected option of an anyOf switcher', () => {
+      const state = { '&oneof=0/details/One of:': 2, '&oneof=1/details/One of:': 1 };
+      expect(indexOf(axisAt('details'), { ...state, 'Any of:': 1 })).toBe(1);
+      const anyOfAxis = { ...axis, stateKey: 'Any of:', localPart: 'Any of:' };
+      expect(indexOf(anyOfAxis, { '&oneof=0/details/Any of:': 2 })).toBe(0);
+    });
+
+    it('reads a discriminator inside the selected option only', () => {
+      const typeAxis: SchemaVariantAxis = {
+        ...axis,
+        kind: 'discriminator',
+        stateKey: 'details/type',
+        localPart: 'type',
+        parentPath: ['details'],
+      };
+      const picks = { '&oneof=0/details/type': 2, '&oneof=1/details/type': 1 };
+      expect(resolveActiveVariantIndex(typeAxis, picks, {})).toBe(2);
+      expect(resolveActiveVariantIndex(typeAxis, picks, { 'One of:': 1 })).toBe(1);
+    });
+
+    it('checks every option on the path of a deeper switcher', () => {
+      const state = {
+        'One of:': 0,
+        '&oneof=0/details/One of:': 1,
+        '&oneof=1/details/One of:': 1,
+        '&oneof=0/details&oneof=0/inner/One of:': 2,
+        '&oneof=0/details&oneof=1/inner/One of:': 1,
+        '&oneof=1/details&oneof=1/inner/One of:': 2,
+      };
+      expect(indexOf(axisAt('inner'), state)).toBe(1);
+      expect(indexOf(axisAt('inner'), { ...state, '&oneof=0/details/One of:': 0 })).toBe(2);
+    });
+
+    it('reads array item paths and property names that contain a slash or an ampersand', () => {
+      const items = axisAt('pay/ment&method[]');
+      expect(
+        indexOf(items, {
+          'One of:': 1,
+          '&oneof=0/pay/ment&method[]/One of:': 2,
+          '&oneof=1/pay/ment&method[]/One of:': 1,
+        }),
+      ).toBe(1);
+      expect(
+        indexOf(axisAt('details'), {
+          'pay/ment&method[]/One of:': 1,
+          'pay/ment&method[]&oneof=0/details/One of:': 2,
+          'pay/ment&method[]&oneof=1/details/One of:': 1,
+        }),
+      ).toBe(1);
+    });
+  });
 });
 
 describe('sampler-safety: nested oneOf must not replace parent body', () => {
@@ -2203,6 +2290,22 @@ describe('applyActiveVariantsToStore (variant property referencing part of the h
     expect(JSON.stringify(resolved['components/schemas/Drink'])).not.toContain(
       '"$ref":"#/components/schemas/Drink/properties/kind"',
     );
+  });
+
+  it('lists each key once when the store already has a schema with the copy name', () => {
+    const resolved = applyActiveVariantsToStore({
+      schemaStore: {
+        ...store({ $ref: '#/components/schemas/Drink/properties/kind' }),
+        'components/schemas/__original__Drink': entry('components/schemas/__original__Drink', {
+          type: 'string',
+        }),
+      },
+      activeDiscriminator: { kind: 1 },
+    });
+    expect(resolved['components/schemas/Drink']).toBeDefined();
+
+    const keys = Object.keys(resolved);
+    expect(keys.filter((id) => id === 'components/schemas/__original__Drink')).toHaveLength(1);
   });
 
   it('keeps stamping the mapping key behind a whole-schema alias', () => {

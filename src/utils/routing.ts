@@ -6,7 +6,6 @@ import { tryDecodeURIComponent } from './string.js';
 
 export type RouteItem = {
   path: string;
-  previousPath?: string;
   label: string;
   content: ApiItemContent;
   badges?: BadgeData[];
@@ -181,8 +180,6 @@ function toRouteItem(item: ApiItem): RouteItem {
   const deprecated = 'deprecated' in item ? item.deprecated : undefined;
   return {
     path,
-    previousPath:
-      item.previousRouteSlug && tryDecodeURIComponent(item.previousRouteSlug).toLowerCase(),
     label: item.label ?? '',
     content: item.content as ApiItemContent,
     badges,
@@ -196,10 +193,12 @@ export type FlatDescendant = RouteItem & {
    *  non-GROUP sub-tag (an AsyncAPI channel) inherit the channel's own gate,
    *  so a channel's operations render whenever the channel does. */
   gatePath: string;
+  key: string;
 };
 
 export type TopLevelEntry = {
   sectionId: string;
+  key: string;
   content: NonNullable<RouteItem['content']>;
   path: string;
   /** Descendants flattened (tag's direct items + any nested sub-tags + their items, in source order). */
@@ -208,6 +207,7 @@ export type TopLevelEntry = {
 
 export function buildTopLevelEntries(routeIndex: RouteIndex): TopLevelEntry[] {
   const entries: TopLevelEntry[] = [];
+  const entryKeyOf = createSiblingKeys();
   for (const route of routeIndex.allRoutes) {
     // Section pointers live inside the root page's overview, not as their own section.
     if (route.content === null) continue;
@@ -219,6 +219,7 @@ export function buildTopLevelEntries(routeIndex: RouteIndex): TopLevelEntry[] {
 
     entries.push({
       sectionId: route.path,
+      key: entryKeyOf(route.path),
       content: route.content,
       path: route.path,
       children,
@@ -227,19 +228,29 @@ export function buildTopLevelEntries(routeIndex: RouteIndex): TopLevelEntry[] {
   return entries;
 }
 
+function createSiblingKeys(): (path: string) => string {
+  const copiesByPath = new Map<string, number>();
+  return (path) => {
+    const copy = (copiesByPath.get(path) ?? 0) + 1;
+    copiesByPath.set(path, copy);
+    return copy === 1 ? path : `${path}#${copy}`;
+  };
+}
+
 function flattenTagDescendants(
   tag: TagWithItems,
   tagByPath: Map<string, TagWithItems>,
   gatePath: string = tag.tag.path,
+  keyOf: (path: string) => string = createSiblingKeys(),
 ): FlatDescendant[] {
   const result: FlatDescendant[] = [];
   for (const item of tag.items) {
-    result.push({ ...item, gatePath });
+    result.push({ ...item, gatePath, key: keyOf(item.path) });
     const subTag = tagByPath.get(item.path);
     if (subTag) {
       const subGatePath =
         subTag.tag.content?.contentType === contentType.ITEM ? gatePath : subTag.tag.path;
-      result.push(...flattenTagDescendants(subTag, tagByPath, subGatePath));
+      result.push(...flattenTagDescendants(subTag, tagByPath, subGatePath, keyOf));
     }
   }
   return result;

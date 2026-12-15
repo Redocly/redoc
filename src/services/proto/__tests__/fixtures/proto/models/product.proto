@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package models;
+
+import "shared/types.proto";
+
+// Product model
+message Product {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  
+  // Price using shared Money type
+  shared.Money price = 4;
+  shared.Status status = 5;
+  
+  Category category = 6;
+  repeated string tags = 7;
+}
+
+message Category {
+  string id = 1;
+  string name = 2;
+  Category parent = 3;  // Self-referencing for nested categories
+}
+

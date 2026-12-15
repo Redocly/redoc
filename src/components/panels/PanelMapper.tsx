@@ -58,6 +58,7 @@ const EXAMPLE_ITEM_KINDS: PanelItem['kind'][] = [
   panelKind.GRAPHQL_QUERY,
   panelKind.GRAPHQL_RESPONSE,
   panelKind.GRAPHQL_TYPE_SAMPLE,
+  panelKind.GRPC_REQUEST,
 ];
 
 const PANEL_COMPONENT_BY_KIND: DirectPanelComponentByKind = {

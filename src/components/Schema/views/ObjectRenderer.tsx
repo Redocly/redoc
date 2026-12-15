@@ -3,11 +3,13 @@ import { useAtomValue } from 'jotai';
 import type { ReactElement } from 'react';
 import type { OneOfChangeParams, PropertyType } from '../../../types/schema.js';
 
-import { PropertyList, ConstraintsRow, ConstraintBadge } from '../styled.js';
+import { PropertyList } from '../styled.js';
 import { variantMarkersOnly } from '../../../utils/deep-link.js';
 import { globalOptionsAtom } from '../../../jotai/store.js';
 import { isWithinExpansionLevel } from '../../../utils/expansion.js';
 import { PropertyFieldRow } from './PropertyFieldRow.js';
+import { ProtoOneofGroup } from './ProtoOneofGroup.js';
+import { renderRootTypeHeader } from './RootTypeHeader.js';
 
 type ObjectRendererProps = {
   property: PropertyType;
@@ -18,10 +20,6 @@ type ObjectRendererProps = {
   skipWriteOnly?: boolean;
   onOneOfChange?: (params: OneOfChangeParams) => void;
 };
-
-function getConstraintParts(type: string): string[] {
-  return type.split(/,\s*/).slice(1).filter(Boolean);
-}
 
 export function ObjectRenderer({
   property,
@@ -39,8 +37,7 @@ export function ObjectRenderer({
   }
 
   const expand = expandByDefault ?? isWithinExpansionLevel(level, schemasExpansionLevel, 1);
-  const constraintParts = level <= 1 ? getConstraintParts(property.type) : [];
-  const hasHeaderRow = constraintParts.length > 0;
+  const header = level <= 1 ? renderRootTypeHeader(property.type) : null;
 
   const entries = Object.entries(properties).filter(([, prop]) => {
     if (skipReadOnly && prop.accessMode === 'read-only') return false;
@@ -50,15 +47,24 @@ export function ObjectRenderer({
 
   return (
     <PropertyList>
-      {hasHeaderRow && (
-        <ConstraintsRow>
-          {constraintParts.map((constraint) => (
-            <ConstraintBadge key={constraint}>{constraint}</ConstraintBadge>
-          ))}
-        </ConstraintsRow>
-      )}
+      {header}
       {entries.map(([name, prop], index) => {
         const parentsName = level > 1 ? fieldParentsName : variantMarkersOnly(fieldParentsName);
+        if (prop.protoOneof !== undefined) {
+          return (
+            <ProtoOneofGroup
+              key={name}
+              property={prop}
+              level={level}
+              expandByDefault={expand}
+              isFirst={!header && index === 0}
+              fieldParentsName={parentsName}
+              skipReadOnly={skipReadOnly}
+              skipWriteOnly={skipWriteOnly}
+              onOneOfChange={onOneOfChange}
+            />
+          );
+        }
         return (
           <PropertyFieldRow
             key={name}
@@ -66,7 +72,7 @@ export function ObjectRenderer({
             property={prop}
             level={level}
             expandByDefault={expand}
-            isFirst={!hasHeaderRow && index === 0}
+            isFirst={!header && index === 0}
             fieldParentsName={parentsName}
             skipReadOnly={skipReadOnly}
             skipWriteOnly={skipWriteOnly}

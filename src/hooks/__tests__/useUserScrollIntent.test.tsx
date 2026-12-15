@@ -3,10 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 
 import { useUserScrollIntent } from '../useUserScrollIntent.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => {
-  const actual = (await importOriginal()) as Record<string, unknown>;
-  return { ...actual, IS_BROWSER: true };
-});
+vi.mock('@redocly/theme/core/utils/dom', () => ({ IS_BROWSER: true }));
 
 /** The first history entry: no key in `history.state`, `location.key` is `default`. */
 function renderIntent() {

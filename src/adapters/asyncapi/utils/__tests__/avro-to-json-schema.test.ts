@@ -221,7 +221,7 @@ describe('avroToJsonSchema', () => {
       fields: [
         {
           name: 'invalid',
-          type: 'unknown' as string,
+          type: 'unknown',
         },
       ],
     };

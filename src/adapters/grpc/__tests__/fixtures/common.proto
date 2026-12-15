@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package common;
+
+// Common timestamp message
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+// Common error message
+message Error {
+  int32 code = 1;
+  string message = 2;
+  string details = 3;
+}
+
+// Pagination request
+message PaginationRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+
+// Pagination response
+message PaginationResponse {
+  int32 total = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+// Common status codes
+enum StatusCode {
+  OK = 0;
+  ERROR = 1;
+  NOT_FOUND = 2;
+  UNAUTHORIZED = 3;
+}
+

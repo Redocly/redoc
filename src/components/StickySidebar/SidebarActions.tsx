@@ -2,13 +2,13 @@ import { useAtom } from 'jotai';
 import { styled } from 'styled-components';
 import { LayoutVariant } from '@redocly/config';
 
-import { DEFAULT_COLOR_MODES } from '@redocly/theme/core/constants';
+import { DEFAULT_COLOR_MODES } from '@redocly/theme/core/constants/common';
 
 import { Button } from '@redocly/theme/components/Button/Button';
 import { ColorModeIcon } from '@redocly/theme/components/ColorModeSwitcher/ColorModeIcon';
 import { SidebarActions as ThemeSidebarActions } from '@redocly/theme/components/SidebarActions/SidebarActions';
 import { Tooltip } from '@redocly/theme/components/Tooltip/Tooltip';
-import { breakpoints } from '@redocly/theme/core/openapi';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
 
 import { collapsedSidebarAtom, layoutAtom } from '../../jotai/app.js';
 import { colorModeAtom } from '../../jotai/color-mode.js';

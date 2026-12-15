@@ -85,6 +85,26 @@ describe('ServerDropdown', () => {
     expect(prodItem?.querySelector('[data-testid="panel-item-checkmark"]')).not.toBeNull();
   });
 
+  it('renders a given label in the trigger and still joins the path to each server', () => {
+    render(
+      <Provider store={createStore()}>
+        <ServerDropdown
+          servers={[{ url: 'grpcs://grpc.example.com:443', description: 'Production' }]}
+          method="unary"
+          path="/shop.v1.Orders/Place"
+          label={<span>Unary /shop.v1.Orders/Place</span>}
+        />
+      </Provider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unary /shop.v1.Orders/Place' }));
+
+    expect(screen.queryByText('unary')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('grpcs://grpc.example.com:443/shop.v1.Orders/Place'),
+    ).toBeInTheDocument();
+  });
+
   it('renders a static path when there are no servers', () => {
     renderDropdown([]);
 

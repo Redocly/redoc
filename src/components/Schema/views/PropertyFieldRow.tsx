@@ -213,6 +213,7 @@ export function PropertyFieldRow({
         <SchemaEnumValues
           label={getSchemaEnumRowLabel(property.type, enumArray.length)}
           values={enumArray}
+          protoNames={property.protoType !== undefined}
         />
       ) : null}
 

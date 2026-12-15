@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@redocly/theme/core/openapi', () => ({
+vi.mock('@redocly/theme/core/utils/text-trimmer', () => ({
   trimText: (text: string, max: number) => (text.length > max ? text.slice(0, max) : text),
 }));
 

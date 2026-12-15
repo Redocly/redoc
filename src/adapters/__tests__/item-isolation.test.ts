@@ -482,15 +482,20 @@ describe('OpenAPI: a malformed security requirement list', () => {
     expect(codeSample?.security).toEqual([
       {
         schemes: [
-          expect.objectContaining({ id: 'api', type: 'apiKey', name: 'X-Key', in: 'header' }),
+          expect.objectContaining({
+            id: 'api',
+            type: 'apiKey',
+            name: 'X-Key',
+            in: 'header',
+            scopes: ['read'],
+          }),
         ],
-        scopes: ['read'],
       },
     ]);
     expect(store.buildErrors).toBeUndefined();
   });
 
-  it('builds no security for an empty list, and keeps an optional requirement', async () => {
+  it('builds no security for an empty list, and no requirement for an empty one', async () => {
     const none = await load(specWithSecurity([]));
     const optional = await load(specWithSecurity([{}, { api: [] }]));
 
@@ -503,8 +508,9 @@ describe('OpenAPI: a malformed security requirement list', () => {
       'http',
     );
     expect(codeSample?.security).toEqual([
-      { schemes: [expect.objectContaining({ id: 'api' })], scopes: [] },
+      { schemes: [expect.objectContaining({ id: 'api', scopes: [] })] },
     ]);
+    expect(codeSample).not.toHaveProperty('securityGroups');
   });
 });
 

@@ -4,6 +4,7 @@ import type { PanelNodeProps } from '../PanelNodeProps.js';
 import type { ExampleKind, KindRenderer } from './types.js';
 
 import { CallbackPayloadItem } from './CallbackPayloadItem.js';
+import { GrpcRequestItem } from './GrpcRequestItem.js';
 import { CodeSampleItem } from './CodeSampleItem.js';
 import { GraphQLQueryItem } from './GraphQLQueryItem.js';
 import { GraphQLResponseItem } from './GraphQLResponseItem.js';
@@ -19,6 +20,7 @@ const EXAMPLE_KIND_MAPPER: Record<ExampleKind, KindRenderer> = {
   'graphql-query': GraphQLQueryItem as KindRenderer,
   'graphql-response': GraphQLResponseItem as KindRenderer,
   'graphql-type-sample': GraphQLTypeSampleItem as KindRenderer,
+  'grpc-request': GrpcRequestItem as KindRenderer,
 };
 
 export function ExamplesPanelItem({ node }: PanelNodeProps): ReactElement {

@@ -8,6 +8,7 @@ import type {
 
 import { JsonSchemaDialectId, jsonSchemaDialect } from './dialects/jsonSchema.js';
 import { GraphqlSchemaDialectId } from './dialects/graphqlSchema.js';
+import { ProtobufDialectId, protobufDialect } from './dialects/protobuf.js';
 
 const processedRootCache = new WeakMap<SchemaNode, Map<string, PropertyType>>();
 
@@ -23,6 +24,9 @@ export function schemaProcessor(
   switch (dialectId) {
     case JsonSchemaDialectId:
       dialect = jsonSchemaDialect;
+      break;
+    case ProtobufDialectId:
+      dialect = protobufDialect;
       break;
     // graphql-schema dialect is not implemented
     case GraphqlSchemaDialectId:

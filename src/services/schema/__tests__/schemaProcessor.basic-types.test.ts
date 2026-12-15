@@ -39,6 +39,19 @@ describe('schemaProcessor basic types', () => {
     expect(array.type).toBe('array of any');
   });
 
+  it.each([
+    ['an object', { type: 'object', properties: null }, { type: 'object' }],
+    [
+      'array items',
+      { type: 'array', items: { type: 'object', properties: null } },
+      { type: 'array', items: { type: 'object' } },
+    ],
+  ])('treats a YAML null properties of %s as absent', (_name, withNull, withoutProperties) => {
+    expect(schemaProcessor(withNull as never, emptyDoc)).toEqual(
+      schemaProcessor(withoutProperties, emptyDoc),
+    );
+  });
+
   it('should process a simple string property', () => {
     const result = schemaProcessor({ type: 'string' }, emptyDoc);
     expect(result.type).toBe('string');

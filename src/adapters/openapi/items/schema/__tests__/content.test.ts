@@ -15,18 +15,16 @@ import { markdocParser } from '../../../../../components/markdoc/markdocParser.j
 const options = { ...normalizeOptions({}), markdownParser: markdocParser };
 
 function findHeader(content: ApiItemContent): HeaderNode | undefined {
-  const container = content.children.find((n) => n.nodeType === nodeTypes.CONTAINER) as
-    | ContainerNode
-    | undefined;
-  return container?.children.find((n) => n.nodeType === nodeTypes.HEADER) as HeaderNode | undefined;
+  const container = content.children.find<ContainerNode>((n) => n.nodeType === nodeTypes.CONTAINER);
+  return container?.children.find((n) => n.nodeType === nodeTypes.HEADER);
 }
 
 function findSchemaDefinitionMarkdoc(content: ApiItemContent): MarkdocNode | undefined {
   return content.children.find((n) => {
     if (n.nodeType !== nodeTypes.MARKDOC) return false;
-    const nodes = Array.isArray((n as MarkdocNode).content)
-      ? ((n as MarkdocNode).content as { tag?: string }[])
-      : [(n as MarkdocNode).content as { tag?: string }];
+    const nodes = Array.isArray(n.content)
+      ? (n.content as { tag?: string }[])
+      : [n.content as { tag?: string }];
     return nodes.some((node) => node.tag === 'schemaDefinition');
   }) as MarkdocNode | undefined;
 }

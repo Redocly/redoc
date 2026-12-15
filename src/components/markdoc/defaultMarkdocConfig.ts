@@ -5,7 +5,7 @@ import type { MarkdocTagSchema } from '@redocly/theme/markdoc/tags/types';
 
 import { html } from '@redocly/theme/markdoc/tags/html';
 import { visibility } from '@redocly/theme/markdoc/tags/visibility';
-import { MARKDOWN_CLASS_NAME } from '@redocly/theme/core/constants';
+import { MARKDOWN_CLASS_NAME } from '@redocly/theme/core/constants/markdown';
 
 import { slugifyHeading } from '../../utils/string.js';
 import {
@@ -53,6 +53,19 @@ function injectThLabels(children: RenderableTreeNode[]): RenderableTreeNode[] {
     return new markdoc.Tag(child.name, child.attributes, injectThLabels(child.children));
   });
 }
+
+export const fenceNode: Schema = {
+  ...markdoc.nodes.fence,
+  transform(node: Node) {
+    const { content, language } = node.attributes;
+
+    return new markdoc.Tag(
+      'CodeBlock',
+      { source: content, lang: language, header: { controls: { copy: {} } } },
+      [],
+    );
+  },
+};
 
 export const apiDocsMarkdocNodes: Record<string, Schema> = {
   // The theme's markdown table styles target `table.md` inside an `.md-table-wrapper` scroll

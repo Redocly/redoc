@@ -29,6 +29,4 @@ export function getBadges(
       ? [{ name: args.length === 1 ? args[0].name : '(...args)' }]
       : undefined;
   }
-
-  return;
 }

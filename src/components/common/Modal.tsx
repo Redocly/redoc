@@ -6,7 +6,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { Button } from '@redocly/theme/components/Button/Button';
 import { Typography } from '@redocly/theme/components/Typography/Typography';
 import { CloseIcon } from '@redocly/theme/icons/CloseIcon/CloseIcon';
-import { useFocusTrap, useModalScrollLock } from '@redocly/theme/core/openapi';
+import { useFocusTrap } from '@redocly/theme/core/hooks/use-focus-trap';
+import { useModalScrollLock } from '@redocly/theme/core/hooks/use-modal-scroll-lock';
 
 import { useModalDismiss } from '../../hooks/useModalDismiss.js';
 import { IS_BROWSER } from '../../utils/environments.js';

@@ -499,8 +499,6 @@ export type OperationInfo = {
 
 export type MarkdownHeading = {
   id: string;
-  /** The id this heading had before it was renamed; absent when unchanged or when another heading in the document has that id. */
-  previousId?: string;
   name: string;
   level: number;
   items: MarkdownHeading[];
@@ -535,11 +533,14 @@ export type OpenApiResolver = {
    * object; a broken ref, or a ref to a target that is not an object, is returned as written.
    */
   schema(value: unknown): Record<string, unknown> | undefined;
-  /** The parameter with its `$ref` resolved, `$ref` siblings overriding the target, and hidden schemas replaced at any depth. */
+  /** The parameter with its `$ref` resolved, `$ref` siblings overriding the target except the RBAC marker, which nests with the target's, and hidden schemas replaced at any depth. */
   parameter(value: Record<string, unknown>): Record<string, unknown>;
 };
 
-export type OpenApiStoreContext = StoreContext & { resolver: OpenApiResolver };
+export type OpenApiStoreContext = StoreContext & {
+  resolver: OpenApiResolver;
+  componentExampleOf: WeakMap<object, string>;
+};
 
 export type Language = {
   key: string;

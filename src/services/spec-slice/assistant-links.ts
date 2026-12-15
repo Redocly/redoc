@@ -10,6 +10,7 @@ export const MAX_ASSISTANT_URL_LENGTH = 8000;
 const INLINE_PROMPT_PREFIXES: Record<SliceContentKind, string> = {
   yaml: 'Read the yaml and answer questions based on the content.\n\n',
   graphql: 'Read the GraphQL SDL and answer questions based on the content.\n\n',
+  proto: 'Read the Protocol Buffers definition and answer questions based on the content.\n\n',
 };
 
 export function buildInlinePromptLink(
@@ -43,6 +44,10 @@ export function describeSliceScope(scope: SpecSliceScope): string | undefined {
       return `the \`@${scope.name}\` directive`;
     case 'graphql-group':
       return scope.label ? `the "${scope.label}" section` : undefined;
+    case 'grpc-method':
+      return `the \`/${scope.service}/${scope.method}\` method`;
+    case 'grpc-type':
+      return `the \`${scope.name}\` type`;
     default:
       return undefined;
   }

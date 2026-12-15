@@ -152,7 +152,7 @@ describe('buildGroupContent', () => {
     );
 
     // The deprecated operation must sink to the bottom, matching the nav order.
-    expect(operationsGroup?.items.map((item) => item.deprecated)).toEqual([false, true]);
+    expect(operationsGroup?.items.map((item) => item.deprecated)).toEqual([undefined, true]);
   });
 
   it('hoists a pure schemaDefinition description out of the container as a sibling', () => {

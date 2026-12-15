@@ -22,8 +22,7 @@ import { CallbackPayloadItem } from '../CallbackPayloadItem.js';
 import { CodeSampleItem } from '../CodeSampleItem.js';
 import { ResponseExampleItem } from '../ResponseExampleItem.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({
   useThemeHooks: () => createThemeHooksStub(),
 }));
 

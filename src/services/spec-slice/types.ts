@@ -1,3 +1,5 @@
+import type { GrpcCallKind } from '../../types/proto.js';
+
 export type GraphqlOperationType = 'query' | 'mutation' | 'subscription';
 
 export type GraphqlItemScope =
@@ -18,6 +20,8 @@ export type SpecSliceScope =
   | { kind: 'channel'; channelId: string }
   | { kind: 'async-operation'; operationId: string }
   | GraphqlItemScope
+  | { kind: 'grpc-method'; service: string; method: string; callKind: GrpcCallKind }
+  | { kind: 'grpc-type'; name: string }
   | { kind: 'graphql-group'; label?: string; members: GraphqlItemScope[] };
 
-export type SliceContentKind = 'yaml' | 'graphql';
+export type SliceContentKind = 'yaml' | 'proto' | 'graphql';

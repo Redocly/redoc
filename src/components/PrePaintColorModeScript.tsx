@@ -1,4 +1,4 @@
-import { DEFAULT_COLOR_MODES } from '@redocly/theme/core/constants';
+import { DEFAULT_COLOR_MODES } from '@redocly/theme/core/constants/common';
 
 import { COLOR_MODE_STORAGE_KEY } from '../jotai/app.js';
 import { COLOR_MODE_ATTRIBUTES, REDOC_ROOT_CLASS } from '../jotai/color-mode.js';

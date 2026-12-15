@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 
 import type { SearchItemData } from '../../../services/search/types.js';
 
-import { SearchSessionContext } from '@redocly/theme/core/openapi';
+import { SearchSessionContext } from '@redocly/theme/core/contexts/SearchContext';
 
 import { TelemetryContext } from '../../../contexts/telemetry.js';
 import { SearchDialog } from '../SearchDialog.js';

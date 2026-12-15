@@ -3,25 +3,41 @@ import {
   BaseResolver,
   bundle,
   detectSpec,
+  readFileFromUrl,
+  Source,
   YamlParseError,
   type Document,
-  type Source,
 } from '@redocly/openapi-core';
 
 import type { RedocConfig } from '@redocly/config';
 import type { OpenAPIDefinition, ParsedDocument } from '../types/openapi.js';
 
-import { IS_BROWSER } from '@redocly/theme/core/openapi';
+import { IS_BROWSER } from '@redocly/theme/core/utils/dom';
 
 import { bundleChangesNothing } from './bundleChangesNothing.js';
-import { fetchDefinition } from './definitionRequest.js';
+import { fetchDefinition, resolveDefinitionRef } from './definitionRequest.js';
 import { DefinitionLoadError, errorMessage } from './definitionLoadError.js';
 import { reportError } from '../telemetry/reportError.js';
 
 const JSON_START_PATTERN = /^\s*[[{]/;
 
-/** Parses a root document that starts like JSON with `JSON.parse`, the rest with the YAML parser. */
+/**
+ * Parses a root document that starts like JSON with `JSON.parse`, the rest with the YAML parser.
+ * In the browser, every reference is a URL and every document is read with the configured fetch.
+ */
 class DefinitionResolver extends BaseResolver {
+  resolveExternalRef(base: string | null, ref: string): string {
+    return IS_BROWSER && base
+      ? resolveDefinitionRef(base, ref)
+      : super.resolveExternalRef(base, ref);
+  }
+
+  async loadExternalRef(absoluteRef: string): Promise<Source> {
+    if (!IS_BROWSER) return super.loadExternalRef(absoluteRef);
+    const { body, mimeType } = await readFileFromUrl(absoluteRef, this.config.http);
+    return new Source(absoluteRef, body, mimeType);
+  }
+
   parseDocument(source: Source, isRoot = false): Document {
     if (isRoot && JSON_START_PATTERN.test(source.body)) {
       try {

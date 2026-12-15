@@ -11,7 +11,6 @@ import type {
 import type {
   NormalizedCallback,
   NormalizedCallbackOperation,
-  OpenAPIExample,
   OpenAPIHeader,
   OpenAPIRequestBody,
   OpenAPIResponse,
@@ -19,6 +18,7 @@ import type {
   OperationInfo,
 } from '../../../../types/openapi.js';
 import type { ExampleType } from '../../../../types/schema.js';
+import type { ApiDocsOptions } from '../../../../types/options.js';
 import {
   type Referenced,
   contentType,
@@ -36,7 +36,14 @@ import {
 import { type ParseMarkdownOptions, parseMarkdown } from '../../../utils/parseMarkdown.js';
 import type { CodeSampleSource } from '../../../../services/code-samples/index.js';
 
-import { isRbacKey, rbacFrom, readRbacScope, rbacProp } from '../../../rbac.js';
+import {
+  isRbacKey,
+  nestedRbacScope,
+  rbacFrom,
+  readRbacScope,
+  rbacProp,
+  type RbacScope,
+} from '../../../rbac.js';
 
 import {
   pickRenderableDescription,
@@ -45,13 +52,15 @@ import {
   resolveRef,
   withErrorHandling,
 } from '../../../helpers.js';
-import { isStatusCode } from '../../../../utils/status-code.js';
+import { sortedStatusCodes } from '../../../../utils/status-code.js';
 import { usesItemSchema } from '../../../../utils/media-type.js';
 import { normalizeBadges } from '../../../../utils/normalize-badges.js';
 import { getExtensionsForDisplay } from '../../../../utils/extract-extensions.js';
+import { isRecord } from '../../../../utils/is-record.js';
 import { openApiContext } from '../../buildContext.js';
 import { buildCodeSampleSource } from '../../build-code-sample-source.js';
 import { registerMediaTypeContent } from '../../register-media-type-content.js';
+import { namedOpenApiExamples } from '../../named-examples.js';
 import { pickPositionalEncoding, pickStoredFormEncoding } from '../../utils/form-encoding.js';
 import { securityRequirements } from '../../utils/security.js';
 import { definitionCodeSamples, getOperationLabel, serversWithUrl } from '../../utils/operation.js';
@@ -86,7 +95,33 @@ export function createCallbackIdFactory(): (name: string, httpVerb: string) => s
   };
 }
 
-function _buildItemContent(operationInfo: OperationInfo, pageSlug: string): ApiItemContent {
+/** The extensions shown for `node`; the `description` of an object extension, or each item of an all-string list, is parsed as Markdown. */
+function displayExtensions(
+  node: Record<string, unknown>,
+  options: ParseMarkdownOptions & Pick<ApiDocsOptions, 'showExtensions'>,
+): Record<string, unknown> {
+  const extensions = getExtensionsForDisplay(node, options.showExtensions);
+  for (const [key, value] of Object.entries(extensions)) {
+    if (!isRecord(value) || value.description === undefined) continue;
+    const parse = (source: unknown) =>
+      typeof source === 'string' ? parseMarkdown(source, options) : source;
+    const { description } = value;
+    if (Array.isArray(description) && !description.every((item) => typeof item === 'string')) {
+      continue;
+    }
+    extensions[key] = {
+      ...value,
+      description: Array.isArray(description) ? description.map(parse) : parse(description),
+    };
+  }
+  return extensions;
+}
+
+function _buildItemContent(
+  operationInfo: OperationInfo,
+  pageSlug: string,
+  parentRbac?: RbacScope,
+): ApiItemContent {
   const { options, storeCtx, basePath } = openApiContext.get();
   const operationName = getOperationLabel(operationInfo);
   const children: ContentNode[] = [];
@@ -104,7 +139,7 @@ function _buildItemContent(operationInfo: OperationInfo, pageSlug: string): ApiI
     },
   ];
 
-  const operationExtensions = getExtensionsForDisplay(operationInfo, options.showExtensions);
+  const operationExtensions = displayExtensions(operationInfo, options);
   if (Object.keys(operationExtensions).length > 0) {
     headerChildren.push({
       nodeType: nodeTypes.EXTENSIONS,
@@ -150,9 +185,8 @@ function _buildItemContent(operationInfo: OperationInfo, pageSlug: string): ApiI
     operationInfo,
     isWebhook,
     operationId || undefined,
+    parentRbac,
   );
-  const bodySchemaId = bodyNode?.schemaId;
-  const bodyMediaTypes = bodyNode?.mediaTypes;
   const bodyMediaTypeSchemas = bodyNode?.mediaTypeSchemas;
 
   const bodyRbac = readRbacScope(bodyNode);
@@ -166,11 +200,8 @@ function _buildItemContent(operationInfo: OperationInfo, pageSlug: string): ApiI
           definitionSamples: definitionSamples?.length ? definitionSamples : undefined,
           isWebhook,
           servers: ownServers,
-          schemaId: bodySchemaId,
-          exampleIds: bodyNode?.exampleIds,
-          mediaTypes: bodyMediaTypes,
           mediaTypeSchemas: bodyMediaTypeSchemas,
-          examples: bodyNode?.exampleIds?.map(() => ({})) ?? [],
+          examples: [],
         },
       ],
       ...rbacProp(bodyRbac),
@@ -253,16 +284,13 @@ function _buildItemContent(operationInfo: OperationInfo, pageSlug: string): ApiI
   if (operationInfo.responses) {
     const responsesNode = buildResponsesSection(operationInfo, options, operationId, isWebhook);
     if (responsesNode) {
-      const hasAnyResponseSample = responsesNode.responses?.some(
-        (response) => response.schemaId || (response.exampleIds?.length ?? 0) > 0,
+      const hasAnyResponseSample = responsesNode.responses?.some((response) =>
+        firstMediaTypeHasSample(response.mediaTypeContent),
       );
       const responseCodes = responsesNode?.responses?.map((response) => {
         const rbac = readRbacScope(response);
         return {
           code: response.code,
-          schemaId: response.schemaId,
-          exampleIds: response.exampleIds,
-          mediaTypes: response.mediaTypes,
           mediaTypeContent: response.mediaTypeContent,
           ...rbacProp(rbac),
         };
@@ -313,7 +341,7 @@ function _buildItemContent(operationInfo: OperationInfo, pageSlug: string): ApiI
 
   const hasBodyExamples = requestChildren.some((child) => {
     const item = child as ItemContentNode;
-    return item.variant === 'body' && ((item.exampleIds?.length ?? 0) > 0 || !!item.schemaId);
+    return item.variant === 'body' && firstMediaTypeHasSample(item.mediaTypeSchemas);
   });
   const hasSamples = hasBodyExamples || (definitionSamples?.length ?? 0) > 0;
 
@@ -332,6 +360,11 @@ function _buildItemContent(operationInfo: OperationInfo, pageSlug: string): ApiI
 }
 
 export const buildItemContent = withErrorHandling(getOperationLabel, _buildItemContent);
+
+function firstMediaTypeHasSample(content: Record<string, MediaTypeContent> | undefined): boolean {
+  const first = content ? Object.values(content)[0] : undefined;
+  return !!first?.schemaId || (first?.exampleIds?.length ?? 0) > 0;
+}
 
 function buildCallbackSections(operationInfo: OperationInfo, operationId: string): ContentNode[] {
   const sections: ContentNode[] = [
@@ -405,7 +438,7 @@ function buildCallbackOperationSection(
   }
 
   const cbExternalDocs = callback.externalDocs as { url: string; description?: string } | undefined;
-  const cbExtensions = getExtensionsForDisplay(callback, options.showExtensions);
+  const cbExtensions = displayExtensions(callback, options);
 
   let cbDescription;
   if (callback.description) {
@@ -441,7 +474,7 @@ function buildCallbackOperationSection(
   ) as ItemContentNode | undefined;
   const opPanels = buildCallbackPayloadPanels(callback, cbOpInfo, callbackId, cbBodyNode);
 
-  const cbRbac = readRbacScope(cb);
+  const cbRbac = nestedRbacScope(readRbacScope(cb), readRbacScope(callback));
   return {
     nodeType: nodeTypes.CONTAINER,
     children: [
@@ -466,9 +499,8 @@ function buildCallbackPayloadPanels(
   const opPanels: PanelNode[] = [];
   if (!callback.requestBody || !('content' in callback.requestBody)) return opPanels;
 
-  const cbMediaTypes = cbBodyNode?.mediaTypes ?? [];
   const cbMediaTypeSchemas = cbBodyNode?.mediaTypeSchemas ?? {};
-  if (cbMediaTypes.length === 0) return opPanels;
+  if (Object.keys(cbMediaTypeSchemas).length === 0) return opPanels;
 
   const cbHasExamples = Object.values(cbMediaTypeSchemas).some(
     (entry) => entry.schemaId || entry.exampleIds,
@@ -503,9 +535,7 @@ function buildCallbackPayloadPanels(
         httpVerb: cbOpInfo.httpVerb,
         servers: cbServers.length ? cbServers : undefined,
         definitionSamples: cbDefSamples,
-        mediaTypes: cbMediaTypes.length > 0 ? cbMediaTypes : undefined,
-        mediaTypeSchemas:
-          Object.keys(cbMediaTypeSchemas).length > 0 ? cbMediaTypeSchemas : undefined,
+        mediaTypeSchemas: cbMediaTypeSchemas,
         examples: [],
       },
     ],
@@ -581,11 +611,13 @@ function toParameterData(params: Array<Record<string, unknown>>): ParameterData[
     const rawSchema = param.schema;
     let data: Record<string, unknown> = {};
     let firstMime: string | undefined;
+    let mediaScope: RbacScope | undefined;
     if (rawSchema && typeof rawSchema === 'object') {
       data = rawSchema as Record<string, unknown>;
     } else if (param.content && typeof param.content === 'object') {
       const contentMap = resolveContent(doc, param) ?? {};
       firstMime = Object.keys(contentMap)[0];
+      mediaScope = firstMime ? readRbacScope(contentMap[firstMime]) : undefined;
       const inner = firstMime ? contentMap[firstMime]?.schema : undefined;
       if (inner && typeof inner === 'object') {
         data = inner;
@@ -598,7 +630,7 @@ function toParameterData(params: Array<Record<string, unknown>>): ParameterData[
     const badges =
       normalizeBadges(param['x-badges']) ??
       normalizeBadges((data as { 'x-badges'?: unknown })['x-badges']);
-    const extensions = getExtensionsForDisplay(param, options.showExtensions);
+    const extensions = displayExtensions(param, options);
     return {
       name: String(param.name ?? ''),
       in: typeof param.in === 'string' ? param.in : undefined,
@@ -610,10 +642,10 @@ function toParameterData(params: Array<Record<string, unknown>>): ParameterData[
       required: param.required === true ? true : undefined,
       deprecated: param.deprecated === true ? true : undefined,
       example: param.example,
-      examples: resolveOpenApiExamplesMap(param.examples, doc),
+      examples: resolveOpenApiExamplesMap(param.examples, doc, storeCtx.componentExampleOf),
       ...(badges?.length ? { badges } : {}),
       ...(Object.keys(extensions).length ? { extensions } : {}),
-      ...rbacProp(readRbacScope(param)),
+      ...rbacProp(nestedRbacScope(readRbacScope(param), mediaScope)),
     };
   });
 }
@@ -621,16 +653,13 @@ function toParameterData(params: Array<Record<string, unknown>>): ParameterData[
 function resolveOpenApiExamplesMap(
   rawExamples: unknown,
   doc: Record<string, unknown>,
+  componentExampleOf?: WeakMap<object, string>,
 ): Record<string, ExampleType> | undefined {
-  if (!rawExamples || typeof rawExamples !== 'object') return undefined;
-
   const result: Record<string, ExampleType> = {};
-  for (const [name, rawExample] of Object.entries(rawExamples as Record<string, unknown>)) {
-    if (!rawExample || typeof rawExample !== 'object') continue;
-    const example = (resolveRef(doc, rawExample) ?? rawExample) as OpenAPIExample;
+  for (const { name, example, rbac, componentId } of namedOpenApiExamples(rawExamples, doc)) {
     if (!hasOpenApiExampleValue(example)) continue;
     const value = resolveOpenApiExampleValue(example);
-    result[name] = {
+    const entry: ExampleType = {
       ...(typeof example.summary === 'string' && { summary: example.summary }),
       ...(example.description !== undefined && {
         description: pickRenderableDescription(example.description),
@@ -638,7 +667,10 @@ function resolveOpenApiExamplesMap(
       ...(value !== undefined && {
         value: typeof value === 'string' ? value : JSON.stringify(value),
       }),
+      ...rbacProp(rbac),
     };
+    if (componentExampleOf && componentId) componentExampleOf.set(entry, componentId);
+    result[name] = entry;
   }
   return Object.keys(result).length > 0 ? result : undefined;
 }
@@ -714,7 +746,6 @@ function buildRequestChildren(operationInfo: OperationInfo, isEvent?: boolean): 
       }
 
       const firstMediaType = mediaTypes[0];
-      const firstEntry = firstMediaType ? mediaTypeSchemas[firstMediaType] : undefined;
       const description = parseMarkdown(
         param.description as string | Node | Node[] | undefined,
         options,
@@ -725,13 +756,15 @@ function buildRequestChildren(operationInfo: OperationInfo, isEvent?: boolean): 
         variant: 'querystring-body',
         label: String(param.name ?? ''),
         required: param.required === true ? true : undefined,
-        mediaTypes: mediaTypes.length > 0 ? mediaTypes : undefined,
         mediaTypeSchemas: Object.keys(mediaTypeSchemas).length > 0 ? mediaTypeSchemas : undefined,
-        schemaId: firstEntry?.schemaId,
-        exampleIds: firstEntry?.exampleIds,
         pointer: operationInfo.pointer + '/parameters',
         ...(description !== undefined ? { description } : {}),
-        ...rbacProp(readRbacScope(param)),
+        ...rbacProp(
+          nestedRbacScope(
+            readRbacScope(param),
+            firstMediaType ? readRbacScope(contentMap[firstMediaType]) : undefined,
+          ),
+        ),
       });
     }
 
@@ -762,15 +795,12 @@ function buildRequestChildren(operationInfo: OperationInfo, isEvent?: boolean): 
     const requestBody: OpenAPIRequestBody =
       resolveRef<OpenAPIRequestBody>(doc, operationInfo.requestBody) ?? {};
     const bodyContent = resolveContent(doc, requestBody);
-    const mediaTypes = bodyContent ? Object.keys(bodyContent) : undefined;
 
-    let schemaId: string | undefined;
-    let exampleIds: string[] | undefined;
     let mediaTypeSchemas: Record<string, MediaTypeContent> | undefined;
 
-    if (bodyContent && mediaTypes) {
+    if (bodyContent) {
       mediaTypeSchemas = {};
-      for (const mediaType of mediaTypes) {
+      for (const mediaType of Object.keys(bodyContent)) {
         const entry = bodyContent[mediaType];
         if (!entry) continue;
         const encoding = pickStoredFormEncoding(mediaType, entry, doc);
@@ -785,16 +815,14 @@ function buildRequestChildren(operationInfo: OperationInfo, isEvent?: boolean): 
           ...(usesItemSchema(entry) && { isItemSchema: true }),
         };
       }
-
-      const firstMediaType = mediaTypes[0];
-      const firstEntry = firstMediaType ? mediaTypeSchemas[firstMediaType] : undefined;
-      schemaId = firstEntry?.schemaId;
-      exampleIds = firstEntry?.exampleIds;
     }
 
     const bodyDescription = parseMarkdown(requestBody.description, options);
 
-    const bodyRbac = readRbacScope(operationInfo.requestBody) ?? readRbacScope(requestBody);
+    const bodyRbac = nestedRbacScope(
+      readRbacScope(operationInfo.requestBody),
+      readRbacScope(requestBody),
+    );
 
     children.push({
       nodeType: nodeTypes.ITEM,
@@ -803,10 +831,7 @@ function buildRequestChildren(operationInfo: OperationInfo, isEvent?: boolean): 
       labelTranslationKey: 'body',
       required: requestBody.required,
       ...(isEvent && { isEvent: true }),
-      mediaTypes,
       mediaTypeSchemas,
-      schemaId,
-      exampleIds,
       pointer: operationInfo.pointer + '/requestBody',
       ...(bodyDescription !== undefined ? { description: bodyDescription } : {}),
       ...rbacProp(bodyRbac),
@@ -828,18 +853,15 @@ function buildResponsesSection(
   const doc = storeCtx?.document ?? {};
   const encodesResponses = allowsResponseEncoding(doc.openapi);
   const responses = operationInfo.responses as Record<string, unknown>;
-  const responseEntries = Object.entries(responses).filter(([code]) => isStatusCode(code));
-  const responsesList = responseEntries.map(([code, rawResponse]) => {
+  const responsesList = sortedStatusCodes(responses).map((code) => {
+    const rawResponse = responses[code];
     const response =
       resolveRef<OpenAPIResponse>(doc, rawResponse as Referenced<OpenAPIResponse>) ??
       (rawResponse as OpenAPIResponse);
     const responseRbac = readRbacScope(rawResponse) ?? readRbacScope(response);
     const responseContent = resolveContent(doc, response);
     const allMediaTypes = responseContent ? Object.keys(responseContent) : [];
-    const firstMediaType = allMediaTypes[0];
 
-    let schemaId: string | undefined;
-    let exampleIds: string[] | undefined;
     let headerSchemaId: string | undefined;
     let mediaTypeContent: Record<string, MediaTypeContent> | undefined;
 
@@ -862,10 +884,6 @@ function buildResponsesSection(
           ...(usesItemSchema(entry) && { isItemSchema: true }),
         };
       }
-
-      const firstMediaTypeContent = firstMediaType ? mediaTypeContent[firstMediaType] : undefined;
-      schemaId = firstMediaTypeContent?.schemaId;
-      exampleIds = firstMediaTypeContent?.exampleIds;
     }
 
     const responseHeadersSchema = buildResponseHeadersSchema(response.headers, doc);
@@ -902,11 +920,7 @@ function buildResponsesSection(
         code,
         summary,
         description,
-        mediaType: firstMediaType,
-        mediaTypes: allMediaTypes.length > 0 ? allMediaTypes : undefined,
         mediaTypeContent,
-        schemaId,
-        exampleIds,
         headers: response.headers,
         headerSchemaId,
       },
@@ -959,10 +973,11 @@ function buildCodeSampleSourceFromContext(
   operationInfo: OperationInfo,
   isWebhook?: boolean,
   href?: string,
+  parentRbac?: RbacScope,
 ): CodeSampleSource {
   const { storeCtx } = openApiContext.get();
   if (!storeCtx) {
     throw new Error('OpenAPI store context is not initialized');
   }
-  return buildCodeSampleSource(operationInfo, storeCtx, isWebhook, href);
+  return buildCodeSampleSource(operationInfo, storeCtx, isWebhook, href, parentRbac);
 }

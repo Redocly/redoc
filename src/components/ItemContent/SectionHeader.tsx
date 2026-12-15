@@ -8,6 +8,7 @@ import { DeepLinkAnchor, deepLinkHoverReveal } from '../common/DeepLinkAnchor.js
 import { ExpandAllButton } from '../common/ExpandAllButton.js';
 import { useHeaderExpandableKeys, useHeaderHasRenderedCollapsibles } from '../Header/hooks.js';
 import { ItemIdContext, useCallbackScope } from '../../hooks/useDeepLinkSection.js';
+import { useHeadingTag } from '../../hooks/useHeadingTag.js';
 import { getDeepLinkId } from '../../utils/deep-link.js';
 import { specTypeAtom } from '../../jotai/store.js';
 import { apiSpecType } from '../../types/common.js';
@@ -24,13 +25,12 @@ export function SectionHeader({ label, deepLink, suffix }: SectionHeaderProps): 
   const callbackScope = useCallbackScope();
   const expandableKeys = useHeaderExpandableKeys(suffix);
   const hasRenderedCollapsibles = useHeaderHasRenderedCollapsibles(suffix);
+  const headingTag = useHeadingTag(specType === apiSpecType.GRAPHQL ? 4 : callbackScope ? 6 : 5);
 
   return (
     <SectionLabelWrapper id={getDeepLinkId(deepLink)}>
       {deepLink && <DeepLinkAnchor to={deepLink} label={`link to ${label}`} />}
-      <SectionLabel as={specType === apiSpecType.GRAPHQL ? 'h4' : callbackScope ? 'h6' : 'h5'}>
-        {label}
-      </SectionLabel>
+      <SectionLabel as={headingTag}>{label}</SectionLabel>
       {expandableKeys.length > 0 && hasRenderedCollapsibles && itemId && (
         <ExpandAllButton itemId={itemId} deepLinkKeys={expandableKeys} />
       )}

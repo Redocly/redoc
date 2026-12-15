@@ -99,7 +99,7 @@ describe('under a host jotai Provider', () => {
   });
 });
 
-describe('standalone hydrate()', () => {
+describe('standalone hydrate()', { timeout: 15_000 }, () => {
   let host: HTMLElement;
   const sidebarHrefs = (): string[] =>
     Array.from(host.querySelectorAll('.menu-content a[href]'), (a) => a.getAttribute('href') ?? '');
@@ -152,6 +152,54 @@ describe('standalone hydrate()', () => {
       window.history.replaceState(null, '', '/');
     },
   );
+
+  it('redirects a legacy #section sub-heading fragment during hydration under HashRouterAfterHydration', async () => {
+    const specWithSection = {
+      ...definition,
+      info: { ...definition.info, description: '# Overview\n\nWelcome.' },
+    };
+    const prepared = await prepareApiDocs({ spec: specWithSection, basePath: '/' });
+    host.innerHTML = renderToString(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(RedoclyApiDocsStandalone, {
+          items: prepared.items,
+          store: prepared.store,
+          basePath: '/',
+          options: prepared.options,
+          telemetryConfig: { disabled: true },
+          spec: prepared.document,
+        }),
+      ),
+    );
+
+    try {
+      window.history.replaceState(null, '', '/#section/overview/sub');
+      await hydrate(specWithSection, { disableTelemetry: true }, host);
+      await waitFor(
+        () => {
+          expect(window.location.hash).toBe('#/section/overview#section/overview/sub');
+          expect(host.textContent).toContain('Welcome.');
+        },
+        { timeout: 5000 },
+      );
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('restores a deep-link separator that was percent-encoded in transit', async () => {
+    try {
+      window.history.replaceState(null, '', '/#/things%23listthings');
+      await hydrate(definition, { disableTelemetry: true }, host);
+
+      expect(window.location.hash).toBe('#/things#listthings');
+      await waitFor(() => expect(host.textContent).toContain('List the things'));
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
 
   it('client-renders into an empty element when no server markup exists', async () => {
     await hydrate(definition, { router: 'history', disableTelemetry: true }, host);

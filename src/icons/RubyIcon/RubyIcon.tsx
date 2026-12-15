@@ -1,6 +1,6 @@
 import { styled } from 'styled-components';
 
-import { useUniqueSvgIds } from '@redocly/theme/core/openapi';
+import { useUniqueSvgIds } from '@redocly/theme/core/hooks/use-unique-svg-ids';
 
 const Icon = () => {
   const uid = useUniqueSvgIds();

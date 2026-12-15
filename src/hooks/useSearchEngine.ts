@@ -5,14 +5,6 @@ import type { SearchItemData } from '../services/search/types.js';
 
 import { initializeSearch } from '../services/search/init.js';
 
-function whenIdle(task: () => void): () => void {
-  if (typeof window === 'undefined' || typeof window.requestIdleCallback !== 'function') {
-    return () => {};
-  }
-  const handle = window.requestIdleCallback(task);
-  return () => window.cancelIdleCallback(handle);
-}
-
 export function useSearchEngine(
   items: ApiItem[],
   store: ApiStore,
@@ -28,6 +20,7 @@ export function useSearchEngine(
   } | null>(null);
   const [isReady, setIsReady] = useState(false);
   const startRef = useRef<(() => void) | null>(null);
+  const requestedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,22 +41,22 @@ export function useSearchEngine(
         .catch((error: Error) => {
           console.error('Failed to initialize search:', error);
           if (cancelled) return;
-          // Ready with an empty engine — the trigger stops showing "Loading".
+          // Ready with an empty engine, so the dialog stops waiting for results.
           setIsReady(true);
         });
     };
 
     startRef.current = start;
-    const cancelIdle = whenIdle(start);
+    if (requestedRef.current) start();
 
     return () => {
       cancelled = true;
       startRef.current = null;
-      cancelIdle();
     };
   }, [items, store, basePath, document]);
 
   const ensureIndex = useCallback(() => {
+    requestedRef.current = true;
     startRef.current?.();
   }, []);
 

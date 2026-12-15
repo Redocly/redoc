@@ -4,7 +4,6 @@ import { createStore, Provider } from 'jotai';
 import { MemoryRouter } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 
-import type { GlobalStoreAtom } from '../../../../jotai/store.js';
 import type { ApiDocsOptions } from '../../../../types/options.js';
 import type { ApiItem } from '../../../../types/store.js';
 
@@ -24,7 +23,7 @@ function renderLabel(
     items: ITEMS,
     store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
     options: { ...(options ?? {}) } as ApiDocsOptions,
-  } as GlobalStoreAtom);
+  });
 
   return render(
     <Provider store={jotaiStore}>

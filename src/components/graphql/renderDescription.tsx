@@ -1,4 +1,3 @@
-import type { Node } from '@redocly/markdoc';
 import type { ReactElement } from 'react';
 
 import { Markdown } from '../common/Markdown.js';
@@ -10,7 +9,7 @@ export function renderDescription(description: unknown): ReactElement | string |
     return isPlainText(description) ? description : <Markdown source={description} />;
   }
   if (Array.isArray(description) || typeof description === 'object') {
-    return <Markdown source={description as Node | Node[]} />;
+    return <Markdown source={description} />;
   }
   return String(description);
 }

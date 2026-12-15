@@ -14,9 +14,10 @@ import { markSectionRendered } from '../components/common/LazySection.js';
 import { NotFoundPage } from './NotFoundPage.js';
 import { TopLevelEntryView } from './TopLevelEntryView.js';
 import { buildTopLevelEntries, buildEagerSlugs, resolveRouteByPathname } from '../utils/routing.js';
+import { sectionHash } from '../utils/deepLinkHash.js';
 import { useApiDocsScroll } from '../hooks/useApiDocsScroll.js';
 import { useHashLinkRedirect } from '../hooks/useHashLinkRedirect.js';
-import { isNotFoundUrl } from '../utils/deep-link.js';
+import { isLegacyHashRouterFragment, isNotFoundUrl } from '../utils/deep-link.js';
 import { useIsHydrated } from '../hooks/useIsHydrated.js';
 
 type EntryPageProps = {
@@ -87,8 +88,18 @@ function EntryPageComponent({ basePath }: EntryPageProps): ReactElement | null {
   if (!activeRoute && routeIndex.allRoutes.length > 0) {
     // `useApiDocsScroll` redirects this URL after the commit. The server never sees the hash, so
     // the hydration render decides without it.
-    const hash = isHydrated ? location.hash : '';
-    if (!isNotFoundUrl(location.pathname, hash, basePath, routeIndex)) return null;
+    const hash = sectionHash(isHydrated ? location.hash : '');
+    if (
+      !isNotFoundUrl(
+        location.pathname,
+        hash,
+        basePath,
+        routeIndex,
+        isHydrated && isLegacyHashRouterFragment(location),
+      )
+    ) {
+      return null;
+    }
     return <NotFoundPage routingBasePath={basePath} />;
   }
 
@@ -106,7 +117,7 @@ function EntryPageComponent({ basePath }: EntryPageProps): ReactElement | null {
         const renderEntrySection = isHydrated || activeOpIndex === -1;
         return (
           <TopLevelEntryView
-            key={entry.sectionId}
+            key={entry.key}
             entry={entry}
             activePath={activePath}
             entryEager={eagerSlugs.has(entry.sectionId)}

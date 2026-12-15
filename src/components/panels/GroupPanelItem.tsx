@@ -8,7 +8,8 @@ import { apiSpecType } from '../../types/common.js';
 
 import { Button } from '@redocly/theme/components/Button/Button';
 import { Tooltip } from '@redocly/theme/components/Tooltip/Tooltip';
-import { withoutPathPrefix } from '@redocly/theme/core/utils';
+import { withoutPathPrefix } from '@redocly/theme/core/utils/urls';
+import { CallKindIcon } from '@redocly/theme/components/Tags/CallKindIcon';
 
 import { NavigationBadge, TextBadge } from '../common/Badge.js';
 import { useSpecTranslate } from '../../hooks/useTranslate.js';
@@ -36,7 +37,10 @@ const GroupOperationRow = memo(function GroupOperationRow({
       <TagItem to={item.href} variant="outlined" size="large">
         <span>
           {item.prefix && (
-            <StyledTextBadge color={item.prefix.color}>{item.prefix.name}</StyledTextBadge>
+            <StyledTextBadge color={item.prefix.color}>
+              {item.prefix.name}
+              <CallKindIcon callKind={item.prefix.color} />
+            </StyledTextBadge>
           )}
 
           <Path>{item.title}</Path>

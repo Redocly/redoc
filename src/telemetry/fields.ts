@@ -16,6 +16,8 @@ const PROTOCOL_FLAGS: Record<Exclude<Protocol, 'other'>, true> = {
   amqps: true,
   anypointmq: true,
   googlepubsub: true,
+  grpc: true,
+  grpcs: true,
   http: true,
   https: true,
   ibmmq: true,

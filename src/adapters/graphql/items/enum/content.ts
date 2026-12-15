@@ -34,7 +34,7 @@ export function buildEnumContent(
       schemaId: `types/${enumType.name}`,
       values: values.map((value) => ({
         name: value.name,
-        description: parseMarkdown(value.description, markdownOptions) ?? [],
+        description: parseMarkdown(value.description, markdownOptions),
         deprecated: !!value.deprecationReason,
       })),
     });

@@ -100,10 +100,7 @@ describe('schemaProcessor isExpandable', () => {
         },
       },
     };
-    const result = schemaProcessor(
-      { $ref: '#/components/schemas/Node' } as SchemaNode,
-      makeDocument(components),
-    );
+    const result = schemaProcessor({ $ref: '#/components/schemas/Node' }, makeDocument(components));
     expect(result.isExpandable).toBe(false);
   });
 
@@ -120,10 +117,7 @@ describe('schemaProcessor isExpandable', () => {
         },
       },
     };
-    const result = schemaProcessor(
-      { $ref: '#/components/schemas/Node' } as SchemaNode,
-      makeDocument(components),
-    );
+    const result = schemaProcessor({ $ref: '#/components/schemas/Node' }, makeDocument(components));
     expect(result.isExpandable).toBe(true);
   });
 
@@ -191,7 +185,7 @@ describe('schemaProcessor isExpandable', () => {
       Dog: { type: 'object', properties: { kind: { type: 'string' }, age: { type: 'integer' } } },
     };
     const result = schemaProcessor(
-      { $ref: '#/components/schemas/Animal' } as SchemaNode,
+      { $ref: '#/components/schemas/Animal' },
       makeDocument(components),
     );
     expect(result.isExpandable).toBe(true);
@@ -223,7 +217,7 @@ describe('schemaProcessor isExpandable', () => {
       patternProperties: {
         '^x-': { type: 'object', properties: { v: { type: 'string' } } },
       },
-    } as SchemaNode;
+    };
     expect(schemaProcessor(schema, doc).isExpandable).toBe(true);
   });
 
@@ -231,7 +225,7 @@ describe('schemaProcessor isExpandable', () => {
     const schema: SchemaNode = {
       type: 'object',
       patternProperties: { '^x-': { type: 'string' } },
-    } as SchemaNode;
+    };
     expect(schemaProcessor(schema, doc).isExpandable).toBe(false);
   });
 });

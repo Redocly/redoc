@@ -24,6 +24,27 @@ export function isRbacKey(_key: string): boolean {
   return false;
 }
 
+export function nestedRbacScope(
+  outer: RbacScope | undefined,
+  inner: RbacScope | undefined,
+): RbacScope | undefined {
+  return outer ?? inner;
+}
+
+export function admitsEveryReaderOf(
+  _marker: RbacScope | undefined,
+  _scope: RbacScope | undefined,
+): boolean {
+  return true;
+}
+
+export function operationRbacScope(
+  _operation: object,
+  _inherited?: RbacScope,
+): RbacScope | undefined {
+  return undefined;
+}
+
 export function splitRbacSection<T>(map: Record<string, T> | undefined): {
   sectionRbac: RbacScope | undefined;
   entries: [string, T][];

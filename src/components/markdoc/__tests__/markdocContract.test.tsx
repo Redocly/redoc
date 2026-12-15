@@ -14,8 +14,7 @@ import { buildMarkdocOptions } from '../buildMarkdocOptions.js';
 import { createMarkdocAdapter } from '../markdocAdapter.js';
 import { options, renderWithFixture } from '../../__tests__/harness.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({
   useThemeHooks: () => createThemeHooksStub(),
 }));
 

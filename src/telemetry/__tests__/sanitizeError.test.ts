@@ -25,6 +25,16 @@ describe('sanitizeErrorDetails', () => {
     expect(details.stack).not.toContain('example.com');
   });
 
+  it('strips .proto file names from the message', () => {
+    const { message } = sanitizeErrorDetails(
+      new Error(
+        'Import "not-there.proto" in "missing-import.proto" was not found ' +
+          '(looked for protos/not-there.proto, not-there.proto).',
+      ),
+    );
+    expect(message).toBe('Import "<path>" in "<path>" was not found (looked for <path>, <path>).');
+  });
+
   it('counts frames and caps lengths', () => {
     const stack = Array.from({ length: 300 }, (_, i) => `    at frame${i} (x)`).join('\n');
     const details = sanitizeErrorDetails(new Error('m'.repeat(500)), stack);
@@ -59,6 +69,12 @@ describe('sanitizeLoadFailureMessage', () => {
     ['Failed to load https://docs.example.com/v3/api-docs: 500', 'Failed to load <path> 500'],
   ])('keeps the error kind of %j and drops its content', (message, expected) => {
     expect(sanitizeLoadFailureMessage(message)).toBe(expected);
+  });
+
+  it('strips .proto file names', () => {
+    expect(sanitizeLoadFailureMessage("illegal token 'x' (bad2.proto, line 3)")).toBe(
+      'illegal token <text> (<path>, line 3)',
+    );
   });
 
   it('caps the length at 120 characters', () => {

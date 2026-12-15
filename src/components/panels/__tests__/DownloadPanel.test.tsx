@@ -26,6 +26,9 @@ vi.mock('@redocly/theme/icons/GraphqlIcon/GraphqlIcon', () => ({
 vi.mock('@redocly/theme/icons/FileIcon/FileIcon', () => ({
   FileIcon: () => <span data-testid="icon-file" />,
 }));
+vi.mock('@redocly/theme/icons/HexagonOutlineIcon/HexagonOutlineIcon', () => ({
+  HexagonOutlineIcon: () => <span data-testid="icon-proto" />,
+}));
 vi.mock('@redocly/theme/icons/CheckmarkIcon/CheckmarkIcon', () => ({ CheckmarkIcon: () => null }));
 
 afterEach(() => {
@@ -122,6 +125,17 @@ it('should show the graphql icon for .graphql and .gql files', () => {
     />,
   );
   expect(screen.getAllByTestId('icon-graphql')).toHaveLength(2);
+});
+
+it('shows the hexagon icon for .proto files', () => {
+  render(
+    <DownloadPanelItem
+      node={{
+        children: [{ kind: panelKind.DOWNLOAD, label: 'cafe.proto', url: '/cafe.proto' }],
+      }}
+    />,
+  );
+  expect(screen.getAllByTestId('icon-proto')).toHaveLength(1);
 });
 
 it('should fall back to the file icon for unknown extensions', () => {

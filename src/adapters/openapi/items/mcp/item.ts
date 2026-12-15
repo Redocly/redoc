@@ -50,7 +50,6 @@ export function addMcpItems({
       title: displayName,
       prefix: { name: mcpType, color: mcpType },
       link: normalizePath(toRelativePath(slug, basePath)),
-      deprecated: false,
     };
 
     groupItems?.[entity.collectionType]?.push(groupItem);

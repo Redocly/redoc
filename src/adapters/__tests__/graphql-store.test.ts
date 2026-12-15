@@ -437,7 +437,7 @@ describe('GraphQL store population', () => {
             contentSchemaIds.push(node.schemaId);
           }
           if ('children' in node && Array.isArray(node.children)) {
-            visitNodes(node.children as ContentNode[]);
+            visitNodes(node.children);
           }
         }
       };

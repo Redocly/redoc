@@ -7,8 +7,9 @@ import { createGlobalStyle, StyleSheetManager } from 'styled-components';
 
 import type { ReactElement } from 'react';
 
-import { darkMode, tokens } from '@redocly/theme/core/styles';
-import { DEFAULT_COLOR_MODES } from '@redocly/theme/core/constants';
+import { darkMode } from '@redocly/theme/core/styles/dark';
+import { tokens } from '@redocly/theme/core/styles/global';
+import { DEFAULT_COLOR_MODES } from '@redocly/theme/core/constants/common';
 
 import { REDOC_ROOT_CLASS } from '../jotai/color-mode.js';
 
@@ -111,6 +112,7 @@ const ScopedStyle = createGlobalStyle`
     font-family: revert;
     font-size: revert;
     color: revert;
+    font-variant-ligatures: none;
   }
 
   :where(${ROOT}) :is(img, svg, video, canvas, iframe) {

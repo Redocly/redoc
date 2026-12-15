@@ -1,13 +1,15 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import type { Location } from 'react-router';
 
 import type { RouteIndex, RouteItem } from '../utils/routing.js';
 
-import { IS_BROWSER } from '@redocly/theme/core/openapi';
+import { IS_BROWSER } from '@redocly/theme/core/utils/dom';
 
 import { SECTION_ATTR } from '../constants/openapi.js';
 import {
   hashToElementId,
+  isLegacyHashRouterFragment,
   resolveLegacyHashToRoute,
   resolveUnmatchedUrl,
   resolveUnsanitizedIdUrl,
@@ -19,12 +21,20 @@ import {
   WHEEL_INTENT_THRESHOLD_PX,
   createScrollIntentTracker,
 } from './useUserScrollIntent.js';
+import { sectionHash } from '../utils/deepLinkHash.js';
 
 type UseApiDocsScrollOptions = {
   activeRoute: RouteItem | undefined;
   routeIndex: RouteIndex;
   basePath: string;
   isHydrated?: boolean;
+};
+
+/** A navigation whose anchoring the user took over. `targetAt` is where their scrolling last
+ *  left the target on screen; it is set only until hydration, whose commit adds content above. */
+type ReleasedNavigation = {
+  location: Location;
+  targetAt?: { element: Element; top: number };
 };
 
 export function useApiDocsScroll({
@@ -38,6 +48,7 @@ export function useApiDocsScroll({
   const navigationType = useNavigationType();
   const activeSlug = activeRoute?.path;
   const routes = useSameRoutes(routeIndex);
+  const released = useRef<ReleasedNavigation | null>(null);
 
   useEffect(() => {
     if (!IS_BROWSER) return;
@@ -49,22 +60,22 @@ export function useApiDocsScroll({
     };
   }, []);
 
+  // Run redirects in `useEffect` rather than `useLayoutEffect`: React Router attaches
+  // `history.listen` in its parent `useLayoutEffect`, which runs after child layout effects.
+  useEffect(() => {
+    if (!IS_BROWSER) return;
+    const targetRoute = resolveRedirectTarget(location, activeSlug, basePath, routes);
+    if (targetRoute) {
+      navigate(targetRoute, { replace: true });
+    }
+  }, [location, activeSlug, navigate, basePath, routes]);
+
   useLayoutEffect(() => {
     if (!IS_BROWSER) return;
-    const { hash, pathname } = location;
+    if (resolveRedirectTarget(location, activeSlug, basePath, routes)) return;
+
+    const hash = sectionHash(location.hash);
     const elementId = hash ? hashToElementId(hash) : '';
-
-    if (!(elementId && findElementByHashId(elementId))) {
-      const targetRoute = activeSlug
-        ? (resolveUnsanitizedIdUrl(pathname, hash, basePath, routes) ??
-          resolveLegacyHashToRoute(hash, basePath, routes))
-        : resolveUnmatchedUrl(pathname, hash, basePath, routes);
-      if (targetRoute && targetRoute !== pathname + hash) {
-        navigate(targetRoute, { replace: true });
-        return;
-      }
-    }
-
     if (!elementId && !activeSlug) return;
 
     // A click on the current URL arrives as REPLACE; back/forward (POP) restore the entry's
@@ -74,7 +85,7 @@ export function useApiDocsScroll({
       if (target) {
         target.scrollIntoView({
           block: 'start',
-          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          behavior: prefersReducedMotion() ? 'instant' : 'smooth',
         });
         return;
       }
@@ -88,12 +99,65 @@ export function useApiDocsScroll({
     // above it (breadcrumbs, a custom sub-navigation) stays in view. Read from the routes:
     // before hydration the DOM starts at the active entry.
     if (!elementId && activeSlug === routes.rootPage?.path) {
-      window.scrollTo(0, 0);
+      window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
 
-    return keepAnchoredWhileLayoutSettles(createTargetResolver(elementId, activeSlug));
-  }, [location, navigationType, activeSlug, isHydrated, navigate, basePath, routes]);
+    const taken = released.current;
+    if (taken?.location === location) {
+      const { targetAt } = taken;
+      taken.targetAt = undefined;
+      if (targetAt?.element.isConnected) {
+        window.scrollBy({
+          top: targetAt.element.getBoundingClientRect().top - targetAt.top,
+          behavior: 'instant',
+        });
+      }
+      return;
+    }
+
+    const getTarget = createTargetResolver(elementId, activeSlug);
+    const following = new AbortController();
+    const stopAnchoring = keepAnchoredWhileLayoutSettles(getTarget, () => {
+      const release: ReleasedNavigation = { location };
+      released.current = release;
+      if (isHydrated) return;
+
+      function remember(): void {
+        const element = getTarget();
+        release.targetAt = element
+          ? { element, top: element.getBoundingClientRect().top }
+          : undefined;
+      }
+      remember();
+      window.addEventListener('scroll', remember, {
+        capture: true,
+        passive: true,
+        signal: following.signal,
+      });
+    });
+    return () => {
+      stopAnchoring();
+      following.abort();
+    };
+  }, [location, navigationType, activeSlug, isHydrated, basePath, routes]);
+}
+
+function resolveRedirectTarget(
+  location: { pathname: string; search: string; hash: string },
+  activeSlug: string | undefined,
+  basePath: string,
+  routes: RouteIndex,
+): string | undefined {
+  const { pathname } = location;
+  const hash = sectionHash(location.hash);
+  const elementId = hash ? hashToElementId(hash) : '';
+  if (elementId && findElementByHashId(elementId)) return undefined;
+  const targetRoute = activeSlug
+    ? (resolveUnsanitizedIdUrl(pathname, hash, basePath, routes) ??
+      resolveLegacyHashToRoute(hash, basePath, routes))
+    : resolveUnmatchedUrl(pathname, hash, basePath, routes, isLegacyHashRouterFragment(location));
+  return targetRoute && targetRoute !== pathname + hash ? targetRoute : undefined;
 }
 
 /** `routeIndex`, or the earlier index while a rebuild keeps every route path. */
@@ -150,10 +214,14 @@ const ANCHOR_DRIFT_TOLERANCE_PX = WHEEL_INTENT_THRESHOLD_PX;
 
 /** Pin the target while lazy content settles; stops on user scroll intent.
  *  `getTarget` is re-resolved each tick, so a late-mounting target is picked up once it
- *  exists and a vanished one just stops re-pinning (returns null). */
-function keepAnchoredWhileLayoutSettles(getTarget: () => Element | null): () => void {
+ *  exists and a vanished one just stops re-pinning (returns null). `onRelease` runs once
+ *  when the user takes over (scroll intent or drift), never on the returned cleanup. */
+function keepAnchoredWhileLayoutSettles(
+  getTarget: () => Element | null,
+  onRelease: () => void,
+): () => void {
   let target = getTarget();
-  target?.scrollIntoView({ block: 'start' });
+  target?.scrollIntoView({ block: 'start', behavior: 'instant' });
   if (typeof ResizeObserver === 'undefined') return () => {};
 
   const docEl = document.documentElement;
@@ -163,7 +231,7 @@ function keepAnchoredWhileLayoutSettles(getTarget: () => Element | null): () => 
 
   function pin(next: Element): void {
     target = next;
-    next.scrollIntoView({ block: 'start' });
+    next.scrollIntoView({ block: 'start', behavior: 'instant' });
     anchorTop = next.getBoundingClientRect().top;
     lastDocHeight = docEl.scrollHeight;
   }
@@ -192,7 +260,7 @@ function keepAnchoredWhileLayoutSettles(getTarget: () => Element | null): () => 
       return;
 
     if (docEl.scrollHeight === lastDocHeight) {
-      cancel();
+      release();
     } else {
       pin(target);
     }
@@ -203,12 +271,17 @@ function keepAnchoredWhileLayoutSettles(getTarget: () => Element | null): () => 
   // lazy content is still settling.
   const isIntent = createScrollIntentTracker();
   function onIntent(event: Event): void {
-    if (isIntent(event)) cancel();
+    if (isIntent(event)) release();
   }
 
   function cancel(): void {
     observer.disconnect();
     controller.abort();
+  }
+
+  function release(): void {
+    cancel();
+    onRelease();
   }
 
   const options = { capture: true, passive: true, signal: controller.signal };

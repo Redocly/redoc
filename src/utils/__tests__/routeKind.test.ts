@@ -5,8 +5,11 @@ import type { RouteItem } from '../routing.js';
 
 import { kindOfContent, routeKindOf } from '../routeKind.js';
 
-const content = (partial: Partial<ApiItemContent>): ApiItemContent =>
-  ({ contentType: 'item', children: [], ...partial }) as ApiItemContent;
+const content = (partial: Partial<ApiItemContent>): ApiItemContent => ({
+  contentType: 'item',
+  children: [],
+  ...partial,
+});
 
 describe('kindOfContent', () => {
   it('maps content types and item variants to route kinds', () => {

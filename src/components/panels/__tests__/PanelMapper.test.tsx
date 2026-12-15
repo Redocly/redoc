@@ -12,8 +12,7 @@ import { panelKind } from '../../../types/common.js';
 import { findNodes, openApiFixture, renderWithFixture } from '../../__tests__/harness.js';
 import { ContentWrapper } from '../../common/ContentWrapper.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({
   useThemeHooks: () => createThemeHooksStub(),
 }));
 

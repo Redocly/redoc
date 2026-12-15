@@ -25,31 +25,43 @@ describe('VariantPicker', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('names the trigger by the active option, then by its label', () => {
+    render(<VariantPicker selection={makeSelection({ activeIdx: 1 })} />);
+
+    expect(screen.getByRole('button', { name: 'Dog Variant' })).toBeInTheDocument();
+  });
+
+  it('keeps the label out of the page text, so screen readers read it only in the name', () => {
+    render(<VariantPicker selection={makeSelection({ activeIdx: 1 })} />);
+
+    expect(screen.getByText('Variant')).not.toBeVisible();
+  });
+
   it('shows the active option label inside the trigger', () => {
     render(<VariantPicker selection={makeSelection({ activeIdx: 1 })} />);
-    const trigger = screen.getByRole('button', { name: 'Variant' });
+    const trigger = screen.getByRole('button', { name: /Variant$/ });
     expect(trigger).toHaveTextContent('Dog');
   });
 
-  it('uses "Discriminator" as the default aria-label for discriminator axes', () => {
+  it('uses "Discriminator" as the default label for discriminator axes', () => {
     render(<VariantPicker selection={makeSelection({ kind: 'discriminator' })} />);
-    expect(screen.getByRole('button', { name: 'Discriminator' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Discriminator$/ })).toBeInTheDocument();
   });
 
-  it('uses "Variant" as the default aria-label for oneOf/anyOf axes', () => {
+  it('uses "Variant" as the default label for oneOf/anyOf axes', () => {
     render(<VariantPicker selection={makeSelection({ kind: 'oneOf' })} />);
-    expect(screen.getByRole('button', { name: 'Variant' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Variant$/ })).toBeInTheDocument();
   });
 
   it('respects an explicit label override', () => {
     render(<VariantPicker selection={makeSelection()} label="Body schema" />);
-    expect(screen.getByRole('button', { name: 'Body schema' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Body schema$/ })).toBeInTheDocument();
   });
 
   it('opens the menu and lists every option label', () => {
     render(<VariantPicker selection={makeSelection()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Variant' }));
+    fireEvent.click(screen.getByRole('button', { name: /Variant$/ }));
 
     const items = screen.getAllByRole('menuitem');
     expect(items.map((el) => el.textContent)).toEqual(['Cat', 'Dog']);
@@ -59,7 +71,7 @@ describe('VariantPicker', () => {
     const onSelect = vi.fn();
     render(<VariantPicker selection={makeSelection({ onSelect })} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Variant' }));
+    fireEvent.click(screen.getByRole('button', { name: /Variant$/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Dog' }));
 
     expect(onSelect).toHaveBeenCalledWith(1);
@@ -79,7 +91,7 @@ describe('VariantPicker', () => {
       />,
     );
 
-    const trigger = screen.getByRole('button', { name: 'Variant' });
+    const trigger = screen.getByRole('button', { name: /Variant$/ });
     expect(trigger.querySelector('svg[viewBox="0 0 12 12"]')).not.toBeNull();
   });
 
@@ -97,7 +109,7 @@ describe('VariantPicker', () => {
       />,
     );
 
-    const trigger = screen.getByRole('button', { name: 'Variant' });
+    const trigger = screen.getByRole('button', { name: /Variant$/ });
     expect(trigger.querySelector('svg[viewBox="0 0 12 12"]')).toBeNull();
   });
 });

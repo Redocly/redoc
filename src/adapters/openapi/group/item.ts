@@ -8,11 +8,7 @@ import {
   MAX_NESTING_TAGS_LEVEL,
 } from '../../../constants/openapi.js';
 import { toRelativePath } from '../../../utils/url.js';
-import {
-  createUniqueSlugger,
-  keepPreviousRoutes,
-  type UniqueSlugger,
-} from '../../../utils/unique-slugger.js';
+import { createUniqueSlugger, type UniqueSlugger } from '../../../utils/unique-slugger.js';
 import { extractMarkdownSections, buildMarkdownSectionItem } from '../../utils/markdoc.js';
 import { buildGroupContent } from './content.js';
 import { addOperationItems } from '../items/operation/item.js';
@@ -26,17 +22,17 @@ import { isRecord } from '../../../utils/is-record.js';
 export function addTagItems(document: OpenAPIDefinition, result: ApiItem[]): void {
   const context = openApiContext.get();
   const childTagNames = getChildTagNames(context.tagsMap);
-  const tagOrder = getTagOrder(document);
+  const { menuOrder, urlOrder } = getTagOrder(document);
   const xTagGroups = document['x-tagGroups'];
 
   const hasNestedTags = childTagNames.size > 0;
 
   if (hasNestedTags) {
-    processRootTags(tagOrder, childTagNames, result);
+    processRootTags(menuOrder, childTagNames, result, urlOrder);
   } else if (xTagGroups?.length) {
     processTagGroups(xTagGroups, result);
   } else {
-    processRootTags(tagOrder, childTagNames, result);
+    processRootTags(menuOrder, childTagNames, result, urlOrder);
   }
 }
 
@@ -63,17 +59,28 @@ export function processTagGroups(
       }
     }
   }
-  keepPreviousRoutes(result, slugger.moved);
 }
 
+/**
+ * Adds the root tags to `result` in `tagOrder`. When two tags slugify alike, the one earlier in
+ * `urlOrder` keeps the plain slug.
+ */
 export function processRootTags(
   tagOrder: string[],
   childTagNames: Set<string>,
   result: ApiItem[],
+  urlOrder: string[] = tagOrder,
 ): void {
   const context = openApiContext.get();
   const processedTags = new Set<string>();
   const slugger = createUniqueSlugger(context.tagsMap.keys());
+
+  for (const tagName of urlOrder) {
+    const tagData = context.tagsMap.get(tagName);
+    if (tagData && !childTagNames.has(tagName) && !isNonNavTag(tagData.tag)) {
+      slugger(tagName, context.basePath);
+    }
+  }
 
   for (const tagName of tagOrder) {
     if (!childTagNames.has(tagName)) {
@@ -83,7 +90,6 @@ export function processRootTags(
       }
     }
   }
-  keepPreviousRoutes(result, slugger.moved);
 }
 
 function getChildTagNames(tagsMap: Map<string, TagData>): Set<string> {
@@ -97,18 +103,16 @@ function getChildTagNames(tagsMap: Map<string, TagData>): Set<string> {
   return childNames;
 }
 
-function getTagOrder(document: OpenAPIDefinition): string[] {
+interface TagOrder {
+  menuOrder: string[];
+  urlOrder: string[];
+}
+
+function getTagOrder(document: OpenAPIDefinition): TagOrder {
   const context = openApiContext.get();
-  const result = documentTags(document).map((t) => t.name);
-
-  if (!result.includes(DEFAULT_WEBHOOKS_TAG_NAME)) {
-    result.push(DEFAULT_WEBHOOKS_TAG_NAME);
-  }
-
+  const declaredTags = documentTags(document).map((t) => t.name);
   const schemaTag = context.options.schemaDefinitionsTagName;
-  if (schemaTag && !result.includes(schemaTag)) {
-    result.push(schemaTag);
-  }
+  const result = [...declaredTags];
 
   for (const tagName of context.collectedTagOrder) {
     if (!result.includes(tagName)) {
@@ -116,7 +120,16 @@ function getTagOrder(document: OpenAPIDefinition): string[] {
     }
   }
 
-  return result;
+  if (!result.includes(DEFAULT_WEBHOOKS_TAG_NAME)) {
+    result.push(DEFAULT_WEBHOOKS_TAG_NAME);
+  }
+
+  if (schemaTag && !result.includes(schemaTag)) {
+    result.push(schemaTag);
+  }
+
+  const urlOrder = [...declaredTags, DEFAULT_WEBHOOKS_TAG_NAME, ...(schemaTag ? [schemaTag] : [])];
+  return { menuOrder: result, urlOrder };
 }
 
 function addTagWithChildren(
