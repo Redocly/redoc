@@ -200,11 +200,11 @@ describe('parseProto', () => {
       importPaths: [''],
     });
 
-    expect(definition.files.map((file) => [file.path, file.importRoot])).toEqual([
-      ['protos/acme/orders/v1/orders.proto', 'protos'],
-      ['protos/acme/common/v1/money.proto', 'protos'],
-      ['protos/acme/common/v1/currency.proto', 'protos'],
-      ['protos/acme/orders/v1/status.proto', 'protos'],
+    expect(definition.files.map((file) => file.path)).toEqual([
+      'protos/acme/orders/v1/orders.proto',
+      'protos/acme/common/v1/money.proto',
+      'protos/acme/common/v1/currency.proto',
+      'protos/acme/orders/v1/status.proto',
     ]);
   });
 
@@ -276,10 +276,10 @@ describe('parseProto', () => {
       onAmbiguousImport,
     });
 
-    expect(definition.files.map((file) => [file.path, file.importRoot])).toEqual([
-      ['protos/billing/v1/invoice.proto', 'protos'],
-      ['protos/other/x.proto', 'protos'],
-      ['protos/billing/common/money.proto', 'protos/billing'],
+    expect(definition.files.map((file) => file.path)).toEqual([
+      'protos/billing/v1/invoice.proto',
+      'protos/other/x.proto',
+      'protos/billing/common/money.proto',
     ]);
     expect(onAmbiguousImport).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({

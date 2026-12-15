@@ -484,7 +484,7 @@ export type CallbackPayloadPanelItem = BaseExamplePanelItem & {
   mediaTypeSchemas?: Record<string, MediaTypeContent>;
 };
 
-/** A gRPC method's request: the payload plus usage examples of the call. */
+/** A gRPC method's request: its payload sample. */
 export type GrpcRequestPanelItem = BaseExamplePanelItem & {
   kind: typeof panelKind.GRPC_REQUEST;
   grpcCall: GrpcCallSource;
