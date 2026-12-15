@@ -10,7 +10,6 @@ import { groupByDefault } from './group/default.js';
 import { groupByCustomMenu } from './group/custom.js';
 import { buildOverviewItem } from './items/overview/item.js';
 import { graphqlContext } from './buildContext.js';
-import { keepPreviousRoutes } from '../../utils/unique-slugger.js';
 
 export function processGraphqlDocument({
   document,
@@ -35,7 +34,9 @@ export function processGraphqlDocument({
 
   return graphqlContext.run(context, () => ({
     items: buildGraphqlItems(),
-    store,
+    store: {
+      ...store,
+    },
   }));
 }
 
@@ -56,7 +57,6 @@ function buildGraphqlItems(): ApiItem[] {
   } else {
     result.push(...groupByDefault());
   }
-  keepPreviousRoutes(result, context.slugger.moved);
 
   return result;
 }

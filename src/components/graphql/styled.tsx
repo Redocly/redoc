@@ -42,6 +42,7 @@ export const FieldNameBox = styled.div`
   color: var(--schemas-property-name-text-color, var(--text-color-primary));
   font-size: var(--schemas-property-name-font-size, var(--font-size-base));
   font-family: var(--schemas-property-name-font-family, var(--font-family-monospaced));
+  font-variant-ligatures: none;
   line-height: var(--line-height-base);
 
   svg {

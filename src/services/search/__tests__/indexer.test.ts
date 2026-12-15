@@ -681,7 +681,12 @@ describe('ApiDocsSearchIndexer', () => {
           content: makeContent(contentType.ITEM, [
             makeItemContentNode([], {
               variant: 'responses',
-              responses: [{ code: '200', schemaId: 'resp-schema' }],
+              responses: [
+                {
+                  code: '200',
+                  mediaTypeContent: { 'application/json': { schemaId: 'resp-schema' } },
+                },
+              ],
             }),
           ]),
         }),
@@ -820,7 +825,11 @@ describe('ApiDocsSearchIndexer', () => {
             makeItemContentNode([], {
               variant: 'responses',
               responses: [
-                { code: '500', description: 'Internal server error.', schemaId: 'resp-schema' },
+                {
+                  code: '500',
+                  description: 'Internal server error.',
+                  mediaTypeContent: { 'application/json': { schemaId: 'resp-schema' } },
+                },
               ],
             }),
           ]),
@@ -1509,7 +1518,12 @@ describe('ApiDocsSearchIndexer', () => {
           content: makeContent(contentType.ITEM, [
             makeItemContentNode([], {
               variant: 'responses',
-              responses: [{ code: '200', schemaId: 'resp-schema' }],
+              responses: [
+                {
+                  code: '200',
+                  mediaTypeContent: { 'application/json': { schemaId: 'resp-schema' } },
+                },
+              ],
             }),
           ]),
         }),
@@ -1543,7 +1557,12 @@ describe('ApiDocsSearchIndexer', () => {
           content: makeContent(contentType.ITEM, [
             makeItemContentNode([], {
               variant: 'responses',
-              responses: [{ code: '200', schemaId: 'resp-schema' }],
+              responses: [
+                {
+                  code: '200',
+                  mediaTypeContent: { 'application/json': { schemaId: 'resp-schema' } },
+                },
+              ],
             }),
           ]),
         }),
@@ -1593,7 +1612,9 @@ describe('ApiDocsSearchIndexer', () => {
         const names = indexedNames({
           variant: 'responses',
           isEvent: true,
-          responses: [{ code: '200', schemaId: 'event-schema' }],
+          responses: [
+            { code: '200', mediaTypeContent: { 'application/json': { schemaId: 'event-schema' } } },
+          ],
         });
         expect(names).toContain('secret');
         expect(names).not.toContain('id');
@@ -1671,7 +1692,12 @@ describe('ApiDocsSearchIndexer', () => {
           content: makeContent(contentType.ITEM, [
             makeItemContentNode([], {
               variant: 'responses',
-              responses: [{ code: '401', schemaId: 'error-schema' }],
+              responses: [
+                {
+                  code: '401',
+                  mediaTypeContent: { 'application/json': { schemaId: 'error-schema' } },
+                },
+              ],
             }),
           ]),
         }),
@@ -2380,6 +2406,68 @@ describe('ApiDocsSearchIndexer', () => {
       const [doc] = indexer.getResult();
       const petType = (doc.parameters ?? []).find((param) => param.name === 'petType');
       expect(petType?.enum).toEqual(['cat', 'dog']);
+    });
+
+    it('indexes every mapping key and the sibling fields for a field typed as a subtype of a discriminator', () => {
+      const document = {
+        components: {
+          schemas: {
+            Cat: {
+              allOf: [
+                { $ref: '#/components/schemas/Pet' },
+                { type: 'object', properties: { huntingSkill: { type: 'string' } } },
+              ],
+            },
+            Dog: {
+              allOf: [
+                { $ref: '#/components/schemas/Pet' },
+                { type: 'object', properties: { packSize: { type: 'integer' } } },
+              ],
+            },
+            Pet: {
+              type: 'object',
+              discriminator: {
+                propertyName: 'petType',
+                mapping: {
+                  cat: '#/components/schemas/Cat',
+                  dog: '#/components/schemas/Dog',
+                },
+              },
+              properties: { petType: { type: 'string', description: 'Kind of pet' } },
+            },
+          },
+        },
+      };
+      const schemaStore: Record<string, SchemaEntry> = {
+        owner: makeSchemaEntry({
+          type: 'object',
+          properties: { pet: { $ref: '#/components/schemas/Cat' } },
+        }),
+      };
+      const indexer = collected(
+        new ApiDocsSearchIndexer({
+          basePath: BASE_PATH,
+          store: { schemaStore: schemaStore },
+          document: document,
+        }),
+      );
+      indexer.addItem(
+        makeItem({
+          content: makeContent(contentType.ITEM, [
+            makeItemContentNode([], { variant: 'body', schemaId: 'owner' }),
+          ]),
+        }),
+      );
+
+      const [doc] = indexer.getResult();
+      const params = doc.parameters ?? [];
+      expect(params.map((param) => param.name)).toEqual([
+        'pet',
+        'petType',
+        'huntingSkill',
+        'packSize',
+      ]);
+      expect(params.find((param) => param.name === 'petType')?.enum).toEqual(['cat', 'dog']);
     });
 
     it('generates deepLink for schema fields and parameters', () => {

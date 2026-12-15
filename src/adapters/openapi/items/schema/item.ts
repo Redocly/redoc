@@ -44,7 +44,6 @@ export function addSchemaDefinitionItems({
     groupItems?.push({
       title,
       link: normalizePath(toRelativePath(slug, basePath)),
-      deprecated: false,
       ...rbacProp(rbac),
     });
   }

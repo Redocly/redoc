@@ -1,12 +1,12 @@
-import type { OperationParameter } from '@redocly/theme/core/openapi';
 import type { SchemaEntry } from '../../../../types/store.js';
+import type { SchemaFieldUse } from '../schema-walker.js';
 import type { ExtractContext } from './context.js';
 
 import { schemaKind } from '../../../../types/common.js';
 import { SCHEMA_FIELDS_PLACE } from '../places.js';
 import { describe } from './context.js';
 
-type SchemaPageFields = { parameters: OperationParameter[]; description: string };
+type SchemaPageFields = { use?: Omit<SchemaFieldUse, 'at'>; description: string };
 
 export function extractSchemaPageFields(
   schemaName: string,
@@ -15,16 +15,12 @@ export function extractSchemaPageFields(
 ): SchemaPageFields {
   const schemaId = `components/schemas/${schemaName}`;
   const entry = schemaStore?.[schemaId];
-  if (!entry || entry.kind !== schemaKind.JSON_SCHEMA) {
-    return { parameters: [], description: '' };
-  }
+  if (!entry || entry.kind !== schemaKind.JSON_SCHEMA) return { description: '' };
 
-  const paramsMap: Record<string, OperationParameter> = {};
-  ctx.walker.extractSchemaFields(
-    { schemaId, place: SCHEMA_FIELDS_PLACE, paramsMap, link: ctx.link },
+  const use = ctx.walker.extractSchemaFields(
+    { schemaId, place: SCHEMA_FIELDS_PLACE, link: ctx.link },
     { pathOnly: true },
   );
-
   const schema = ctx.walker.resolveEffectiveSchema(entry.data);
-  return { parameters: Object.values(paramsMap), description: describe(ctx, schema.description) };
+  return { use, description: describe(ctx, schema.description) };
 }

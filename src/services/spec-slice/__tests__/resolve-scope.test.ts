@@ -6,7 +6,7 @@ import { contentType, itemVariant } from '../../../types/common.js';
 import type { ApiItemContent } from '../../../types/store.js';
 
 function content(partial: Partial<ApiItemContent>): ApiItemContent {
-  return { contentType: contentType.ITEM, children: [], ...partial } as ApiItemContent;
+  return { contentType: contentType.ITEM, children: [], ...partial };
 }
 
 describe('resolveSpecSliceScope', () => {

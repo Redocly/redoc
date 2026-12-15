@@ -12,8 +12,6 @@ import type { RouteItem, TagWithItems } from '../routing.js';
 
 import { buildItems } from '../../adapters/build.js';
 import { markdocParser } from '../../components/markdoc/markdocParser.js';
-import { buildMarkdownSectionItem, extractMarkdownSections } from '../../adapters/utils/markdoc.js';
-import { resolveLegacyHashToRoute } from '../deep-link.js';
 import {
   buildApiDocsRouteIndex,
   buildRouteIndex,
@@ -95,15 +93,6 @@ describe('buildApiDocsRouteIndex: routes and tags', () => {
       const { allRoutes } = routesAndTags([item]);
       expect(allRoutes[0].badges).toEqual([badge]);
       expect(allRoutes[0].deprecated).toBe(true);
-    });
-
-    it('should carry the previous id of a renamed section as previousPath', () => {
-      const [heading] = extractMarkdownSections(markdocParser('# Header with **bold**\n'));
-      const { allRoutes } = routesAndTags([
-        buildMarkdownSectionItem({ heading, basePath: '/docs' }),
-      ]);
-      expect(allRoutes[0].path).toBe('/docs/section/header-with-bold');
-      expect(allRoutes[0].previousPath).toBe('/docs/section/header-with');
     });
   });
 
@@ -352,10 +341,6 @@ describe('buildApiDocsRouteIndex: lookup maps', () => {
       '/demo-1/listbackups',
     ]);
     expect(maps.itemToParentTag.get('/demo/listdata')?.tag.path).toBe('/demo');
-    expect(resolveLegacyHashToRoute('#demo/listbackups', '/', maps)).toBe('/demo-1/listbackups');
-    expect(resolveLegacyHashToRoute('#demo/listbackups/responses/200', '/', maps)).toBe(
-      '/demo-1/listbackups#demo-1/listbackups/responses/200',
-    );
   });
 
   it('should return an empty index for no items', () => {
@@ -596,6 +581,40 @@ describe('buildTopLevelEntries', () => {
       '/messaging',
       '/messaging',
       '/messaging',
+    ]);
+  });
+
+  it('keeps every repeated path and gives each entry and each child a key unique among its siblings', () => {
+    const subGroup = () =>
+      makeGroupItem('/processes/sub', 'Sub', [makeLinkItem('/processes/sub/op', 'Op')]);
+    const processes = () =>
+      makeGroupItem('/processes', 'Processes', [
+        makeLinkItem('/processes/get', 'Get'),
+        makeLinkItem('/processes/get', 'Get'),
+        subGroup(),
+        subGroup(),
+      ]);
+    const index = indexFromItems([
+      makeLinkItem('/', 'Overview'),
+      processes(),
+      makeGroupItem('/orders', 'Orders', [makeLinkItem('/orders/list', 'List')]),
+      processes(),
+    ]);
+
+    const entries = buildTopLevelEntries(index);
+
+    expect(entries.map((e) => e.path)).toEqual(['/', '/processes', '/orders', '/processes']);
+    expect(new Set(entries.map((e) => e.key)).size).toBe(entries.length);
+    for (const entry of entries) {
+      expect(new Set(entry.children.map((c) => c.key)).size).toBe(entry.children.length);
+    }
+    expect(entries[1].children.map((c) => c.path)).toEqual([
+      '/processes/get',
+      '/processes/get',
+      '/processes/sub',
+      '/processes/sub/op',
+      '/processes/sub',
+      '/processes/sub/op',
     ]);
   });
 

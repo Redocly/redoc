@@ -29,6 +29,39 @@ test('delivers analytics events to the host callbacks', async ({ page }) => {
   });
 });
 
+test('bundles a definition with a relative $ref on a page whose URL is not http', async ({
+  page,
+}) => {
+  const bundleErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.text().includes('Could not bundle')) bundleErrors.push(message.text());
+  });
+
+  await new StandalonePage(page).goto(initUrl('vs-code-unresolved-ref'));
+
+  expect(bundleErrors).toEqual([]);
+});
+
+test('renders a .proto URL with the info and servers options it is given', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  const apiDocs = new StandalonePage(page);
+  await apiDocs.goto(initUrl('grpc'));
+
+  await expect(page.getByRole('heading', { name: 'Cafe gRPC (1.0.0)' })).toBeVisible();
+  await expect(page.locator('[data-testid="server-panel-item-name"]')).toHaveText(['Production']);
+
+  await apiDocs.clickThroughMenu('OrderService', 'PlaceOrder');
+  await expect(
+    apiDocs
+      .section('/cafe.v1.orderservice/placeorder')
+      .first()
+      .locator('.panel-request-samples [data-testid="source-code"]'),
+  ).toContainText('"card_token"');
+  expect(pageErrors).toEqual([]);
+});
+
 test('surfaces an unparseable definition as an alert instead of a blank page', async ({ page }) => {
   const apiDocs = new StandalonePage(page);
   await apiDocs.gotoExpectingFailure(initUrl('bad-definition'));

@@ -21,6 +21,7 @@ import type { ParseMarkdownOptions } from '../../../utils/parseMarkdown.js';
 import { asString } from '../../../../utils/string.js';
 import type { UniqueSlugger } from '../../../../utils/unique-slugger.js';
 import { normalizeBadges } from '../../../../utils/normalize-badges.js';
+import { localRefPath } from '../../../../utils/refPointer.js';
 import { channelLink, relativeLink } from '../../routes.js';
 import { JsonPointer } from '../../../openapi/utils/JsonPointer.js';
 import {
@@ -30,7 +31,7 @@ import {
   panelKind,
   schemaKind,
 } from '../../../../types/common.js';
-import { registerSchema, registerExample, withErrorHandling } from '../../../helpers.js';
+import { isOpenAPIRef, registerSchema, withErrorHandling } from '../../../helpers.js';
 import { objectBindings } from '../../build/utils.js';
 import {
   readRbacScope,
@@ -46,6 +47,7 @@ import {
 } from '../../utils/get-protocol-labels.js';
 import { resolveInDoc } from '../../utils/resolveInDoc.js';
 import { resolveAsyncApiSchema } from '../../utils/resolve-schema.js';
+import { registerMessageExamples } from '../../utils/register-message-examples.js';
 import { getChannelLabel } from '../../utils/get-channel-label.js';
 import { asyncApiContext } from '../../buildContext.js';
 import { toBrokerData } from '../../panels/brokers.js';
@@ -253,8 +255,8 @@ function _buildChannelContent(
       const message = resolveInDoc<AsyncApiMessage>(document, rawMessage) ?? rawMessage;
       let schemaId: string | undefined;
       let headerSchemaId: string | undefined;
-      const exampleIds: string[] = [];
-      const rbac = readRbacScope(rawMessage) ?? readRbacScope(message);
+      const refRbac = readRbacScope(rawMessage);
+      const rbac = refRbac ?? readRbacScope(message);
 
       if (storeCtx && message.payload && typeof message.payload === 'object') {
         const resolvedPayload = resolveAsyncApiSchema(message.payload);
@@ -276,18 +278,15 @@ function _buildChannelContent(
         }
       }
 
-      if (storeCtx && message.examples && Array.isArray(message.examples)) {
-        for (const example of message.examples) {
-          if (example.payload !== undefined || example.headers) {
-            const id = registerExample(storeCtx.exampleStore, {
-              value: example.payload,
-              summary: example.summary || example.name,
-              ...(example.headers ? { headers: example.headers } : {}),
-            });
-            exampleIds.push(id);
-          }
-        }
-      }
+      const messageRefPath =
+        isOpenAPIRef(rawMessage) && !refRbac ? localRefPath(rawMessage.$ref) : undefined;
+      const exampleIds = storeCtx
+        ? registerMessageExamples(
+            storeCtx.exampleStore,
+            message,
+            messageRefPath ?? ['channels', channelId, 'messages', name],
+          )
+        : [];
 
       if (storeCtx) {
         for (const [bindingKey, bindingValue] of objectBindings(message.bindings, name, document)) {
@@ -336,9 +335,7 @@ function _buildChannelContent(
           schemaId,
           headerSchemaId,
           exampleIds: exampleIds.length > 0 ? exampleIds : undefined,
-          payload: message.payload,
           payloadLabel: labels.payload,
-          headers: message.headers,
           externalDocs,
           correlationId: correlationId?.location
             ? { location: correlationId.location, description: correlationId.description }

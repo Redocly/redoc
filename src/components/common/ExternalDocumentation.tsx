@@ -50,7 +50,7 @@ export const ExternalDocumentation = memo<ExternalDocumentationProps>(
 );
 
 const LinkWrap = styled.div<{ $compact?: boolean }>`
-  ${markdownLinksCss as unknown as string};
+  ${markdownLinksCss};
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);
   ${({ $compact }) => (!$compact ? 'margin: var(--spacing-md) 0 0' : '')}

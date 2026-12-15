@@ -431,15 +431,19 @@ describe('extractMarkdownSections', () => {
     ]);
   });
 
-  it('updates the AST node id of nested headings to the full hierarchical id', () => {
+  it('sets the hierarchical id on extracted heading AST nodes without mutating the input nodes', () => {
     const top = makeHeadingNode('OpenAPI Specification', 1);
     const nested = makeHeadingNode('Subheader 1', 2);
     vi.mocked(parseMarkdown).mockReturnValue([top, nested]);
 
-    extractMarkdownSections('...');
+    const result = extractMarkdownSections('...');
 
-    expect(top.attributes?.id).toBe('section/openapi-specification');
-    expect(nested.attributes?.id).toBe('section/openapi-specification/subheader-1');
+    expect(result[0].ast?.[0].attributes?.id).toBe('section/openapi-specification');
+    expect(result[0].items[0].ast?.[0].attributes?.id).toBe(
+      'section/openapi-specification/subheader-1',
+    );
+    expect(top.attributes?.id).toBeUndefined();
+    expect(nested.attributes?.id).toBeUndefined();
   });
 
   it('combines operationId, top-level section, and nested heading slug into the nested id', () => {
@@ -497,78 +501,36 @@ describe('extractMarkdownSections', () => {
     ]);
   });
 
-  it('keeps the old first-text-node id as previousId only for headings whose id changed', () => {
+  it('keeps trailing colons in section ids, so a heading with one gets its own id', () => {
     vi.mocked(parseMarkdown).mockReturnValue(
-      markdocParser(
-        '# Intro **now**\n\n## Child\n\n# Plain\n\n## Header with **bold**\n\n## Same\n',
-      ),
+      markdocParser('# Key features:\n\n## Notes::\n\n# Errors\n\n# Errors:\n'),
     );
 
-    const [intro, plain] = extractMarkdownSections('...');
-    const headings = [intro, ...intro.items, plain, ...plain.items];
+    const sections = extractMarkdownSections('...');
 
-    expect(headings.map(({ id, previousId }) => ({ id, previousId }))).toEqual([
-      { id: 'section/intro-now', previousId: 'section/intro' },
-      { id: 'section/intro-now/child', previousId: 'section/intro/child' },
-      { id: 'section/plain', previousId: undefined },
-      { id: 'section/plain/header-with-bold', previousId: 'section/plain/header-with' },
-      { id: 'section/plain/same', previousId: undefined },
+    expect(sections.map(({ id }) => id)).toEqual([
+      'section/key-features:',
+      'section/errors',
+      'section/errors:',
     ]);
+    expect(sections[0].items.map(({ id }) => id)).toEqual(['section/key-features:/notes::']);
   });
 
-  it('drops a previousId that another heading in the document has as its current id', () => {
-    vi.mocked(parseMarkdown).mockReturnValue(
-      markdocParser('# Top\n\n## ![logo](x) Branding\n\n## Item **one**\n\n## Item\n'),
-    );
+  it('keeps a trailing colon in a tag description heading id', () => {
+    vi.mocked(parseMarkdown).mockReturnValue(markdocParser('# listPets:\n'));
 
-    const [top] = extractMarkdownSections('...');
+    const sections = extractMarkdownSections('...', undefined, 'pets', true);
 
-    expect(top.items.map(({ id, previousId }) => ({ id, previousId }))).toEqual([
-      { id: 'section/top/branding', previousId: undefined },
-      { id: 'section/top/item-one', previousId: undefined },
-      { id: 'section/top/item', previousId: undefined },
-    ]);
-  });
-
-  it('keeps a previousId shared by several headings on the first of them only', () => {
-    vi.mocked(parseMarkdown).mockReturnValue(
-      markdocParser('# Top\n\n## Same **a**\n\n## Same **b**\n\n## Same _c_\n'),
-    );
-
-    const [top] = extractMarkdownSections('...');
-
-    expect(top.items.map(({ id, previousId }) => ({ id, previousId }))).toEqual([
-      { id: 'section/top/same-a', previousId: 'section/top/same' },
-      { id: 'section/top/same-b', previousId: undefined },
-      { id: 'section/top/same-c', previousId: undefined },
-    ]);
-  });
-
-  it('drops trailing colons from section ids while keeping interior colons and the old id as previousId', () => {
-    vi.mocked(parseMarkdown).mockReturnValue(
-      markdocParser('# Step 1: Overview:\n\n## Notes::\n\n## Plain\n'),
-    );
-
-    const [first] = extractMarkdownSections('...');
-    const [second] = extractMarkdownSections('...');
-    const headings = [second, ...second.items];
-
-    expect(first.id).toBe('section/step-1:-overview');
-    expect(headings.map(({ id, previousId }) => ({ id, previousId }))).toEqual([
-      { id: 'section/step-1:-overview', previousId: 'section/step-1:-overview:' },
-      { id: 'section/step-1:-overview/notes', previousId: 'section/step-1:-overview:/notes::' },
-      { id: 'section/step-1:-overview/plain', previousId: 'section/step-1:-overview:/plain' },
-    ]);
+    expect(sections.map(({ id }) => id)).toEqual(['pets/listpets:']);
   });
 });
 
 describe('extractMarkdownSections with headings that slug alike', () => {
   const sectionIds = (source: string): string[] => {
     vi.mocked(parseMarkdown).mockReturnValue(markdocParser(source));
-    return extractMarkdownSections(source).flatMap((section) => [
-      section.id,
-      ...section.items.map((child) => child.id),
-    ]);
+    return extractMarkdownSections(source).flatMap((section) =>
+      [section.id].concat(section.items.map((child) => child.id)),
+    );
   };
 
   it.each([
@@ -582,7 +544,14 @@ describe('extractMarkdownSections with headings that slug alike', () => {
     [
       'a subsection before the first section',
       '## A\n\n# A\n\n# A\n\n## B\n\n## B\n\n## B 1',
-      ['section/a', 'section/a-1', 'section/a-2', 'section/a-2/b', 'section/a-2/b-2', 'section/a-2/b-1'],
+      [
+        'section/a',
+        'section/a-1',
+        'section/a-2',
+        'section/a-2/b',
+        'section/a-2/b-2',
+        'section/a-2/b-1',
+      ],
     ],
     [
       'repeated headings',
@@ -599,11 +568,7 @@ describe('extractMarkdownSections with headings that slug alike', () => {
       '# A\n\n## B\n\n## B\n\n# A\n\n## B',
       ['section/a', 'section/a/b', 'section/a/b-1', 'section/a-1', 'section/a-1/b'],
     ],
-    [
-      'authored ids',
-      '# One {% #same %}\n\n# Two {% #same %}',
-      ['same', 'same'],
-    ],
+    ['authored ids', '# One {% #same %}\n\n# Two {% #same %}', ['same', 'same']],
   ])('gives %s separate anchors unless authored', (_case, source, expected) => {
     expect(sectionIds(source)).toEqual(expected);
   });
@@ -653,13 +618,7 @@ describe('collectMarkdownSections', () => {
       },
       {
         link: '/docs/pets/section/limits-v2',
-        previousRouteSlug: '/docs/pets/section/limits',
-        items: [
-          {
-            link: '/docs/pets/section/limits-v2/quotas',
-            previousRouteSlug: '/docs/pets/section/limits/quotas',
-          },
-        ],
+        items: [{ link: '/docs/pets/section/limits-v2/quotas' }],
       },
     ]);
     expect(sectionChildren).toMatchObject([
@@ -742,13 +701,13 @@ describe('resolveMarkdocHeadingIds', () => {
     expect(heading.attributes.deepLinkHash).toBe('/get-pet#get-pet/request/my-heading');
   });
 
-  it('generates section slug when heading has no id', () => {
+  it('generates a section slug that keeps a trailing colon when heading has no id', () => {
     const heading = makeHeadingNode('My Heading:', 2);
 
     resolveMarkdocHeadingIds([heading], 'get-pet');
 
-    expect(heading.attributes.id).toBe('get-pet/my-heading');
-    expect(heading.attributes.deepLinkHash).toBe('/get-pet#get-pet/my-heading');
+    expect(heading.attributes.id).toBe('get-pet/my-heading:');
+    expect(heading.attributes.deepLinkHash).toBe('/get-pet#get-pet/my-heading:');
   });
 
   it('suffixes repeated headings and keeps them on a second run', () => {
@@ -787,19 +746,19 @@ describe('resolveMarkdocHeadingIds', () => {
 });
 
 describe('re-stamping an already-stamped AST', () => {
-  it('resolves to the same ids on a repeated run over the same nodes', () => {
+  it('resolves to the same ids on a repeated run and does not leak prefixes across shared cached ASTs', () => {
     const tagHeading = makeHeadingNode('Guides', 2);
     const [formattedHeading] = markdocParser('## Header with **bold**\n') as Node[];
     vi.mocked(parseMarkdown).mockReturnValue([tagHeading, formattedHeading]);
 
     extractMarkdownSections('...', undefined, 'users', true);
     const second = extractMarkdownSections('...', undefined, 'users', true);
+    const otherTag = extractMarkdownSections('...', undefined, 'orders', true);
 
-    expect(second.map(({ id, previousId }) => ({ id, previousId }))).toEqual([
-      { id: 'users/guides', previousId: undefined },
-      { id: 'users/header-with-bold', previousId: 'users/header-with' },
-    ]);
-    expect(tagHeading.attributes.id).toBe('users/guides');
+    expect(second.map(({ id }) => id)).toEqual(['users/guides', 'users/header-with-bold']);
+    expect(second[0].ast?.[0]?.attributes.id).toBe('users/guides');
+    expect(otherTag.map(({ id }) => id)).toEqual(['orders/guides', 'orders/header-with-bold']);
+    expect(tagHeading.attributes.id).toBeUndefined();
 
     const opHeading = makeHeadingNode('Details', 3);
 
@@ -818,25 +777,6 @@ describe('re-stamping an already-stamped AST', () => {
 
     expect(heading.attributes.id).toBe('details/request');
     expect(heading.attributes.deepLinkHash).toBe('/details#details/request');
-  });
-
-  it('keeps the old id of a heading whose custom id equals its slug on a repeated run', () => {
-    vi.mocked(parseMarkdown).mockReturnValue(
-      markdocParser(
-        '# Intro **now**\n\n## Install with **npm** {% #install-with-npm %}\n\n# Plain\n\n## Install with **npm** {% #install-with-npm %}\n',
-      ),
-    );
-
-    extractMarkdownSections('...');
-    const [intro, plain] = extractMarkdownSections('...');
-    const headings = [intro, ...intro.items, plain, ...plain.items];
-
-    expect(headings.map(({ id, previousId }) => ({ id, previousId }))).toEqual([
-      { id: 'section/intro-now', previousId: 'section/intro' },
-      { id: 'section/intro-now/install-with-npm', previousId: 'section/intro/install-with-npm' },
-      { id: 'section/plain', previousId: undefined },
-      { id: 'section/plain/install-with-npm', previousId: undefined },
-    ]);
   });
 });
 
@@ -915,6 +855,19 @@ describe('partial heading scope', () => {
       tone: 'formal',
       $$apiDocsHeadingScope: { operationId: 'offers/listoffers', deepLinkSuffix: 'request' },
     });
+  });
+
+  it('resolveMarkdocHeadingIds suffixes a heading of an inlined partial that repeats an earlier heading', () => {
+    const inline = makeHeadingNode('Example', 3);
+    const inPartial = makeHeadingNode('Example', 3);
+    const partial = { ...makePartialNode(), children: [inPartial] } as Node;
+
+    resolveMarkdocHeadingIds([inline, partial], 'get-pet', 'request');
+
+    expect([inline.attributes.id, inPartial.attributes.id]).toEqual([
+      'get-pet/request/example',
+      'get-pet/request/example-1',
+    ]);
   });
 
   it('resolveMarkdocHeadingIds scopes a partial nested below the top level', () => {

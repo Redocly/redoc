@@ -22,6 +22,7 @@ export const IMAGE = 'redoc-docker-smoke';
 export const SPEC_FILE = resolve(REDOC_ROOT, 'e2e/playwright/fixtures/docker-smoke.yaml');
 export const MENU_PATH = ['Orders v1.2', 'List orders'];
 export const HEADING = 'List orders';
+const GRPC_DIR = resolve(REDOC_ROOT, 'e2e/playwright/fixtures/cafe-grpc');
 const WEB_ROOT = '/usr/share/nginx/html';
 const FIRST_HOST_PORT = 4200;
 
@@ -40,6 +41,9 @@ export type Variant = {
   containerPort: number;
   /** The page title as it must read in the browser (the image HTML-escapes it). */
   title: string;
+  /** Sidebar labels to the page that must show `heading`; the OpenAPI smoke spec when omitted. */
+  menuPath?: string[];
+  heading?: string;
 };
 
 export type StartedVariant = Variant & { container: string; baseURL: string };
@@ -138,6 +142,19 @@ const VARIANTS: Variant[] = [
     runArgs: ['-v', `${SPEC_FILE}:${WEB_ROOT}/openapi.yaml:ro`],
     containerPort: 80,
     title: 'ReDoc',
+  },
+  {
+    // a .proto SPEC_URL: the browser fetches its imports from the same directory
+    name: 'grpc-proto',
+    startPath: '/',
+    assetPrefix: '/',
+    specPath: '/grpc/cafe.proto',
+    env: { SPEC_URL: 'grpc/cafe.proto' },
+    runArgs: ['-v', `${GRPC_DIR}:${WEB_ROOT}/grpc:ro`],
+    containerPort: 80,
+    title: 'ReDoc',
+    menuPath: ['MenuService', 'GetMenuItem'],
+    heading: 'GetMenuItem',
   },
 ];
 

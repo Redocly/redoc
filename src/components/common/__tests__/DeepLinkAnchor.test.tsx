@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
 import { MemoryRouter, useLocation } from 'react-router';
-import { ClipboardService } from '@redocly/theme/core/openapi';
+import { ClipboardService } from '@redocly/theme/core/utils/clipboard-service';
 
 import { globalStoreAtom } from '../../../jotai/store.js';
 import { normalizeOptions } from '../../../options/normalizeOptions.js';
-import { URL_REPLACE_EVENT } from '../../../hooks/useRouterHashBridge.js';
+import { replaceUrlSilently } from '../../../utils/url-channel.js';
 import { DeepLinkAnchor } from '../DeepLinkAnchor.js';
 import type { Node } from '@redocly/markdoc';
 import type { ApiDocsOptions } from '../../../types/options.js';
@@ -171,10 +171,7 @@ describe('DeepLinkAnchor', () => {
     const link = screen.getByRole('link', { name: 'link to limit' });
     expect(link.getAttribute('aria-current')).toBe('location');
 
-    act(() => {
-      window.history.replaceState({}, '', '/docs/pets/listpets');
-      window.dispatchEvent(new Event(URL_REPLACE_EVENT));
-    });
+    act(() => replaceUrlSilently('/docs/pets/listpets'));
 
     expect(link.getAttribute('aria-current')).toBeNull();
   });

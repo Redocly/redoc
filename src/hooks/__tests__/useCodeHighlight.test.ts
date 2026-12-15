@@ -80,6 +80,7 @@ describe('highlight', () => {
     ['c', 'int main(void) { return puts("hi"); } // done'],
     ['cpp', 'class A { public: const char* s = "hi"; }; /* note */'],
     ['csharp', 'public class A { string s = "hi"; } // note'],
+    ['elixir', 'defmodule A do\n  def f, do: "hi" # note\nend'],
     ['go', 'func main() { fmt.Println("hi") } // note'],
     ['graphql', 'query A { user(name: "hi") { id } } # note'],
     ['java', 'public class A { String s = "hi"; } // note'],
@@ -129,6 +130,8 @@ describe('highlight', () => {
     ['a here-string', '@"\nsay "hi" # no comment\n"@', 'string'],
     ['a quote escaped with a backtick', '"say `"hi`" # no comment"', 'string'],
     ['a doubled single quote', "'it''s # no comment'", 'string'],
+    ['an unclosed block comment', '<# one\n"two"', 'comment'],
+    ['an unclosed here-string', '@"\n# no comment', 'string'],
   ])('reads %s in PowerShell as one token per line', (_case, source, token) => {
     const html = highlight(source, 'pwsh');
 
@@ -137,9 +140,9 @@ describe('highlight', () => {
     );
   });
 
-  it('leaves keywords inside unquoted PowerShell paths uncolored', () => {
+  it('leaves keywords and hyphenated folders inside unquoted PowerShell paths uncolored', () => {
     const html = highlight(
-      'Get-Item C:\\data\\in\nGet-Content ./data/in\nforeach ($x in $y) {}',
+      'Get-Item C:\\my-dir\\data\\in\nGet-Content ./data/in\nforeach ($x in $y) {}',
       'pwsh',
     );
 
@@ -147,16 +150,56 @@ describe('highlight', () => {
       'foreach',
       'in',
     ]);
+    expect(Array.from(html.matchAll(/th-function"[^>]*>([^<]*)</g), (match) => match[1])).toEqual([
+      'Get-Item',
+      'Get-Content',
+    ]);
   });
 
-  it('scans a long line of unclosed PowerShell `${` in linear time', () => {
+  it('ends an empty PowerShell here-string at its closing line and starts a comment after a quote or bracket', () => {
+    const html = highlight(`$a = @"\n"@\n$b = "x"#one\n[int]#two\n$c = @'\n'@\n$d = 1`, 'pwsh');
+    const tokens = (name: string) =>
+      Array.from(html.matchAll(new RegExp(`th-${name}"[^>]*>([^<]*)<`, 'g')), (match) => match[1]);
+
+    expect(tokens('string')).toEqual(['@&quot;', '&quot;@', '&quot;x&quot;', '@&#39;', '&#39;@']);
+    expect(tokens('comment')).toEqual(['#one', '#two']);
+    expect(tokens('variable')).toEqual(['$a', '$b', '$c', '$d']);
+  });
+
+  it.each([
+    ['`${`', '${a ', 40_000],
+    ['`<#`', '<#a', 100_000],
+    ['`@"`', '@"\na', 50_000],
+    ["`@'`", "@'\na", 50_000],
+  ])('scans a long run of unclosed PowerShell %s in linear time', (_opener, unit, count) => {
     const start = performance.now();
-    highlight('${a '.repeat(40_000), 'pwsh');
+    highlight(unit.repeat(count), 'pwsh');
 
     expect(performance.now() - start).toBeLessThan(1000);
   });
 
+  it('reads a `#` inside an Elixir sigil as part of the string, not a comment', () => {
+    const html = highlight('Regex.match?(~r/#\\d+/i, s) # note', 'Elixir');
+    const tokens = (name: string) =>
+      Array.from(html.matchAll(new RegExp(`th-${name}"[^>]*>([^<]*)<`, 'g')), (match) => match[1]);
+
+    expect(languageOf(html)).toBe('elixir');
+    expect(tokens('string')).toEqual(['~r/#\\d+/i']);
+    expect(tokens('comment')).toEqual(['# note']);
+  });
+
+  it('reads an escaped closing delimiter as part of an Elixir sigil', () => {
+    const html = highlight('~s(a\\) # b) # note', 'elixir');
+    const tokens = (name: string) =>
+      Array.from(html.matchAll(new RegExp(`th-${name}"[^>]*>([^<]*)<`, 'g')), (match) => match[1]);
+
+    expect(tokens('string')).toEqual(['~s(a\\) # b)']);
+    expect(tokens('comment')).toEqual(['# note']);
+  });
+
   it('maps aliases onto the grammars that carry them', () => {
+    expect(languageOf(highlight('x', 'ex'))).toBe('elixir');
+    expect(languageOf(highlight('x', 'exs'))).toBe('elixir');
     expect(languageOf(highlight('$a', 'ps'))).toBe('powershell');
     expect(languageOf(highlight('$a', 'ps1'))).toBe('powershell');
     expect(languageOf(highlight('int a;', 'c++'))).toBe('c');

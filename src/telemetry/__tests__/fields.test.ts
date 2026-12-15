@@ -25,6 +25,8 @@ describe('normalizeProtocol', () => {
     expect(normalizeProtocol('https://api.example.com/v1')).toBe('https');
     expect(normalizeProtocol('mqtt:')).toBe('mqtt');
     expect(normalizeProtocol(' wss ')).toBe('wss');
+    expect(normalizeProtocol('grpcs://grpc.cafe.example.com:443')).toBe('grpcs');
+    expect(normalizeProtocol('grpc://localhost:50051')).toBe('grpc');
   });
 
   it('reports anything outside the list as other', () => {

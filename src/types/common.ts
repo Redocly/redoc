@@ -46,6 +46,7 @@ export const apiSpecType = {
   OPENAPI: 'openapi',
   ASYNCAPI: 'asyncapi',
   GRAPHQL: 'graphql',
+  GRPC: 'grpc',
 } as const;
 
 export type ApiSpecType = ObjectValues<typeof apiSpecType>;
@@ -144,6 +145,8 @@ export const contentNodeVariant = {
   PARAMETERS: 'parameters',
   COOKIES: 'cookies',
   BODY: 'body',
+  GRPC_REQUEST: 'grpc-request',
+  GRPC_RESPONSE: 'grpc-response',
   RESPONSES: 'responses',
   CALLBACK: 'callback',
   MESSAGES: 'messages',
@@ -183,6 +186,7 @@ export const panelKind = {
   GRAPHQL_RESPONSE: 'graphql-response',
   GRAPHQL_TYPE_SAMPLE: 'graphql-type-sample',
   MCP_EXAMPLE: 'mcp-example',
+  GRPC_REQUEST: 'grpc-request',
 } as const;
 
 export const schemaKind = {
@@ -191,6 +195,12 @@ export const schemaKind = {
 } as const;
 
 export type SchemaKind = ObjectValues<typeof schemaKind>;
+
+export const schemaDialect = {
+  PROTOBUF: 'protobuf',
+} as const;
+
+export type SchemaDialect = ObjectValues<typeof schemaDialect>;
 
 /** A logo as authored, keyed by `url`: OpenAPI `info.x-logo` and the standalone `logo` prop. */
 export type RawLogo = {

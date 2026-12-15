@@ -1,6 +1,6 @@
-import type { OperationParameter } from '@redocly/theme/core/openapi';
 import type { ApiItem, McpData } from '../../../../types/store.js';
 import type { SchemaNode } from '../../../../types/schema.js';
+import type { SchemaFieldUse } from '../schema-walker.js';
 import type { ExtractContext } from './context.js';
 
 import { buildPromptArgumentsSchema } from '../../../../utils/mcp-prompt-arguments-schema.js';
@@ -13,7 +13,7 @@ import { describe } from './context.js';
 
 const MCP_VERBS = new Set(['tool', 'rsrc', 'prompt']);
 
-type McpFields = { text: string; parameters: OperationParameter[] };
+type McpFields = { text: string; uses: Omit<SchemaFieldUse, 'at'>[] };
 
 export function extractMcpFields(
   item: ApiItem,
@@ -25,17 +25,18 @@ export function extractMcpFields(
   if (!verb || !MCP_VERBS.has(verb) || typeof name !== 'string') return undefined;
 
   const mcp = document?.['x-mcp'] as McpData | undefined;
-  const paramsMap: Record<string, OperationParameter> = {};
+  const uses: Omit<SchemaFieldUse, 'at'>[] = [];
   const describeText = (value: unknown): string =>
     typeof value === 'string' ? describe(ctx, value) : '';
   const walk = (schema: unknown, place: string, linkType: string): void => {
     if (schema && typeof schema === 'object') {
-      ctx.walker.extractSchemaNodeFields(schema as SchemaNode, {
-        place,
-        paramsMap,
-        link: ctx.link,
-        linkType,
-      });
+      uses.push(
+        ctx.walker.extractSchemaNodeFields(schema as SchemaNode, {
+          place,
+          link: ctx.link,
+          linkType,
+        }),
+      );
     }
   };
 
@@ -63,5 +64,5 @@ export function extractMcpFields(
     );
   }
 
-  return { text, parameters: Object.values(paramsMap) };
+  return { text, uses };
 }

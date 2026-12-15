@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { render, fireEvent, within, screen } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
+import { MemoryRouter } from 'react-router';
 import '@testing-library/jest-dom/vitest';
 
 import type { ReactElement } from 'react';
 import type {
   CodeSamplePanelItem,
+  ItemContentNode,
   ResponseExamplesPanelItem,
   PanelItem,
 } from '../../../../types/content.js';
@@ -19,6 +21,9 @@ import { markdocParser } from '../../../markdoc/markdocParser.js';
 import { processOpenApiDocument } from '../../../../adapters/openapi/index.js';
 import { collectAllItems } from '../../../../adapters/__tests__/utils.js';
 import { ItemIdContext } from '../../../../hooks/useDeepLinkSection.js';
+import { MarkdownAdapterProvider } from '../../../../contexts/markdownAdapter.js';
+import { createMarkdocAdapter } from '../../../markdoc/markdocAdapter.js';
+import { ResponsesSection } from '../../../ItemContent/sections/ResponsesSection.js';
 import { CodeSampleItem } from '../CodeSampleItem.js';
 import { ResponseExampleItem } from '../ResponseExampleItem.js';
 
@@ -137,7 +142,8 @@ function pickExample(side: HTMLElement, label: string) {
 }
 
 function pick(side: HTMLElement, buttonName: string | RegExp, label: string) {
-  const trigger = within(side).getByRole('button', { name: buttonName });
+  const name = typeof buttonName === 'string' ? new RegExp(`${buttonName}$`) : buttonName;
+  const trigger = within(side).getByRole('button', { name });
   fireEvent.click(trigger);
   // The dropdown menu is portalled to document.body; only one menu is open at
   // a time, so a document-wide lookup is unambiguous.
@@ -147,7 +153,7 @@ function pick(side: HTMLElement, buttonName: string | RegExp, label: string) {
 }
 
 function exampleTriggerText(side: HTMLElement) {
-  return within(side).getByRole('button', { name: 'Example' }).textContent;
+  return within(side).getByRole('button', { name: /Example$/ }).textContent;
 }
 
 function renderFixture(fixture: Fixture) {
@@ -326,7 +332,7 @@ describe('partially overlapping example names', () => {
   it('renders HTML and markdown in example summaries as literal text', () => {
     renderFixture(fixture);
     const requestSide = screen.getByTestId('request-side');
-    const trigger = within(requestSide).getByRole('button', { name: 'Example' });
+    const trigger = within(requestSide).getByRole('button', { name: /Example$/ });
 
     // the raw string is shown verbatim, not parsed into elements
     expect(trigger.textContent).toBe(HTML_SUMMARY);
@@ -411,5 +417,113 @@ describe('example pick across a media type round trip', () => {
     const panel = renderPanel(<ResponseExampleItem node={fixture.responseNode} />);
     roundTrip(panel);
     expect(exampleTriggerText(panel)).toBe('Json second');
+  });
+});
+
+describe('generated response example and the schema switchers', () => {
+  const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+  const details = (title: string) => ({
+    title,
+    type: 'object',
+    properties: { marker: { type: 'string', enum: [title] } },
+  });
+  const result = (letter: string) => ({
+    title: `Result ${letter}`,
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: [letter] },
+      details: { oneOf: [ref(`${letter}One`), ref(`${letter}Two`)] },
+    },
+  });
+  const nestedOneOfDocument = {
+    openapi: '3.1.0',
+    info: { title: 'Nested oneOf', version: '1.0.0' },
+    paths: {
+      '/results': {
+        get: {
+          operationId: 'getResult',
+          responses: {
+            '200': {
+              description: 'OK',
+              content: {
+                'application/json': { schema: { oneOf: [ref('ResultA'), ref('ResultB')] } },
+              },
+            },
+          },
+        },
+      },
+    },
+    components: {
+      schemas: {
+        ResultA: result('A'),
+        ResultB: result('B'),
+        AOne: details('AOne'),
+        ATwo: details('ATwo'),
+        BOne: details('BOne'),
+        BTwo: details('BTwo'),
+      },
+    },
+  } as unknown as OpenAPIDefinition;
+
+  let fixture: Fixture;
+  let responsesNode: ItemContentNode;
+
+  beforeAll(async () => {
+    fixture = await buildFixture(nestedOneOfDocument);
+    const sections = fixture.items.flatMap((item) => {
+      const rows = (item.content as { children?: { children?: ItemContentNode[] }[] })?.children;
+      return rows?.flatMap((row) => row.children ?? []) ?? [];
+    });
+    responsesNode = sections.find((node) => node.responses) as ItemContentNode;
+  });
+
+  function renderSchemaAndExample() {
+    const jotaiStore = createStore();
+    jotaiStore.set(globalStoreAtom, { items: fixture.items, store: fixture.store, options });
+    render(
+      <MemoryRouter>
+        <Provider store={jotaiStore}>
+          <MarkdownAdapterProvider value={createMarkdocAdapter()}>
+            <ItemIdContext.Provider value="test-operation">
+              <div data-testid="schema">
+                <ResponsesSection node={responsesNode} />
+              </div>
+              <div data-testid="example">
+                <ResponseExampleItem node={fixture.responseNode} />
+              </div>
+            </ItemIdContext.Provider>
+          </MarkdownAdapterProvider>
+        </Provider>
+      </MemoryRouter>,
+    );
+    const schema = within(screen.getByTestId('schema'));
+    const example = screen.getByTestId('example');
+    return {
+      pick: (option: string) => fireEvent.click(schema.getByText(option)),
+      example: () => example.textContent?.replace(/\s/g, ''),
+      variant: () => within(example).getByRole('button', { name: /Variant$/ }).textContent,
+    };
+  }
+
+  it('shows the selected nested option inside the selected variant after each pick', () => {
+    const { pick, example, variant } = renderSchemaAndExample();
+    expect(example()).toContain('"kind":"A","details":{"marker":"AOne"}');
+
+    pick('ATwo');
+    expect(example()).toContain('"kind":"A","details":{"marker":"ATwo"}');
+    expect(variant()).toBe('Result A');
+
+    pick('Result B');
+    expect(example()).toContain('"kind":"B","details":{"marker":"BOne"}');
+    expect(variant()).toBe('Result B');
+
+    pick('BTwo');
+    expect(example()).toContain('"kind":"B","details":{"marker":"BTwo"}');
+
+    pick('Result A');
+    expect(example()).toContain('"kind":"A","details":{"marker":"ATwo"}');
+
+    pick('AOne');
+    expect(example()).toContain('"kind":"A","details":{"marker":"AOne"}');
   });
 });

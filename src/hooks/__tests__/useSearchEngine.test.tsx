@@ -4,7 +4,10 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ApiItem, ApiStore } from '../../types/store.js';
 
 import { contentType } from '../../types/common.js';
+import { initializeSearch } from '../../services/search/init.js';
 import { useSearchEngine } from '../useSearchEngine.js';
+
+vi.mock('../../services/search/init.js', { spy: true });
 
 const ITEMS = [
   {
@@ -19,41 +22,22 @@ const STORE = { schemaStore: {} } as unknown as ApiStore;
 
 type IdleWindow = Window & {
   requestIdleCallback?: (task: () => void) => number;
-  cancelIdleCallback?: (handle: number) => void;
 };
 
-let idleTasks: Array<() => void>;
-let originals: Pick<IdleWindow, 'requestIdleCallback' | 'cancelIdleCallback'>;
-
-/** jsdom may or may not implement the idle callbacks, so drive them by hand either way. */
-function stubIdle(
-  request: IdleWindow['requestIdleCallback'],
-  cancel: IdleWindow['cancelIdleCallback'],
-): void {
-  (window as IdleWindow).requestIdleCallback = request;
-  (window as IdleWindow).cancelIdleCallback = cancel;
-}
+let originalRequestIdleCallback: IdleWindow['requestIdleCallback'];
 
 beforeEach(() => {
-  const w = window as IdleWindow;
-  originals = {
-    requestIdleCallback: w.requestIdleCallback,
-    cancelIdleCallback: w.cancelIdleCallback,
+  vi.mocked(initializeSearch).mockClear();
+  originalRequestIdleCallback = (window as IdleWindow).requestIdleCallback;
+  (window as IdleWindow).requestIdleCallback = (task) => {
+    task();
+    return 1;
   };
-  idleTasks = [];
-  stubIdle(
-    (task) => idleTasks.push(task),
-    (handle) => {
-      idleTasks[handle - 1] = () => {};
-    },
-  );
 });
 
 afterEach(() => {
-  // Unmount while the stubs are still installed: the hook cancels its idle task on teardown.
   cleanup();
-  stubIdle(originals.requestIdleCallback, originals.cancelIdleCallback);
-  vi.restoreAllMocks();
+  (window as IdleWindow).requestIdleCallback = originalRequestIdleCallback;
 });
 
 function render() {
@@ -61,26 +45,17 @@ function render() {
 }
 
 describe('useSearchEngine', () => {
-  it('defers the build to idle rather than running it during load', async () => {
+  it('does not build the index on an idle page until search is requested', async () => {
     const { result } = render();
 
-    expect(idleTasks).toHaveLength(1);
+    await act(async () => {});
+
+    expect(initializeSearch).not.toHaveBeenCalled();
     expect(result.current.isReady).toBe(false);
     expect(await result.current.search('orders')).toEqual([]);
   });
 
-  it('builds when idle comes around, with no interaction at all', async () => {
-    const { result } = render();
-
-    await act(async () => {
-      idleTasks[0]();
-    });
-
-    await waitFor(() => expect(result.current.isReady).toBe(true));
-    expect(await result.current.search('orders')).toHaveLength(1);
-  });
-
-  it('pulls the build forward for a reader who opens search before idle', async () => {
+  it('builds the index when search is first requested', async () => {
     const { result } = render();
 
     await act(async () => {
@@ -91,25 +66,30 @@ describe('useSearchEngine', () => {
     expect(await result.current.search('orders')).toHaveLength(1);
   });
 
-  it('builds once when idle fires after an early open', async () => {
+  it('builds the index once for repeated requests', async () => {
     const { result } = render();
 
     await act(async () => {
       result.current.ensureIndex();
       result.current.ensureIndex();
-      idleTasks[0]();
     });
 
     await waitFor(() => expect(result.current.isReady).toBe(true));
-    expect(await result.current.search('orders')).toHaveLength(1);
+    expect(initializeSearch).toHaveBeenCalledTimes(1);
   });
 
-  it('cancels the idle task when it unmounts before building', () => {
-    const cancel = vi.fn();
-    stubIdle(() => 7, cancel);
+  it('rebuilds a requested index when the items change', async () => {
+    const { result, rerender } = renderHook(({ items }) => useSearchEngine(items, STORE, '/docs'), {
+      initialProps: { items: ITEMS },
+    });
+    await act(async () => {
+      result.current.ensureIndex();
+    });
+    await waitFor(() => expect(result.current.isReady).toBe(true));
 
-    render().unmount();
+    rerender({ items: [...ITEMS] });
 
-    expect(cancel).toHaveBeenCalledWith(7);
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    expect(initializeSearch).toHaveBeenCalledTimes(2);
   });
 });

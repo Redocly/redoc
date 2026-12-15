@@ -4,8 +4,6 @@ import type { ApiItem } from '../../types/store.js';
 
 import { contentType } from '../../types/common.js';
 import { buildApiDocsRouteIndex } from '../routing.js';
-import { collectMarkdownSections } from '../../adapters/utils/markdoc.js';
-import { markdocParser } from '../../components/markdoc/markdocParser.js';
 import {
   appendVariantSuffix,
   serializeFieldParams,
@@ -438,11 +436,10 @@ describe('getLegacyHash', () => {
 });
 
 describe('resolveLegacyHashToRoute', () => {
-  const makeRoute = (path: string, previousRouteSlug?: string): ApiItem => ({
+  const makeRoute = (path: string): ApiItem => ({
     type: 'link',
     link: path,
     routeSlug: path,
-    previousRouteSlug,
     label: path,
     content: { contentType: contentType.GROUP, children: [] },
   });
@@ -507,106 +504,50 @@ describe('resolveLegacyHashToRoute', () => {
     );
   });
 
-  describe('old ids of description headings renamed from all of their inline text', () => {
-    const sectionRouteIndex = (description: string) => {
-      const { sectionItems } = collectMarkdownSections(description, '/docs', {
-        markdownParser: markdocParser,
-      });
-      return buildApiDocsRouteIndex(sectionItems);
-    };
-
-    it('resolves the old id of a formatted heading and of a child of a formatted H1', () => {
-      const index = sectionRouteIndex(
-        '# Intro **now**\n\n## Child\n\n# Plain\n\n## Header with **bold**\n',
-      );
-
-      expect(resolveLegacyHashToRoute('#section/intro', '/docs', index)).toBe(
-        '/docs/section/intro-now',
-      );
-      expect(resolveLegacyHashToRoute('#section/intro/child', '/docs', index)).toBe(
-        '/docs/section/intro-now/child',
-      );
-      expect(resolveLegacyHashToRoute('#section/plain/header-with', '/docs', index)).toBe(
-        '/docs/section/plain/header-with-bold',
-      );
-    });
-
-    it('keeps the tail of an old id past a renamed heading', () => {
-      const index = sectionRouteIndex('# Intro **now**\n\n## Child\n');
-
-      expect(resolveLegacyHashToRoute('#section/intro/api_key', '/docs', index)).toBe(
-        '/docs/section/intro-now#section/intro-now/api_key',
-      );
-    });
-
-    it('does not let an old id shadow a route that has it as its current path', () => {
-      const index = buildApiDocsRouteIndex([
-        makeRoute('/docs/section/item-one', '/docs/section/item'),
-        makeRoute('/docs/section/item'),
-      ]);
-
-      expect(resolveLegacyHashToRoute('#section/item', '/docs', index)).toBe('/docs/section/item');
-    });
-
-    it('prefers a current path over an old id in the tail fallback', () => {
-      const index = buildApiDocsRouteIndex([
-        makeRoute('/docs/other/section/item-one', '/docs/other/section/item'),
-        makeRoute('/docs/section/item'),
-      ]);
-
-      expect(resolveLegacyHashToRoute('#section/item/api_key', '/docs', index)).toBe(
-        '/docs/section/item#section/item/api_key',
-      );
-    });
-
-    it('sends an old id two headings shared to the first of them', () => {
-      const index = sectionRouteIndex('# Top\n\n## Same **a**\n\n## Same **b**\n');
-
-      expect(resolveLegacyHashToRoute('#section/top/same', '/docs', index)).toBe(
-        '/docs/section/top/same-a',
-      );
-    });
-
-    it('resolves the old path of a renamed tag-description heading, which has no legacy prefix', () => {
-      const index = buildApiDocsRouteIndex([
-        makeRoute('/docs/pets'),
-        makeRoute('/docs/pets/header-with-bold', '/docs/pets/header-with'),
-      ]);
-
-      expect(resolveLegacyHashToRoute('#pets/header-with', '/docs', index)).toBe(
-        '/docs/pets/header-with-bold',
-      );
-    });
-  });
-
-  describe('old paths of pages under a tag that got a suffix', () => {
-    it('keeps the section of a link to the old path', () => {
-      const index = buildApiDocsRouteIndex([
-        makeRoute('/docs/pets'),
-        makeRoute('/docs/pets-1/getpet', '/docs/pets/getpet'),
-      ]);
-
-      expect(resolveLegacyHashToRoute('#pets/getpet/responses/200', '/docs', index)).toBe(
-        '/docs/pets-1/getpet#pets-1/getpet/responses/200',
-      );
-    });
-
-    it('leaves a section on a page that still has the old path', () => {
-      const index = buildApiDocsRouteIndex([
-        makeRoute('/docs/pets/getpet'),
-        makeRoute('/docs/pets-1/getpet', '/docs/pets/getpet'),
-      ]);
-
-      expect(
-        resolveLegacyHashToRoute('#pets/getpet/responses/200', '/docs', index),
-      ).toBeUndefined();
-    });
-  });
-
   it('returns undefined for a hash that matches no route', () => {
     expect(resolveLegacyHashToRoute('#does/not/exist', '/docs', routeIndex)).toBeUndefined();
     expect(resolveLegacyHashToRoute('#operation/unknownOp', '/docs', routeIndex)).toBeUndefined();
     expect(resolveLegacyHashToRoute('', '/docs', routeIndex)).toBeUndefined();
+  });
+
+  describe('resolveUnmatchedUrl', () => {
+    const sectionIndex = buildApiDocsRouteIndex([
+      makeRoute('/docs/section/authentication'),
+      makeRoute('/docs/paths/~1pets/get'),
+      makeRoute('/docs/viber-business-messaging/sendviber'),
+    ]);
+
+    it.each(['/docs/section/authentication/anything', '/docs/paths/~1pets/get/anything'])(
+      'returns undefined for an unknown URL path below an existing prefix: %s',
+      (pathname) => {
+        expect(resolveUnmatchedUrl(pathname, '', '/docs', sectionIndex)).toBeUndefined();
+      },
+    );
+
+    it('still resolves a legacy #section hash even when the pathname is unmatched', () => {
+      expect(
+        resolveUnmatchedUrl(
+          '/docs/section/authentication/anything',
+          '#section/Authentication/api_key',
+          '/docs',
+          sectionIndex,
+        ),
+      ).toBe('/docs/section/authentication#section/authentication/api_key');
+    });
+
+    it('still resolves legacy /tag and /operation URL paths', () => {
+      expect(
+        resolveUnmatchedUrl(
+          '/docs/tag/viber-business-messaging/operation/sendViber',
+          '',
+          '/docs',
+          sectionIndex,
+        ),
+      ).toBe('/docs/viber-business-messaging/sendviber');
+      expect(resolveUnmatchedUrl('/docs/operation/sendViber', '', '/docs', sectionIndex)).toBe(
+        '/docs/viber-business-messaging/sendviber',
+      );
+    });
   });
 });
 

@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest';
 
-import { decodeDeepLinkSeparator, deepLinkHash } from '../deepLinkHash.js';
+import { decodeDeepLinkSeparator, deepLinkHash, sectionHash } from '../deepLinkHash.js';
+
+describe('sectionHash', () => {
+  it.each(['', '#tag/pets', '#/docs/pets', '#section/overview%23extra'])(
+    'keeps the section fragment %j',
+    (hash) => {
+      expect(sectionHash(hash)).toBe(hash);
+    },
+  );
+});
 
 describe('decodeDeepLinkSeparator', () => {
   it('restores a separator that was percent-encoded in transit', () => {

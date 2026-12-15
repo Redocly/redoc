@@ -62,6 +62,14 @@ export const specs: SpecEntry[] = [
     }`,
   },
   {
+    basePath: '/theme-samples-code',
+    type: 'openapi',
+    fixture: 'cafe',
+    css: `html:root {
+      --panel-samples-code-block-bg-color: rgb(1, 2, 3);
+    }`,
+  },
+  {
     basePath: '/theme-middle-panel',
     type: 'openapi',
     fixture: 'cafe',
@@ -93,5 +101,16 @@ export const specs: SpecEntry[] = [
     type: 'asyncapi',
     fixture: 'asyncapi',
     options: { jsonSamplesExpandLevel: 'all' },
+  },
+  {
+    basePath: '/grpc',
+    type: 'grpc',
+    fixture: 'cafe-grpc/cafe',
+    options: {
+      servers: [
+        { url: 'grpc://localhost:50051', description: 'Local' },
+        { url: 'grpcs://grpc.cafe.example.com:443', description: 'Production' },
+      ],
+    },
   },
 ];

@@ -41,13 +41,15 @@ export class StandalonePage {
     await this.alert.waitFor({ state: 'visible' });
   }
 
-  /** Matches a descendant of the label: the label itself also contains the HTTP verb badge. */
+  /**
+   * Matches the label row by a descendant with the exact text: the row also contains the HTTP verb
+   * badge, and a long name such as `MenuService` is split into one element per word.
+   */
   async clickThroughMenu(...labels: string[]): Promise<void> {
     for (const label of labels) {
       const item = this.page
-        .locator(
-          `[data-component-name="Menu/MenuItem"] [data-testid="menu-item-label"] :text-is("${label}")`,
-        )
+        .locator('[data-component-name="Menu/MenuItem"] [data-testid="menu-item-label"]')
+        .filter({ has: this.page.getByText(label, { exact: true }) })
         .first();
       await item.waitFor({ state: 'visible' });
 

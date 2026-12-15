@@ -23,7 +23,7 @@ const document = {
 } as unknown as AsyncApiDefinition;
 
 function storeWithUserPass() {
-  const storeCtx = createStoreContext(document as unknown as Record<string, unknown>);
+  const storeCtx = createStoreContext(document);
   storeCtx.securitySchemeStore.userPass = {
     id: 'userPass',
     type: 'userPassword',

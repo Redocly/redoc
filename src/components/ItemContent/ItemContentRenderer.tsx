@@ -10,6 +10,7 @@ import { ResponsesSection } from './sections/ResponsesSection.js';
 import { ValuesSection } from './sections/ValuesSection.js';
 import { MessagesSection } from './sections/MessagesSection.js';
 import { CallbacksSection } from './sections/CallbacksSection.js';
+import { GrpcMessageSection } from './sections/GrpcMessageSection.js';
 import { GraphQLFieldsSection } from '../graphql/sections/GraphQLFieldsSection.js';
 import { GraphQLArgsSection } from '../graphql/sections/GraphQLArgsSection.js';
 import { ReturnTypeSection } from '../graphql/sections/ReturnTypeSection.js';
@@ -65,6 +66,9 @@ function SectionContent({ itemNode }: { itemNode: ItemContentNode }): ReactEleme
       return <BodySection node={itemNode} />;
     case 'responses':
       return <ResponsesSection node={itemNode} />;
+    case 'grpc-request':
+    case 'grpc-response':
+      return <GrpcMessageSection node={itemNode} />;
     case 'values':
       return <ValuesSection node={itemNode} />;
     case 'messages':

@@ -941,6 +941,43 @@ describe('search deep links resolve to rendered field ids', () => {
     expect(unrenderedFieldIds(fields, schemas, 'Cat')).toEqual([]);
   });
 
+  it('indexes only its own fields under its own option when the discriminator has more than 16 subtypes', () => {
+    const extraSubtypes = Object.fromEntries(
+      Array.from({ length: 15 }, (_, index) => [
+        `Bird${index}`,
+        { allOf: [ref('Pet'), { type: 'object', properties: { wingspan: { type: 'number' } } }] },
+      ]),
+    );
+    const schemas = {
+      Pet: {
+        type: 'object',
+        properties: { petType: { type: 'string' }, name: { type: 'string' } },
+        discriminator: discriminator('petType', {
+          cat: 'Cat',
+          dog: 'Dog',
+          ...Object.fromEntries(
+            Object.keys(extraSubtypes).map((name) => [name.toLowerCase(), name]),
+          ),
+        }),
+      },
+      Cat: {
+        allOf: [ref('Pet'), { type: 'object', properties: { huntingSkill: { type: 'string' } } }],
+      },
+      Dog: {
+        allOf: [ref('Pet'), { type: 'object', properties: { packSize: { type: 'integer' } } }],
+      },
+      ...extraSubtypes,
+    };
+    const fields = indexBodyFields(schemas, 'Dog');
+
+    expect(fields).toEqual([
+      { name: 'petType', deepLink: requestLink('path=pettype') },
+      { name: 'name', deepLink: requestLink('path=&d=1/name') },
+      { name: 'packSize', deepLink: requestLink('path=&d=1/packsize') },
+    ]);
+    expect(unrenderedFieldIds(fields, schemas, 'Dog')).toEqual([]);
+  });
+
   it('walks an option whose own discriminator sits in an inline allOf part as a nested host', () => {
     const schemas = {
       Payment: {

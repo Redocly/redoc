@@ -3,13 +3,9 @@ import type { AsyncApiDefinition, AsyncApiSecurityScheme } from '../../types/asy
 import type { ApiDocsOptions } from '../../types/options.js';
 
 import { schemaKind } from '../../types/common.js';
-import {
-  registerSchema,
-  registerBooleanSchema,
-  registerExample,
-  registerSecurityScheme,
-} from '../helpers.js';
+import { registerSchema, registerBooleanSchema, registerSecurityScheme } from '../helpers.js';
 import { readRbacScope, rbacProp, splitRbacSection } from '../rbac.js';
+import { registerMessageExamples } from './utils/register-message-examples.js';
 import { resolveAsyncApiSchema } from './utils/resolve-schema.js';
 import { resolveInDoc } from './utils/resolveInDoc.js';
 import { buildSecuritySchemeEntry } from './utils/security.js';
@@ -82,17 +78,7 @@ export function populateAsyncApiStore(
         }
       }
 
-      if (message.examples) {
-        for (let i = 0; i < message.examples.length; i++) {
-          const ex = message.examples[i];
-          registerExample(exampleStore, {
-            id: `components/messages/${name}/examples/${i}`,
-            value: ex.payload,
-            summary: ex.summary,
-            ...rbacProp(messageRbac),
-          });
-        }
-      }
+      registerMessageExamples(exampleStore, message, ['components', 'messages', name], messageRbac);
     }
   }
 

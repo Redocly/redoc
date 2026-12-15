@@ -72,7 +72,7 @@ export type CollapsibleNestedFieldsProps = {
   required?: boolean;
 };
 
-type NestedFieldsProperty = Pick<PropertyType, 'properties' | 'items' | 'switcher'>;
+type NestedFieldsProperty = Pick<PropertyType, 'properties' | 'items' | 'switcher' | 'protoType'>;
 
 type NestedFieldCount = { count: number; isArray: boolean };
 
@@ -128,6 +128,11 @@ export function buildNestedFieldsLabel(
   const parts = [show];
 
   if (count !== 1) parts.push(String(count));
+  if (property.protoType) {
+    const noun = count === 1 ? 'field' : 'fields';
+    parts.push(translate ? translate(`grpc.${noun}`, noun) : noun);
+    return parts.join(' ');
+  }
   if (isArray) parts.push(translate ? translate('array', 'array') : 'array');
 
   const keyword = count === 1 ? 'property' : 'properties';

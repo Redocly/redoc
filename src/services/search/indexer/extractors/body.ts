@@ -10,7 +10,7 @@ import {
 import { accessFilterOf } from '../../../../utils/access-filter.js';
 import { makeParam } from '../param.js';
 import { fieldsPlaceOf, REQUEST_BODY_PLACE, scopedPlace } from '../places.js';
-import { addRow, describe } from './context.js';
+import { addRow, addSchemaUse, describe } from './context.js';
 
 export const bodyExtractor: Extractor = {
   matches: (node) =>
@@ -27,32 +27,29 @@ export const bodyExtractor: Extractor = {
         ([, content]) => !hasRbacScope(content) && content.schemaId,
       );
       for (const [mediaType, content] of entries) {
-        ctx.walker.extractSchemaFields(
-          {
-            schemaId: content.schemaId as string,
-            place,
-            paramsMap: ctx.paramsMap,
-            link: ctx.link,
-            mediaType,
-            hasMultipleMediaTypes: entries.length > 1,
-            isResponse,
-            accessFilter,
-          },
-          ctx.scope,
+        addSchemaUse(
+          ctx,
+          ctx.walker.extractSchemaFields(
+            {
+              schemaId: content.schemaId as string,
+              place,
+              link: ctx.link,
+              mediaType,
+              hasMultipleMediaTypes: entries.length > 1,
+              isResponse,
+              accessFilter,
+            },
+            ctx.scope,
+          ),
         );
       }
     } else if (node.schemaId) {
-      ctx.walker.extractSchemaFields(
-        {
-          schemaId: node.schemaId,
-          place,
-          paramsMap: ctx.paramsMap,
-          link: ctx.link,
-          isResponse,
-          accessFilter,
-          visited: ctx.visited,
-        },
-        ctx.scope,
+      addSchemaUse(
+        ctx,
+        ctx.walker.extractSchemaFields(
+          { schemaId: node.schemaId, place, link: ctx.link, isResponse, accessFilter },
+          ctx.scope,
+        ),
       );
     }
   },
@@ -69,10 +66,15 @@ function extractBodyDescription(
   const scoped = ctx.scope.callbackId
     ? `${buildOpenApiSectionSuffix(CALLBACKS_SECTION, ctx.scope.callbackId)}/${suffix}`
     : suffix;
+  const mediaTypes = node.mediaTypeSchemas
+    ? Object.entries(node.mediaTypeSchemas)
+        .filter(([, content]) => !hasRbacScope(content))
+        .map(([mediaType]) => mediaType)
+    : node.mediaTypes;
   addRow(
     ctx,
     makeParam({
-      name: node.mediaTypes?.join(', ') || 'body',
+      name: mediaTypes?.join(', ') || 'body',
       description: text,
       place: scopedPlace(REQUEST_BODY_PLACE, ctx.scope.callbackId),
       type: 'unknown',

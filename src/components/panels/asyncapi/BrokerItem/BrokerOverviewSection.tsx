@@ -2,7 +2,6 @@ import { styled } from 'styled-components';
 import { Fragment } from 'react/jsx-runtime';
 
 import type { BrokerData, AsyncApiTag } from '../../../../types/asyncapi.js';
-import type { Node } from '@redocly/markdoc';
 
 import { Tag } from '@redocly/theme/components/Tag/Tag';
 
@@ -78,7 +77,7 @@ const renderInfoSection = (broker: BrokerData) => {
                 <Value>{broker.description}</Value>
               ) : (
                 <Value>
-                  <Markdown source={broker.description as Node | Node[]} />
+                  <Markdown source={broker.description} />
                 </Value>
               )}
             </Section>
@@ -125,7 +124,7 @@ const renderVariablesSection = (
               <Description>{value.description}</Description>
             ) : (
               <Description>
-                <Markdown source={value.description as Node | Node[]} />
+                <Markdown source={value.description} />
               </Description>
             ))}
           {value.enum && (
@@ -159,7 +158,7 @@ const renderTagsSection = (tags: AsyncApiTag[]) => (
               <Label>{tag.description}</Label>
             ) : (
               <Label>
-                <Markdown source={tag.description as Node | Node[]} />
+                <Markdown source={tag.description} />
               </Label>
             ))}
           {tag.externalDocs && (

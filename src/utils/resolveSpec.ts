@@ -12,8 +12,10 @@ import {
 import { isRecord } from './is-record.js';
 import { parseYaml } from './yaml.js';
 import { apiSpecType } from '../types/common.js';
+import { resolveProtoUrl } from './resolveProtoUrl.js';
 
 const GRAPHQL_URL_PATTERN = /\.(graphql|gql)([?#]|$)/i;
+const PROTO_URL_PATTERN = /\.proto([?#]|$)/i;
 const JSON_START_PATTERN = /^\s*[[{]/;
 /** The first line that is not blank, a comment or `---` names an OpenAPI or AsyncAPI version. */
 const API_KEY_FIRST_LINE =
@@ -41,6 +43,16 @@ function documentSpecType(document: Record<string, unknown>): ApiSpecType {
 
 function isApiDocument(value: unknown): value is Record<string, unknown> {
   return isRecord(value) && ('openapi' in value || 'swagger' in value || 'asyncapi' in value);
+}
+
+function isProtoDefinition(value: Record<string, unknown>): boolean {
+  return (
+    typeof value.entry === 'string' &&
+    Array.isArray(value.files) &&
+    Array.isArray(value.services) &&
+    Array.isArray(value.messages) &&
+    Array.isArray(value.enums)
+  );
 }
 
 /**
@@ -129,6 +141,9 @@ async function resolveDocument(
   document: Record<string, unknown>,
   skipBundle: boolean,
 ): Promise<ResolvedSpec> {
+  if (isProtoDefinition(document)) {
+    return { document, type: apiSpecType.GRPC };
+  }
   return convert({
     document: skipBundle ? document : await bundle(document),
     type: documentSpecType(document),
@@ -177,6 +192,9 @@ async function resolveUrl(url: string, skipBundle: boolean): Promise<ResolvedSpe
   }
   if (GRAPHQL_URL_PATTERN.test(url)) {
     return resolveGraphqlSdl(await fetchText(url));
+  }
+  if (PROTO_URL_PATTERN.test(url)) {
+    return resolveProtoUrl(url);
   }
   try {
     const document = await bundle(url);

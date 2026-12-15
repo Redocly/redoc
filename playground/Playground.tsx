@@ -46,6 +46,11 @@ const SPECS: SpecEntry[] = [
     path: '/specs/cafe.graphql',
     type: apiSpecType.GRAPHQL,
   },
+  {
+    label: 'Cafe (gRPC)',
+    path: '/specs/cafe-grpc/cafe.proto',
+    type: apiSpecType.GRPC,
+  },
 ];
 
 function getOptions(spec: SpecEntry): RawApiDocsOptions {

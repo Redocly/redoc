@@ -1,7 +1,13 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
-import { MemoryRouter } from 'react-router';
+import {
+  createPath,
+  HashRouter,
+  MemoryRouter,
+  UNSAFE_createHashHistory,
+  unstable_HistoryRouter as HistoryRouter,
+} from 'react-router';
 import '@testing-library/jest-dom/vitest';
 
 import type { ReactNode } from 'react';
@@ -12,15 +18,31 @@ import { contentType } from '../../types/common.js';
 import { globalStoreAtom } from '../../jotai/store.js';
 import { EntryPage } from '../EntryPage.js';
 
-const { lazySectionSpy, useApiDocsScrollSpy, useIsHydratedMock } = vi.hoisted(() => ({
-  lazySectionSpy: vi.fn(),
-  useApiDocsScrollSpy: vi.fn(),
-  useIsHydratedMock: vi.fn((): boolean => true),
-}));
+const { lazySectionSpy, useApiDocsScrollSpy, useIsHydratedMock, hydrationListeners } = vi.hoisted(
+  () => ({
+    lazySectionSpy: vi.fn(),
+    useApiDocsScrollSpy: vi.fn(),
+    useIsHydratedMock: vi.fn((): boolean => true),
+    hydrationListeners: new Set<() => void>(),
+  }),
+);
 
-vi.mock('../../hooks/useIsHydrated.js', () => ({
-  useIsHydrated: () => useIsHydratedMock(),
-}));
+vi.mock('../../hooks/useIsHydrated.js', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    useIsHydrated: () =>
+      useSyncExternalStore(
+        (onChange) => {
+          hydrationListeners.add(onChange);
+          return () => {
+            hydrationListeners.delete(onChange);
+          };
+        },
+        useIsHydratedMock,
+        useIsHydratedMock,
+      ),
+  };
+});
 
 vi.mock('../../components/common/LazySection.js', () => ({
   LazySection: ({
@@ -46,11 +68,21 @@ vi.mock('../../components/common/LazySection.js', () => ({
   markSectionRendered: vi.fn(),
 }));
 
-vi.mock('../../components/Mapper.js', () => ({
-  ComponentMapper: (props: { sectionId?: string }) => (
-    <div data-testid="component-mapper" data-mapper-section={props.sectionId} />
-  ),
-}));
+vi.mock('../../components/Mapper.js', async () => {
+  const { useState } = await import('react');
+  function ComponentMapper({ sectionId }: { sectionId?: string }) {
+    const [isOpened, setIsOpened] = useState(false);
+    return (
+      <div data-testid="component-mapper" data-mapper-section={sectionId}>
+        <button type="button" onClick={() => setIsOpened(true)}>
+          Open
+        </button>
+        {isOpened && <span data-testid="mapper-opened" />}
+      </div>
+    );
+  }
+  return { ComponentMapper };
+});
 
 vi.mock('../../hooks/useApiDocsScroll.js', () => ({
   useApiDocsScroll: (args: unknown) => {
@@ -68,15 +100,11 @@ vi.mock('../NotFoundPage.js', () => ({
   NotFoundPage: () => <div data-testid="not-found-page" />,
 }));
 
-function makeRoute(
-  path: string,
-  { content, previousPath }: { content?: ApiItemContent | null; previousPath?: string } = {},
-): ApiItem {
+function makeRoute(path: string, { content }: { content?: ApiItemContent | null } = {}): ApiItem {
   return {
     type: 'link',
     link: path,
     routeSlug: path,
-    previousRouteSlug: previousPath,
     label: path,
     content: content === undefined ? { contentType: contentType.GROUP, children: [] } : content,
   };
@@ -182,6 +210,101 @@ describe('EntryPage', () => {
       expect(slugs['/pets/get-pets']).toBeDefined();
       expect(slugs['/pets/create-pet']?.getAttribute('data-eager')).toBe('true');
     });
+  });
+
+  describe('a path listed twice', () => {
+    const operationListedTwiceInItsTag = [
+      makeRoute('/'),
+      asGroup(makeRoute('/accounting'), [
+        makeRoute('/accounting/a'),
+        makeRoute('/accounting/b'),
+        makeRoute('/accounting/docs'),
+        makeRoute('/accounting/docs'),
+        makeRoute('/accounting/c'),
+      ]),
+    ];
+    const tagListedInTwoMenuPlaces = [
+      makeRoute('/'),
+      asGroup(makeRoute('/processes'), [makeRoute('/processes/get')]),
+      asGroup(makeRoute('/orders'), [makeRoute('/orders/list')]),
+      asGroup(makeRoute('/processes'), [makeRoute('/processes/get')]),
+    ];
+    const subTagListedTwiceInItsTag = [
+      makeRoute('/'),
+      asGroup(makeRoute('/g'), [
+        makeRoute('/g/a'),
+        asGroup(makeRoute('/g/sub'), [makeRoute('/g/sub/op')]),
+        makeRoute('/g/b'),
+        asGroup(makeRoute('/g/sub'), [makeRoute('/g/sub/op')]),
+      ]),
+    ];
+
+    function flipHydration() {
+      act(() => {
+        useIsHydratedMock.mockReturnValue(true);
+        hydrationListeners.forEach((notify) => notify());
+      });
+    }
+
+    it.each([
+      ['an operation listed twice in its tag', operationListedTwiceInItsTag, '/accounting/docs'],
+      [
+        'an operation of a tag listed in two menu places',
+        tagListedInTwoMenuPlaces,
+        '/processes/get',
+      ],
+      ['a tag listed in two menu places', tagListedInTwoMenuPlaces, '/processes'],
+      ['an operation of a sub-tag listed twice in its tag', subTagListedTwiceInItsTag, '/g/sub/op'],
+    ])('keeps both copies of %s interactive after hydration', (_case, items, url) => {
+      const consoleError = vi.spyOn(console, 'error');
+      try {
+        useIsHydratedMock.mockReturnValue(false);
+        const { container } = renderEntry(items, url);
+
+        flipHydration();
+
+        const copies = [...container.querySelectorAll<HTMLElement>(`[data-section-id="${url}"]`)];
+        expect(copies).toHaveLength(2);
+        expect(screen.getAllByTestId('lazy-section')[0]).toHaveAttribute('data-section-id', '/');
+        for (const copy of copies) {
+          fireEvent.click(within(copy).getByRole('button', { name: 'Open' }));
+          expect(within(copy).queryByTestId('mapper-opened')).toBeInTheDocument();
+        }
+        expect(consoleError.mock.calls.map(([message]) => String(message))).not.toContainEqual(
+          expect.stringContaining('Encountered two children with the same key'),
+        );
+      } finally {
+        consoleError.mockRestore();
+      }
+    });
+
+    it.each([
+      ['a tag listed in two menu places', tagListedInTwoMenuPlaces, '/orders/list', '/processes'],
+      [
+        'an operation listed twice in its tag',
+        operationListedTwiceInItsTag,
+        '/accounting/docs',
+        '/accounting/docs',
+      ],
+    ])(
+      'keeps the state of the last copy of %s that rendered before hydration in that copy',
+      (_case, items, url, sectionId) => {
+        useIsHydratedMock.mockReturnValue(false);
+        const { container } = renderEntry(items, url);
+        const selector = `[data-section-id="${sectionId}"]`;
+        const renderedCopy = [...container.querySelectorAll<HTMLElement>(selector)].at(-1);
+        if (!renderedCopy) throw new Error(`no copy of ${sectionId} rendered before hydration`);
+        fireEvent.click(within(renderedCopy).getByRole('button', { name: 'Open' }));
+
+        flipHydration();
+
+        const copies = [...container.querySelectorAll<HTMLElement>(selector)];
+        expect(copies).toHaveLength(2);
+        expect(
+          copies.filter((copy) => within(copy).queryByTestId('mapper-opened') !== null),
+        ).toEqual([renderedCopy]);
+      },
+    );
   });
 
   describe('in-scope tag renders ALL its ops; out-of-scope tags render none', () => {
@@ -469,14 +592,53 @@ describe('EntryPage', () => {
     expect(screen.queryByTestId('three-panel-layout')).not.toBeInTheDocument();
   });
 
-  it('renders nothing instead of the 404 page for the old path of a moved page', () => {
-    const routeIndex = makeFlatRouteIndex([
-      makeRoute('/pets'),
-      makeRoute('/pets-1/getpet', { previousPath: '/pets/getpet' }),
-    ]);
-    const { container } = renderEntry(routeIndex, '/pets/getpet#pets/getpet/responses');
+  it('renders nothing for a HashRouter legacy #section fragment, and 404 for a #/ section tail', () => {
+    const store = createStore();
+    store.set(globalStoreAtom, {
+      ...store.get(globalStoreAtom),
+      items: makeFlatRouteIndex([makeRoute('/section/intro', { content: null })]),
+    });
+    const originalHash = window.location.hash;
+    try {
+      window.location.hash = '#section/intro/sub';
+      const { container } = render(
+        <JotaiProvider store={store}>
+          <HashRouter>
+            <EntryPage basePath="/" />
+          </HashRouter>
+        </JotaiProvider>,
+      );
+      expect(container).toBeEmptyDOMElement();
 
-    expect(container).toBeEmptyDOMElement();
+      cleanup();
+      window.location.hash = '#section/intro/sub';
+      const baseHistory = UNSAFE_createHashHistory({ v5Compat: true });
+      const hydrationHistory = Object.assign(Object.create(baseHistory) as typeof baseHistory, {
+        createHref: (to: Parameters<typeof createPath>[0] | string) =>
+          typeof to === 'string' ? to : createPath(to),
+      });
+      const { container: hydratingContainer } = render(
+        <JotaiProvider store={store}>
+          <HistoryRouter history={hydrationHistory}>
+            <EntryPage basePath="/" />
+          </HistoryRouter>
+        </JotaiProvider>,
+      );
+      expect(hydratingContainer).toBeEmptyDOMElement();
+
+      cleanup();
+      window.location.hash = '#/section/intro/anything';
+      render(
+        <JotaiProvider store={store}>
+          <HashRouter>
+            <EntryPage basePath="/" />
+          </HashRouter>
+        </JotaiProvider>,
+      );
+      expect(screen.getByTestId('not-found-page')).toBeInTheDocument();
+    } finally {
+      window.location.hash = originalHash;
+    }
   });
 
   it('renders the 404 page for a hash-only redirect until hydrated, as the server does', () => {

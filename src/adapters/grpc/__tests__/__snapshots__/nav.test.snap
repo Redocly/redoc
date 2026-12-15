@@ -1,0 +1,135 @@
+- type: link
+  label: Greeter API
+  link: docs/grpc
+- type: group
+  label: GreeterService
+  link: docs/grpc/example.greeterservice
+  items:
+    - type: link
+      label: SayHello
+      link: docs/grpc/example.greeterservice/sayhello
+      httpVerb: unary
+    - type: link
+      label: SayHelloStream
+      link: docs/grpc/example.greeterservice/sayhellostream
+      httpVerb: server-stream
+    - type: link
+      label: SayHelloToAll
+      link: docs/grpc/example.greeterservice/sayhellotoall
+      httpVerb: client-stream
+    - type: link
+      label: Chat
+      link: docs/grpc/example.greeterservice/chat
+      httpVerb: bidi-stream
+- type: group
+  label: UserService
+  link: docs/grpc/example.userservice
+  items:
+    - type: link
+      label: ListUsers
+      link: docs/grpc/example.userservice/listusers
+      httpVerb: unary
+- type: group
+  label: OrderService
+  link: docs/grpc/example.orderservice
+  items:
+    - type: link
+      label: CreateOrder
+      link: docs/grpc/example.orderservice/createorder
+      httpVerb: unary
+    - type: link
+      label: UpdateOrderStatus
+      link: docs/grpc/example.orderservice/updateorderstatus
+      httpVerb: unary
+- type: group
+  label: Messages
+  link: docs/grpc/messages
+  items:
+    - type: link
+      label: HelloRequest
+      link: docs/grpc/messages/example.hellorequest
+      httpVerb: schema
+    - type: link
+      label: HelloResponse
+      link: docs/grpc/messages/example.helloresponse
+      httpVerb: schema
+    - type: link
+      label: ChatMessage
+      link: docs/grpc/messages/example.chatmessage
+      httpVerb: schema
+    - type: link
+      label: UserListResponse
+      link: docs/grpc/messages/example.userlistresponse
+      httpVerb: schema
+    - type: link
+      label: Order
+      link: docs/grpc/messages/example.order
+      httpVerb: schema
+    - type: link
+      label: Order.Address
+      link: docs/grpc/messages/example.order.address
+      httpVerb: schema
+    - type: link
+      label: Order.LineItem
+      link: docs/grpc/messages/example.order.lineitem
+      httpVerb: schema
+    - type: link
+      label: Order.LineItem.Price
+      link: docs/grpc/messages/example.order.lineitem.price
+      httpVerb: schema
+    - type: link
+      label: Order.Payment
+      link: docs/grpc/messages/example.order.payment
+      httpVerb: schema
+    - type: link
+      label: UpdateOrderStatusRequest
+      link: docs/grpc/messages/example.updateorderstatusrequest
+      httpVerb: schema
+    - type: link
+      label: common.Timestamp
+      link: docs/grpc/messages/common.timestamp
+      httpVerb: schema
+    - type: link
+      label: common.Error
+      link: docs/grpc/messages/common.error
+      httpVerb: schema
+    - type: link
+      label: common.PaginationRequest
+      link: docs/grpc/messages/common.paginationrequest
+      httpVerb: schema
+    - type: link
+      label: common.PaginationResponse
+      link: docs/grpc/messages/common.paginationresponse
+      httpVerb: schema
+- type: group
+  label: Enums
+  link: docs/grpc/enums
+  items:
+    - type: link
+      label: UserStatus
+      link: docs/grpc/enums/example.userstatus
+      httpVerb: schema
+    - type: link
+      label: Order.Status
+      link: docs/grpc/enums/example.order.status
+      httpVerb: schema
+    - type: link
+      label: Order.Address.AddressType
+      link: docs/grpc/enums/example.order.address.addresstype
+      httpVerb: schema
+    - type: link
+      label: Order.LineItem.Price.PriceType
+      link: docs/grpc/enums/example.order.lineitem.price.pricetype
+      httpVerb: schema
+    - type: link
+      label: Order.Payment.PaymentMethod
+      link: docs/grpc/enums/example.order.payment.paymentmethod
+      httpVerb: schema
+    - type: link
+      label: Order.Payment.PaymentStatus
+      link: docs/grpc/enums/example.order.payment.paymentstatus
+      httpVerb: schema
+    - type: link
+      label: common.StatusCode
+      link: docs/grpc/enums/common.statuscode
+      httpVerb: schema

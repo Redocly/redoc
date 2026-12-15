@@ -19,14 +19,14 @@ runs:
       id: playwright-cache
       with:
         path: ${{ runner.os == 'Windows' && 'C:\Users\runneradmin\AppData\Local\ms-playwright' || runner.os == 'Linux' && '~/.cache/ms-playwright' || runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || '' }}
-        key: ${{ runner.os }}-Playwright-${{steps.playwright-version.outputs.PLAYWRIGHT_VERSION}}
+        key: ${{ runner.os }}-Playwright-shell-${{steps.playwright-version.outputs.PLAYWRIGHT_VERSION}}
     - name: 📦 Install Playwright browser if not cached
       if: steps.playwright-cache.outputs.cache-hit != 'true'
       shell: bash
       run: |
         echo "Installing Playwright in root"
         npm install @playwright/test
-        npx playwright install --with-deps
+        npx playwright install --with-deps --only-shell chromium
     - name: ✅ Finished Playwright setup
       shell: bash
       run: |

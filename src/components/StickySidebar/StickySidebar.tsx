@@ -9,7 +9,7 @@ import {
 import { styled, css } from 'styled-components';
 import { useAtom } from 'jotai';
 
-import { breakpoints } from '@redocly/theme/core/openapi';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
 
 import { isSidebarOpenedAtom } from '../../jotai/app.js';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock.js';

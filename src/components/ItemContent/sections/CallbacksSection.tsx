@@ -16,6 +16,7 @@ import {
   deepLinkHoverReveal,
   DEEP_LINK_ANCHOR_ATTR,
 } from '../../common/DeepLinkAnchor.js';
+import { VendorExtensions } from '../../common/VendorExtensions.js';
 import { ItemContentRenderer } from '../ItemContentRenderer.js';
 import { nodeTypes } from '../../../types/common.js';
 import { itemStoreAtom, itemStoreFieldAtom } from '../../../jotai/itemStore.js';
@@ -27,6 +28,7 @@ import {
 } from '../../../hooks/useDeepLinkSection.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { useUrlHash } from '../../../hooks/useUrlHash.js';
+import { useHeadingTag } from '../../../hooks/useHeadingTag.js';
 import {
   buildOpenApiSectionSuffix,
   CALLBACKS_SECTION,
@@ -85,6 +87,7 @@ function CallbackOperationItem({
     externalDocs,
     extensions,
   } = operation;
+  const detailTitleTag = useHeadingTag(5);
   const displayName =
     summary ||
     operationId ||
@@ -145,16 +148,12 @@ function CallbackOperationItem({
         )}
         {extensions && Object.keys(extensions).length > 0 && (
           <ExtensionsWrap>
-            {Object.entries(extensions).map(([key, value]) => (
-              <ExtensionEntry key={key}>
-                <strong>{key}:</strong> {typeof value === 'string' ? value : JSON.stringify(value)}
-              </ExtensionEntry>
-            ))}
+            <VendorExtensions extensions={extensions} />
           </ExtensionsWrap>
         )}
         {contentChildren && contentChildren.length > 0 && (
           <CallbackScopeContext.Provider value={callbackId}>
-            <DetailTitle id={getDeepLinkId(cbRequestDeepLink)}>
+            <DetailTitle as={detailTitleTag} id={getDeepLinkId(cbRequestDeepLink)}>
               {cbRequestDeepLink && (
                 <DeepLinkAnchor to={cbRequestDeepLink} label={`link to ${callbackRequestLabel}`} />
               )}
@@ -170,7 +169,7 @@ function CallbackOperationItem({
               .filter((child) => child.nodeType === nodeTypes.ITEM && child.variant === 'responses')
               .map((child, idx) => (
                 <div key={`resp-${idx}`}>
-                  <DetailTitle id={getDeepLinkId(cbResponseDeepLink)}>
+                  <DetailTitle as={detailTitleTag} id={getDeepLinkId(cbResponseDeepLink)}>
                     {cbResponseDeepLink && (
                       <DeepLinkAnchor
                         to={cbResponseDeepLink}
@@ -373,10 +372,6 @@ const ExternalDocsLink = styled.a`
 const ExtensionsWrap = styled.div`
   font-size: var(--font-size-sm);
   margin-bottom: var(--spacing-sm);
-`;
-
-const ExtensionEntry = styled.div`
-  padding: var(--spacing-xxs) 0;
 `;
 
 const DetailTitle = styled.h5`

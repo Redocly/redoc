@@ -5,14 +5,13 @@ import type { JSX } from 'react';
 
 import { Button } from '@redocly/theme/components/Button/Button';
 import { SearchIcon } from '@redocly/theme/icons/SearchIcon/SearchIcon';
-import { getUserAgent } from '@redocly/theme/core/utils';
+import { getUserAgent } from '@redocly/theme/core/utils/ssr-environment';
 
 import { useTranslate } from '../../hooks/useTranslate.js';
 
 export type SearchTriggerProps = {
   onClick: () => void;
   onIntent?: () => void;
-  isReady: boolean;
   className?: string;
   variant?: 'button' | 'input';
 };
@@ -20,7 +19,6 @@ export type SearchTriggerProps = {
 export function SearchTrigger({
   onClick,
   onIntent,
-  isReady,
   className,
   variant = 'input',
 }: SearchTriggerProps): JSX.Element {
@@ -48,14 +46,7 @@ export function SearchTrigger({
       ) : (
         <SearchTriggerInput>
           <SearchIcon />
-          {isReady ? (
-            <>
-              {translate('search.navbar.label', 'Search ')}
-              {isMac ? '⌘K' : 'Ctrl+K'}
-            </>
-          ) : (
-            <span>{translate('loading', 'Loading...')}</span>
-          )}
+          {`${translate('search.navbar.label', 'Search ')}${isMac ? '⌘K' : 'Ctrl+K'}`}
         </SearchTriggerInput>
       )}
     </SearchTriggerWrapper>

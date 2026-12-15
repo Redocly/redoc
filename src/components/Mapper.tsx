@@ -137,7 +137,7 @@ export function ComponentMapper(
 
   const Component = NODE_COMPONENT_BY_TYPE[type] as ComponentType<ContentNodeProps>;
   return (
-    <ErrorBoundary scope="node">
+    <ErrorBoundary scope="node" subject={type}>
       <Component node={node} parentNode={parentNode} itemPath={itemPath} />
     </ErrorBoundary>
   );

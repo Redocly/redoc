@@ -1,4 +1,4 @@
-import { SECTION_READING_LINE_OFFSET } from '@redocly/theme/core/openapi';
+import { SECTION_READING_LINE_OFFSET } from '@redocly/theme/core/hooks/use-active-section-id';
 
 import { IS_BROWSER } from './environments.js';
 import { SECTION_ATTR } from '../constants/openapi.js';
@@ -18,7 +18,7 @@ export function keepReadingSectionAnchored(): void {
     if (!section.isConnected) return;
     const { top, bottom } = section.getBoundingClientRect();
     if (bottom <= 0 || top >= window.innerHeight) {
-      section.scrollIntoView({ block: 'nearest' });
+      section.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     }
   });
 }

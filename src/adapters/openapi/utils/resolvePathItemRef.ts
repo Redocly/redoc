@@ -1,6 +1,7 @@
 import type { OpenAPIPath } from '../../../types/openapi.js';
 
 import { resolveJsonPointer } from '../../helpers.js';
+import { nestedRbacScope, rbacProp, readRbacScope } from '../../rbac.js';
 import { openapiAppliesRefSiblings } from '../../../utils/openapi-version.js';
 
 export function resolvePathItemRef(
@@ -49,6 +50,7 @@ function derefPathItem(
     resolved = { ...target };
   }
 
+  const scope = nestedRbacScope(readRbacScope(refObject), readRbacScope(resolved));
   if (mergeSiblings) {
     const { $ref: _drop, ...rest } = refObject;
     if (Object.keys(rest).length > 0) {
@@ -56,5 +58,5 @@ function derefPathItem(
     }
   }
 
-  return resolved;
+  return Object.assign(resolved, rbacProp(scope));
 }

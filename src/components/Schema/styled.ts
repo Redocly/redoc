@@ -57,6 +57,7 @@ export const Row = styled.div`
 export const NameWrapper = styled.span`
   position: relative;
   font-family: var(--font-family-monospaced);
+  font-variant-ligatures: none;
   line-height: var(--line-height-base);
   font-size: var(--font-size-base);
   color: var(--text-color-description);
@@ -154,6 +155,11 @@ export const ConstraintsRow = styled.div`
   margin: var(--spacing-xxs) 0 var(--spacing-xs);
 `;
 
+// the first field row below brings its own top padding
+export const TypeHeaderRow = styled(ConstraintsRow)`
+  margin-bottom: 0;
+`;
+
 export const ConstraintBadge = styled(TagBase)`
   background-color: var(--color-warm-grey-2);
 `;
@@ -183,6 +189,10 @@ export const Description = styled.div`
 
   p:last-child {
     margin-bottom: 0;
+  }
+
+  > * + :has(> [data-component-name='CodeBlock/CodeBlock']) {
+    margin-top: var(--spacing-xs);
   }
 `;
 

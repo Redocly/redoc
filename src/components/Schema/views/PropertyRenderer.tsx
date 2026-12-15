@@ -18,6 +18,8 @@ export type PropertyRendererProps = {
   skipReadOnly?: boolean;
   skipWriteOnly?: boolean;
   onOneOfChange?: (params: OneOfChangeParams) => void;
+  /** The property is the item of an array, whose row prints only the array type. */
+  isArrayItem?: boolean;
 };
 
 function PropertyRendererComponent({
@@ -28,6 +30,7 @@ function PropertyRendererComponent({
   skipReadOnly,
   skipWriteOnly,
   onOneOfChange,
+  isArrayItem,
 }: PropertyRendererProps): ReactElement {
   if (property.isCircular) {
     return (
@@ -48,6 +51,7 @@ function PropertyRendererComponent({
         skipReadOnly={skipReadOnly}
         skipWriteOnly={skipWriteOnly}
         onOneOfChange={onOneOfChange}
+        isArrayItem={isArrayItem}
       />
     );
   }

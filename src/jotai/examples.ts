@@ -6,6 +6,7 @@ import type { ExampleEntry } from '../types/store.js';
 import type { FormFieldEncoding } from '../utils/form-urlencoded.js';
 
 import { schemaKind } from '../types/common.js';
+import { schemaDialect } from '../types/common.js';
 import { convertSequentialSample } from '../services/code-samples/index.js';
 import { applyActiveVariantsToStore } from '../services/code-samples/discriminator.js';
 import { toSamplerSpec } from '../services/code-samples/sampler-spec.js';
@@ -145,7 +146,8 @@ export const generatedExampleAtom = atomFamily((paramKey: string) => {
 
     const isXml = mediaType ? mediaTypeEssence(mediaType).includes('xml') : false;
 
-    const skipNonRequired = context !== 'response' && onlyRequiredInSamples;
+    const skipNonRequired =
+      entry.dialect !== schemaDialect.PROTOBUF && context !== 'response' && onlyRequiredInSamples;
 
     try {
       const sampleContext: SampleContext = {

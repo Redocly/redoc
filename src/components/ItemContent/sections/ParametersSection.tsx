@@ -54,7 +54,9 @@ function ParameterRow({ param }: { param: ParameterData }): ReactElement {
   };
   const paramExamples = {
     ...(param.example != null ? { example: param.example } : {}),
-    ...(param.examples ? { examples: param.examples } : {}),
+    ...(param.examples && Object.keys(param.examples).length > 0
+      ? { examples: param.examples }
+      : {}),
   };
 
   const propertyDef: Record<string, unknown> = {

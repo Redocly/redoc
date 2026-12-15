@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useAtomValue } from 'jotai';
 
 import type { RouteIndex, RouteItem } from '../utils/routing.js';
+import type { ApiSpecType } from '../types/common.js';
 import type { SliceContentKind, SpecSliceScope } from '../services/spec-slice/index.js';
 
 import { apiSpecType } from '../types/common.js';
@@ -18,6 +19,11 @@ import {
   describeSliceTarget,
   resolveSpecSliceScope,
 } from '../services/spec-slice/index.js';
+
+const SLICE_CONTENT_KINDS: Partial<Record<ApiSpecType, SliceContentKind>> = {
+  [apiSpecType.GRAPHQL]: 'graphql',
+  [apiSpecType.GRPC]: 'proto',
+};
 
 type CopySpecSlice = {
   getText: () => Promise<string>;
@@ -66,7 +72,7 @@ export function useCopySpecSlice(pageSlug: string): CopySpecSlice | null {
 
     if (!scope) return null;
 
-    const contentKind: SliceContentKind = specType === apiSpecType.GRAPHQL ? 'graphql' : 'yaml';
+    const contentKind = SLICE_CONTENT_KINDS[specType] ?? 'yaml';
 
     const getText = async () => {
       const text = await buildSpecSlice(specType, definition, scope, { schemaDefinitionsTagName });

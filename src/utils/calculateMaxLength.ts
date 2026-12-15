@@ -1,4 +1,4 @@
-import { trimText } from '@redocly/theme/core/openapi';
+import { trimText } from '@redocly/theme/core/utils/text-trimmer';
 
 const BREADCRUMB_MIN_LENGTH = 10;
 const DROPDOWN_TRIGGER_WIDTH = 40;

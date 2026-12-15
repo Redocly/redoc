@@ -110,7 +110,7 @@ describe('order of the top-level groups', () => {
   const cases: Array<{ name: string; document: unknown; schemaTag?: string; expected: string[] }> =
     [
       {
-        name: 'no tags declaration: the generated groups come first',
+        name: 'no tags declaration: the operation groups come first',
         document: {
           openapi: '3.1.0',
           info: { title: 'A', version: '1' },
@@ -118,7 +118,7 @@ describe('order of the top-level groups', () => {
           components: schemas,
         },
         schemaTag: 'Schemas',
-        expected: ['Schemas', 'Pets'],
+        expected: ['Pets', 'Schemas'],
       },
       {
         name: 'a declared tag keeps the first position',
@@ -133,7 +133,7 @@ describe('order of the top-level groups', () => {
         expected: ['Pets', 'Schemas'],
       },
       {
-        name: 'an undeclared tag comes after the generated groups',
+        name: 'an undeclared tag comes before the generated groups',
         document: {
           openapi: '3.1.0',
           info: { title: 'C', version: '1' },
@@ -142,7 +142,7 @@ describe('order of the top-level groups', () => {
           components: schemas,
         },
         schemaTag: 'Schemas',
-        expected: ['Pets', 'Schemas', 'Extra'],
+        expected: ['Pets', 'Extra', 'Schemas'],
       },
       {
         name: 'the webhooks group sits between the declared tags and the schemas group',
@@ -167,7 +167,7 @@ describe('order of the top-level groups', () => {
           components: schemas,
         },
         schemaTag: 'Schemas',
-        expected: ['Unused', 'Schemas', 'Pets'],
+        expected: ['Unused', 'Pets', 'Schemas'],
       },
       {
         name: 'a declared schemas tag keeps the position the author chose',
@@ -182,7 +182,7 @@ describe('order of the top-level groups', () => {
         expected: ['Schemas', 'Pets'],
       },
       {
-        name: 'no tags declaration with webhooks: webhooks first, then schemas',
+        name: 'no tags declaration with webhooks: operations, then webhooks, then schemas',
         document: {
           openapi: '3.1.0',
           info: { title: 'G', version: '1' },
@@ -191,10 +191,10 @@ describe('order of the top-level groups', () => {
           components: schemas,
         },
         schemaTag: 'Schemas',
-        expected: ['webhooks', 'Schemas', 'Pets'],
+        expected: ['Pets', 'webhooks', 'Schemas'],
       },
       {
-        name: 'an untagged MCP tool makes its own group, after the generated groups',
+        name: 'an untagged MCP tool makes its own group, before the schemas group',
         document: {
           openapi: '3.1.0',
           info: { title: 'H', version: '1' },
@@ -204,17 +204,43 @@ describe('order of the top-level groups', () => {
           components: schemas,
         },
         schemaTag: 'Schemas',
-        expected: ['Pets', 'Schemas', 'Tools'],
+        expected: ['Pets', 'Tools', 'Schemas'],
       },
       {
-        name: 'without the schemaDefinitionsTagName option the webhooks group still comes first',
+        name: 'without the schemaDefinitionsTagName option the webhooks group comes after the operations',
         document: {
           openapi: '3.1.0',
           info: { title: 'J', version: '1' },
           paths: pets,
           webhooks: untaggedWebhook,
         },
-        expected: ['webhooks', 'Pets'],
+        expected: ['Pets', 'webhooks'],
+      },
+      {
+        name: 'an undeclared tag comes before the webhooks group',
+        document: {
+          openapi: '3.1.0',
+          info: { title: 'K', version: '1' },
+          tags: [{ name: 'Pets' }],
+          paths: { ...pets, '/extra': operation('Extra', 'Extra op') },
+          webhooks: untaggedWebhook,
+          components: schemas,
+        },
+        schemaTag: 'Schemas',
+        expected: ['Pets', 'Extra', 'webhooks', 'Schemas'],
+      },
+      {
+        name: 'a declared webhooks tag keeps the position the author chose',
+        document: {
+          openapi: '3.1.0',
+          info: { title: 'W2', version: '1' },
+          tags: [{ name: 'webhooks' }, { name: 'Pets' }],
+          paths: pets,
+          webhooks: untaggedWebhook,
+          components: schemas,
+        },
+        schemaTag: 'Schemas',
+        expected: ['webhooks', 'Pets', 'Schemas'],
       },
       {
         name: 'a child tag is nested, not a top-level group',
@@ -280,4 +306,41 @@ describe('order of the top-level groups', () => {
       expect(groupLabels(await buildItems(document, schemaTag))).toEqual(expected);
     });
   }
+});
+
+describe('links of top-level groups whose names slugify alike', () => {
+  const groupLinks = (items: ApiItem[]): Array<[string, unknown]> =>
+    items.filter((item) => item.type === 'group').map((item) => [item.label as string, item.link]);
+
+  it('keeps the plain link for the generated webhooks group, which the menu lists after the tag', async () => {
+    const document = {
+      openapi: '3.1.0',
+      info: { title: 'U1', version: '1' },
+      paths: { '/webhooks': operation('Webhooks', 'Create webhook') },
+      webhooks: {
+        orderCreated: {
+          post: { summary: 'Order created', responses: { '200': { description: 'ok' } } },
+        },
+      },
+    };
+
+    expect(groupLinks(await buildItems(document))).toEqual([
+      ['Webhooks', '/api/webhooks-1'],
+      ['webhooks', '/api/webhooks'],
+    ]);
+  });
+
+  it('keeps the plain link for the generated schemas group, which the menu lists after the tag', async () => {
+    const document = {
+      openapi: '3.1.0',
+      info: { title: 'U2', version: '1' },
+      paths: { '/schemas': operation('schemas', 'List schemas') },
+      components: { schemas: { Zulu: { type: 'object', title: 'Zulu' } } },
+    };
+
+    expect(groupLinks(await buildItems(document, 'Schemas'))).toEqual([
+      ['schemas', '/api/schemas-1'],
+      ['Schemas', '/api/schemas'],
+    ]);
+  });
 });

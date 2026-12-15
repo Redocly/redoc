@@ -3,7 +3,6 @@ import { renderHook } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
 
 import type { ReactNode } from 'react';
-import type { GlobalStoreAtom } from '../../jotai/store.js';
 
 import { globalStoreAtom } from '../../jotai/store.js';
 import { normalizeOptions } from '../../options/normalizeOptions.js';
@@ -15,7 +14,7 @@ function makeWrapper(itemId: string, basePath: string) {
     items: [],
     store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
     options: normalizeOptions({ specType: 'openapi', downloadUrls: [], metadata: {}, basePath }),
-  } as GlobalStoreAtom);
+  });
   return ({ children }: { children: ReactNode }) => (
     <JotaiProvider store={store}>
       <ItemIdContext.Provider value={itemId}>{children}</ItemIdContext.Provider>

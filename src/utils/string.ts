@@ -54,11 +54,17 @@ export function safeSlugify(value: string): string {
   ); // Trim - from end of text
 }
 
-/** Slugify a Markdown heading text into a section segment, dropping trailing colons. */
+/** Slugify a Markdown heading text into a section segment, keeping its Unicode letters. */
 export function slugifyHeading(value: string): string {
-  const text = value.normalize('NFC').trim().replace(/(?<!:):+$/, '');
+  // A variation selector is a mark that would outlive the emoji it styles.
+  const text = value
+    .normalize('NFC')
+    .replace(/\p{Variation_Selector}/gu, '')
+    .trim();
   // Keeps Unicode letters, such as Japanese or Korean, that `slugify` would otherwise drop.
-  return slugify(text, { remove: /[^\p{L}\p{M}\p{N}\s$*_+~.()'"!\-:@]+/gu }) || safeSlugify(text);
+  return (
+    slugify(text, { remove: /[^\p{L}\p{Mn}\p{Mc}\p{Nd}\s$*_+~.()'"!\-:@]+/gu }) || safeSlugify(text)
+  );
 }
 
 export function safeJsonParse<T = unknown>(str: string, fallback: T = {} as T): T {

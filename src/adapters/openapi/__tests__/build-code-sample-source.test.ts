@@ -136,7 +136,7 @@ describe('buildCodeSampleSource', () => {
   });
 
   describe('security', () => {
-    it('resolves scheme details from the security scheme store and collects scopes', () => {
+    it('resolves scheme details from the security scheme store and gives each scheme its own scopes', () => {
       const storeCtx = createOpenApiStoreContext(spec);
       storeCtx.securitySchemeStore.oauth2 = {
         id: 'oauth2',
@@ -144,14 +144,23 @@ describe('buildCodeSampleSource', () => {
         flows: { clientCredentials: { tokenUrl: 'https://auth.example.com/token', scopes: {} } },
       };
       const operationInfo = makeOperation({
-        security: [{ oauth2: ['read', 'write'] }],
+        security: [{ oauth2: ['read', 'write'], apiKey: [] }],
       });
+      storeCtx.securitySchemeStore.apiKey = {
+        id: 'apiKey',
+        type: 'apiKey',
+        in: 'header',
+        paramName: 'X-Key',
+      };
 
       const source = buildCodeSampleSource(operationInfo, storeCtx);
 
       expect(source.security).toHaveLength(1);
-      expect(source.security[0]).toMatchObject({ scopes: ['read', 'write'] });
-      expect(source.security[0]?.schemes[0]).toMatchObject({ id: 'oauth2', type: 'oauth2' });
+      expect(source.security[0]).not.toHaveProperty('scopes');
+      expect(source.security[0]?.schemes).toEqual([
+        expect.objectContaining({ id: 'oauth2', type: 'oauth2', scopes: ['read', 'write'] }),
+        expect.objectContaining({ id: 'apiKey', type: 'apiKey', scopes: [] }),
+      ]);
     });
 
     it('omits a security requirement whose scheme is not in the store', () => {

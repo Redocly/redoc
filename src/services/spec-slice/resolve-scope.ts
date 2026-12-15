@@ -25,6 +25,8 @@ export function resolveSpecSliceScope(
       return content.contentType === contentType.GROUP
         ? resolveGraphqlGroupScope(label, groupMemberContents)
         : resolveGraphqlScope(content);
+    case apiSpecType.GRPC:
+      return resolveGrpcScope(content);
     default:
       return undefined;
   }
@@ -115,4 +117,16 @@ function resolveAsyncApiScope(
     return scopeFromAsyncApiPointer(content.meta.pointer);
   }
   return undefined;
+}
+
+function resolveGrpcScope(content: ApiItemContent): SpecSliceScope | undefined {
+  if (content.contentType !== contentType.ITEM) return undefined;
+  if (content.itemVariant === itemVariant.SCHEMA) {
+    const name = content.meta?.name;
+    return typeof name === 'string' ? { kind: 'grpc-type', name } : undefined;
+  }
+  const call = content.meta?.grpcCall;
+  return call === undefined
+    ? undefined
+    : { kind: 'grpc-method', service: call.service, method: call.method, callKind: call.kind };
 }

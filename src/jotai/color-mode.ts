@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 import { atomWithDefault } from 'jotai/utils';
-import { DEFAULT_COLOR_MODES } from '@redocly/theme/core/constants';
+import { DEFAULT_COLOR_MODES } from '@redocly/theme/core/constants/common';
 
 import { IS_BROWSER } from '../utils/environments.js';
 import { appStore } from './app.js';

@@ -123,7 +123,6 @@ function _buildOperationContent({
   const resolvedChannel = operation.channel
     ? resolveInDoc<AsyncApiChannel>(document, operation.channel)
     : undefined;
-  const channelBindings = resolvedChannel?.bindings as Record<string, unknown> | undefined;
 
   if (operation.messages && operation.messages.length > 0) {
     const channelMessages = resolvedChannel?.messages ?? {};
@@ -291,7 +290,6 @@ function _buildOperationContent({
       },
       action: operation.action,
       actionLabel,
-      channelBindings,
     },
     children,
     showDivider,

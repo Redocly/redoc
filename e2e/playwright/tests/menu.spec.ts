@@ -231,7 +231,7 @@ test.describe('Menu', () => {
             - text: cafe
           - list:
             - listitem:
-              - link "ApiResponse schema":
+              - link "Api Response schema":
                 - /url: /menu-with-tags/cafe/apiresponse
             - listitem:
               - link "Cat schema":
@@ -344,7 +344,7 @@ test.describe('Menu', () => {
             - /url: /asyncapi
         - listitem:
           - link "Key features of our platform:":
-            - /url: /asyncapi/section/key-features-of-our-platform
+            - /url: "/asyncapi/section/key-features-of-our-platform:"
         - listitem:
           - link "Rides":
             - /url: /asyncapi/rides
@@ -381,7 +381,7 @@ test.describe('Menu', () => {
             - /url: /asyncapi
         - listitem:
           - link "Key features of our platform:":
-            - /url: /asyncapi/section/key-features-of-our-platform
+            - /url: "/asyncapi/section/key-features-of-our-platform:"
         - listitem:
           - link "Rides":
             - /url: /asyncapi/rides
@@ -425,7 +425,7 @@ test.describe('Menu', () => {
             - /url: /asyncapi
         - listitem:
           - link "Key features of our platform:":
-            - /url: /asyncapi/section/key-features-of-our-platform
+            - /url: "/asyncapi/section/key-features-of-our-platform:"
         - listitem:
           - link "Rides":
             - /url: /asyncapi/rides
@@ -499,10 +499,10 @@ test.describe('Menu', () => {
             - text: "GraphQL custom group"
           - list:
             - listitem:
-              - link "acceptEnterpriseAdministratorInvitation":
+              - link "accept Enterprise Administrator Invitation":
                 - /url: /graphql-custom-group/acceptenterpriseadministratorinvitation
             - listitem:
-              - link "@possibleTypes":
+              - link "@possible Types":
                 - /url: /graphql-custom-group/possibletypes
         - listitem:
           - link "Other":
@@ -608,19 +608,19 @@ test.describe('Menu', () => {
                 - text: "Queries"
               - list:
                 - listitem:
-                  - link "codeOfConduct":
+                  - link "code Of Conduct":
                     - /url: /other/queries/codeofconduct
                 - listitem:
-                  - link "codesOfConduct":
+                  - link "codes Of Conduct":
                     - /url: /other/queries/codesofconduct
                 - listitem:
                   - link "enterprise":
                     - /url: /other/queries/enterprise
                 - listitem:
-                  - link "enterpriseAdministratorInvitation":
+                  - link "enterprise Administrator Invitation":
                     - /url: /other/queries/enterpriseadministratorinvitation
                 - listitem:
-                  - link "enterpriseAdministratorInvitationByToken":
+                  - link "enterprise Administrator Invitation By Token":
                     - /url: /other/queries/enterpriseadministratorinvitationbytoken
                 - listitem:
                   - link "license":
@@ -629,16 +629,16 @@ test.describe('Menu', () => {
                   - link "licenses":
                     - /url: /other/queries/licenses
                 - listitem:
-                  - link "marketplaceCategories":
+                  - link "marketplace Categories":
                     - /url: /other/queries/marketplacecategories
                 - listitem:
-                  - link "marketplaceCategory":
+                  - link "marketplace Category":
                     - /url: /other/queries/marketplacecategory
                 - listitem:
-                  - link "marketplaceListing":
+                  - link "marketplace Listing":
                     - /url: /other/queries/marketplacelisting
                 - listitem:
-                  - link "marketplaceListings":
+                  - link "marketplace Listings":
                     - /url: /other/queries/marketplacelistings
                 - listitem:
                   - link "meta":
@@ -653,7 +653,7 @@ test.describe('Menu', () => {
                   - link "organization":
                     - /url: /other/queries/organization
                 - listitem:
-                  - link "rateLimit":
+                  - link "rate Limit":
                     - /url: /other/queries/ratelimit
                 - listitem:
                   - link "relay":
@@ -662,7 +662,7 @@ test.describe('Menu', () => {
                   - link "repository":
                     - /url: /other/queries/repository
                 - listitem:
-                  - link "repositoryOwner":
+                  - link "repository Owner":
                     - /url: /other/queries/repositoryowner
                 - listitem:
                   - link "resource":
@@ -671,13 +671,13 @@ test.describe('Menu', () => {
                   - link "search":
                     - /url: /other/queries/search
                 - listitem:
-                  - link "securityAdvisories":
+                  - link "security Advisories":
                     - /url: /other/queries/securityadvisories
                 - listitem:
-                  - link "securityAdvisory":
+                  - link "security Advisory":
                     - /url: /other/queries/securityadvisory
                 - listitem:
-                  - link "securityVulnerabilities":
+                  - link "security Vulnerabilities":
                     - /url: /other/queries/securityvulnerabilities
                 - listitem:
                   - link "sponsorables":

@@ -347,3 +347,44 @@ describe('variant-label consistency (right-panel source via findSchemaVariantAxi
     expect(rightPanelLabels(store, 'body')).toEqual(['cat', 'dog', 'Default mapping']);
   });
 });
+
+describe('type label of an option that has its own options', () => {
+  const ById = { type: 'object', properties: { id: { type: 'string' } } };
+  const ByName = { type: 'object', properties: { name: { type: 'string' } } };
+
+  function optionTypeLabels(option: SchemaNode, openapi = '3.1.0'): string[] {
+    const doc = makeDocument({ ById, ByName, Option: option }, openapi);
+    const schema = {
+      oneOf: [{ $ref: '#/components/schemas/Option' }, { type: 'string' }],
+    } as SchemaNode;
+    const { options } = requireSwitcher(schemaProcessor(schema, doc));
+    return Object.values(options).map(({ typeLabel }) => typeLabel ?? '');
+  }
+
+  const nested = {
+    properties: { limit: { type: 'integer' } },
+    oneOf: [{ $ref: '#/components/schemas/ById' }, { $ref: '#/components/schemas/ByName' }],
+  };
+
+  it('is the option type, not the types of its nested options', () => {
+    expect(optionTypeLabels({ type: 'object', ...nested })[0]).toBe('object');
+  });
+
+  it('says that the option can be null', () => {
+    expect(optionTypeLabels({ type: ['object', 'null'], ...nested })[0]).toBe('object or null');
+  });
+
+  it('says that an OpenAPI 3.0 nullable option can be null', () => {
+    expect(optionTypeLabels({ type: 'object', nullable: true, ...nested }, '3.0.3')[0]).toBe(
+      'object or null',
+    );
+  });
+
+  it('is object for an option that declares no type', () => {
+    expect(optionTypeLabels({ oneOf: nested.oneOf })[0]).toBe('object');
+  });
+
+  it('keeps the label of an option without nested options', () => {
+    expect(optionTypeLabels({ ...ById, type: ['object', 'null'] })[0]).toBe('object or null');
+  });
+});

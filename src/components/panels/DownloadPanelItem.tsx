@@ -9,6 +9,7 @@ import { JsonIcon } from '@redocly/theme/icons/JsonIcon/JsonIcon';
 import { FileIcon } from '@redocly/theme/icons/FileIcon/FileIcon';
 import { GraphqlIcon } from '@redocly/theme/icons/GraphqlIcon/GraphqlIcon';
 import { DocumentIcon } from '@redocly/theme/icons/DocumentIcon/DocumentIcon';
+import { HexagonOutlineIcon } from '@redocly/theme/icons/HexagonOutlineIcon/HexagonOutlineIcon';
 
 import { panelKind } from '../../types/common.js';
 import { getFileExtension } from '../../utils/string.js';
@@ -29,6 +30,7 @@ export function DownloadPanelItem({ node }: { node: DownloadNode }): ReactElemen
     file: <FileIcon />,
     graphql: <GraphqlIcon />,
     gql: <GraphqlIcon />,
+    proto: <HexagonOutlineIcon />,
   };
 
   const panelHeader = resolveText(translate, node.titleTranslationKey, node.title);

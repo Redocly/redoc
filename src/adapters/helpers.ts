@@ -9,7 +9,7 @@ import type { ContentType, OpenAPIRef, Referenced } from '../types/common.js';
 import type { OpenAPIMediaType, OpenAPIExample } from '../types/openapi.js';
 
 import { contentType } from '../types/common.js';
-import { readRbacScope, rbacProp } from './rbac.js';
+import { nestedRbacScope, readRbacScope, rbacProp, type RbacScope } from './rbac.js';
 import { isRecord } from '../utils/is-record.js';
 import { localRefPath } from '../utils/refPointer.js';
 import { reportError } from '../telemetry/reportError.js';
@@ -183,19 +183,27 @@ type LegacyExampleHost = {
   'x-example'?: { [mime: string]: unknown };
 };
 
-/** Follows a `components.mediaTypes` reference chain; `undefined` when it is broken or cyclic. */
+/**
+ * Follows a `components.mediaTypes` reference chain; `undefined` when it is broken or cyclic. The
+ * result carries the RBAC markers next to each `$ref` nested with the marker of the target.
+ */
 export function resolveMediaType(
   spec: Record<string, unknown>,
   entry: Referenced<OpenAPIMediaType>,
 ): OpenAPIMediaType | undefined {
   const seen = new Set<string>();
   let mediaType: Referenced<OpenAPIMediaType> | undefined = entry;
+  let refScope: RbacScope | undefined;
   while (isOpenAPIRef(mediaType)) {
     if (seen.has(mediaType.$ref)) return undefined;
     seen.add(mediaType.$ref);
+    refScope = nestedRbacScope(refScope, readRbacScope(mediaType));
     mediaType = resolveRef<Referenced<OpenAPIMediaType>>(spec, mediaType);
   }
-  return isRecord(mediaType) ? mediaType : undefined;
+  if (!isRecord(mediaType)) return undefined;
+  return refScope
+    ? { ...mediaType, ...rbacProp(nestedRbacScope(refScope, readRbacScope(mediaType))) }
+    : mediaType;
 }
 
 /** `undefined` when there is no media type left to render. */

@@ -4,8 +4,9 @@ import { useAtomValue } from 'jotai';
 
 import type { JSX, PropsWithChildren } from 'react';
 
-import { concatClassNames } from '@redocly/theme/core/utils';
-import { HEADING_ANCHOR_CLASS, MARKDOWN_CLASS_NAME } from '@redocly/theme/core/constants';
+import { concatClassNames } from '@redocly/theme/core/utils/class-names';
+import { HEADING_ANCHOR_CLASS } from '@redocly/theme/core/constants/heading';
+import { MARKDOWN_CLASS_NAME } from '@redocly/theme/core/constants/markdown';
 
 import { DeepLinkAnchor, deepLinkHoverReveal } from '../common/DeepLinkAnchor.js';
 import { joinWithSeparator } from '../../utils/url.js';

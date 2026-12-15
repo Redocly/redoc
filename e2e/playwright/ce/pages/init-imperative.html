@@ -60,6 +60,18 @@
 
         'vs-code': () => init(PREVIEW, VS_CODE_OPTIONS, document.querySelector('redoc')),
 
+        // A VS Code webview page, with a $ref the editor could not resolve left in the definition.
+        'vs-code-unresolved-ref': () => {
+          const base = document.createElement('base');
+          base.href = 'vscode-webview://panel/index.html';
+          document.head.append(base);
+          const definition = {
+            ...PREVIEW,
+            components: { schemas: { Item: { $ref: './schemas/item.yaml' } } },
+          };
+          return init(definition, VS_CODE_OPTIONS, document.querySelector('redoc'));
+        },
+
         'vs-code-reinit': async () => {
           const element = document.querySelector('redoc');
           let root = init(PREVIEW, VS_CODE_OPTIONS, element);
@@ -70,6 +82,12 @@
             await rendered();
           };
         },
+
+        grpc: () =>
+          init('/specs/cafe-grpc/cafe.proto', {
+            info: { title: 'Cafe gRPC', version: '1.0.0' },
+            servers: [{ url: 'grpcs://grpc.cafe.example.com:443', description: 'Production' }],
+          }),
 
         'bad-definition': () => init('/fixtures/broken.yaml'),
         malformed: () => init('/fixtures/malformed.yaml'),

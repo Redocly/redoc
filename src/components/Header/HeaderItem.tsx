@@ -11,7 +11,9 @@ import { H1 as Heading1 } from '@redocly/theme/components/Typography/H1';
 import { H2 as Heading2 } from '@redocly/theme/components/Typography/H2';
 import { H3 as Heading3 } from '@redocly/theme/components/Typography/H3';
 import { H4 as Heading4 } from '@redocly/theme/components/Typography/H4';
-import { breakpoints } from '@redocly/theme/core/openapi';
+import { WordBreakText } from '@redocly/theme/components/WordBreakText/WordBreakText';
+import { breakpoints } from '@redocly/theme/core/utils/media-css';
+import { CallKindIcon } from '@redocly/theme/components/Tags/CallKindIcon';
 
 import { useSpecTranslate } from '../../hooks/useTranslate.js';
 import { resolveText } from '../../utils/resolveText.js';
@@ -23,11 +25,13 @@ import { joinWithSeparator, toRelativePath } from '../../utils/url.js';
 import { encodeBackSlashes } from '../../utils/string.js';
 import { buildDeepLinkUrl, getDeepLinkId } from '../../utils/deep-link.js';
 import { useNavigationUrlNormalizer } from '../../hooks/useNormalizeUrl.js';
+import { useHeadingTag } from '../../hooks/useHeadingTag.js';
 import { ItemIdContext } from '../../hooks/useDeepLinkSection.js';
 import { ArgsCollapsed } from '../graphql/styled.js';
 import { ResponsesDeepLinkAnchor } from './ResponseDeepLinkAnchor.js';
 import { HeaderResponseCodeTabs } from './HeaderResponseCodeTabs.js';
 import { HeaderPageActions } from './HeaderPageActions.js';
+import { GrpcMethodSignature } from './GrpcMethodSignature.js';
 import { ExpandAllButton } from '../common/ExpandAllButton.js';
 import {
   useHeaderExpandableKeys,
@@ -65,6 +69,7 @@ function HeaderItemComponent({ node, path, parentNode }: HeaderItemProps): React
   const itemId = useContext(ItemIdContext);
   const responseCodes = useResponseCodes(parentNode, deepLinkSuffix);
   const title = resolveText(translate, node.labelTranslationKey, node.label);
+  const headingTag = useHeadingTag(level);
   const relativePathForLink = useMemo(
     () => (path ? toRelativePath(path, routingBasePath) : ''),
     [path, routingBasePath],
@@ -108,7 +113,7 @@ function HeaderItemComponent({ node, path, parentNode }: HeaderItemProps): React
       <>
         {deepLinkElement}
         {badgesBefore.map(renderPropertyBadge)}
-        {title}
+        <WordBreakText text={title} />
         {badgesAfter.map(renderPropertyBadge)}
       </>
     );
@@ -126,32 +131,20 @@ function HeaderItemComponent({ node, path, parentNode }: HeaderItemProps): React
       </>
     );
 
-    switch (level) {
-      case 1:
-        return <H1 $inline={isGraphQL}>{titleWithBadges}</H1>;
-      case 2:
-        return <H2 $inline={isGraphQL}>{titleWithStatusBadges}</H2>;
-      case 3:
-        return <H3 $inline={isGraphQL}>{titleWithStatusBadges}</H3>;
-      case 4:
-        return <H4 $inline={isGraphQL}>{titleWithBadges}</H4>;
-      case 5:
-        return <H5 $inline={isGraphQL}>{titleWithBadges}</H5>;
-      case 6:
-        return (
-          <H4 as="h6" $inline={isGraphQL}>
-            {titleWithBadges}
-          </H4>
-        );
-      default:
-        return null;
-    }
+    const Heading = HEADINGS[level];
+    if (!Heading) return null;
+    return (
+      <Heading as={headingTag} $inline={isGraphQL}>
+        {level === 2 || level === 3 ? titleWithStatusBadges : titleWithBadges}
+      </Heading>
+    );
   }, [
     deepLinkElement,
     badgesBefore,
     title,
     badgesAfter,
     level,
+    headingTag,
     showDeprecated,
     translate,
     isWebhook,
@@ -165,7 +158,13 @@ function HeaderItemComponent({ node, path, parentNode }: HeaderItemProps): React
       {protocolTag && (
         <ProtocolTag color={protocolTag.color} borderless>
           {protocolTag.label}
+          <CallKindIcon callKind={protocolTag.color} />
         </ProtocolTag>
+      )}
+      {node.grpcMessageRole && (
+        <GrpcMessageRole $spacingBeforeResponses={deepLinkSuffix === 'response'}>
+          {node.grpcMessageRole}
+        </GrpcMessageRole>
       )}
       <HeadingContentWrapper
         id={deepLinkSuffix ? getDeepLinkId(itemLink) : undefined}
@@ -198,6 +197,7 @@ function HeaderItemComponent({ node, path, parentNode }: HeaderItemProps): React
           </HeaderPageActionsSlot>
         )}
       </HeadingContentWrapper>
+      {node.grpcSignature && <GrpcMethodSignature name={label} signature={node.grpcSignature} />}
       {isGraphQL && (
         <GraphQLHeaderExtras
           returnType={graphqlReturnType}
@@ -223,7 +223,7 @@ const HeadingContentWrapper = styled.div<{
   flex-wrap: nowrap;
   gap: var(--spacing-xs);
 
-  &:has(h4) {
+  &:has([data-component-name='Typography/H4']) {
     margin-bottom: ${({ $spacingBeforeResponses }) =>
       $spacingBeforeResponses ? 'var(--spacing-base)' : 'var(--spacing-xs)'};
   }
@@ -231,7 +231,7 @@ const HeadingContentWrapper = styled.div<{
   ${({ $isAsyncApi }) =>
     $isAsyncApi &&
     css`
-      &:has(h4, h6) {
+      &:has([data-component-name='Typography/H4']) {
         margin-top: var(--spacing-md);
         margin-bottom: 0;
       }
@@ -303,6 +303,16 @@ const ProtocolTag = styled(TextBadge)`
   margin-top: var(--spacing-md);
 `;
 
+const GrpcMessageRole = styled.span<{ $spacingBeforeResponses: boolean }>`
+  display: block;
+  margin-top: ${({ $spacingBeforeResponses }) =>
+    $spacingBeforeResponses ? 'var(--spacing-xl)' : 'var(--spacing-md)'};
+  color: var(--text-color-secondary);
+  font-family: var(--font-family-monospaced);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-base);
+`;
+
 const GqlTitleWithArgs = styled.div`
   display: block;
   min-width: 0;
@@ -365,5 +375,7 @@ const H5 = styled.h5<{ $inline?: boolean }>`
   line-height: var(--line-height-lg);
   color: var(--text-color-primary);
 `;
+
+const HEADINGS = [undefined, H1, H2, H3, H4, H5, H4] as const;
 
 export const HeaderItem = memo(HeaderItemComponent);

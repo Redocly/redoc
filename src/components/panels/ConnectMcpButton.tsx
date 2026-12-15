@@ -7,8 +7,8 @@ import { DropdownMenu } from '@redocly/theme/components/Dropdown/DropdownMenu';
 import { DropdownMenuItem } from '@redocly/theme/components/Dropdown/DropdownMenuItem';
 import { PageActionsMenuItem } from '@redocly/theme/components/PageActions/PageActionsMenuItem';
 import { SplitButton } from '@redocly/theme/components/SplitButton/SplitButton';
-import { MCP_CLIENTS } from '@redocly/theme/core/constants';
-import { generateMCPDeepLink, getMcpServerName } from '@redocly/theme/core/utils';
+import { MCP_CLIENTS } from '@redocly/theme/core/constants/mcp';
+import { generateMCPDeepLink, getMcpServerName } from '@redocly/theme/core/utils/mcp';
 import { MCP_CLIENT_ICONS } from '@redocly/theme/icons/mcp-client-icons';
 
 import { MenuScope } from '../common/BodyPortal.js';

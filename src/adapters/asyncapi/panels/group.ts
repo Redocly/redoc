@@ -46,7 +46,6 @@ export function buildGroupItemsPanel({
           name: channelLabel,
           color: channelLabel.toLowerCase(),
         },
-        deprecated: false,
       };
     }),
   };

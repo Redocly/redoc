@@ -51,6 +51,6 @@ export function useManualScrollAnchor({
     if (rect.top >= 0) return;
     const delta = rect.height - placeholderHeight;
     if (delta === 0) return;
-    window.scrollBy(0, delta);
+    window.scrollBy({ top: delta, behavior: 'instant' });
   }, [mounted, ref, placeholderHeight]);
 }

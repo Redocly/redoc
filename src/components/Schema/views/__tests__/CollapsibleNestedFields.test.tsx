@@ -20,7 +20,7 @@ import {
   getCollapsibleNestedInitialExpanded,
 } from '../CollapsibleNestedFields.js';
 import { switcherLabel } from '../../../../types/schema.js';
-import { reassertUrlHash } from '../../../../hooks/useUrlHashReassert.js';
+import { reassertUrlHash } from '../../../../utils/url-channel.js';
 import { createStore, Provider } from 'jotai';
 
 describe('useIsDeepLinkTarget', () => {
@@ -162,14 +162,14 @@ describe('buildNestedFieldsLabel', () => {
       properties: {
         a: { type: 'string' },
         b: { type: 'number' },
-      } as Record<string, PropertyType>,
+      },
     };
     expect(buildNestedFieldsLabel(property)).toBe('Show 2 properties');
   });
 
   it('omits the count and uses singular for a single object property', () => {
     const property: Pick<PropertyType, 'properties' | 'items'> = {
-      properties: { a: { type: 'string' } } as Record<string, PropertyType>,
+      properties: { a: { type: 'string' } },
     };
     expect(buildNestedFieldsLabel(property)).toBe('Show property');
   });
@@ -186,7 +186,7 @@ describe('buildNestedFieldsLabel', () => {
             price: { type: 'number' },
             inStock: { type: 'boolean' },
           },
-        } as PropertyType,
+        },
       ],
     };
     expect(buildNestedFieldsLabel(property)).toBe('Show 5 array properties');
@@ -198,7 +198,7 @@ describe('buildNestedFieldsLabel', () => {
         {
           type: 'object',
           properties: { id: { type: 'integer' } },
-        } as PropertyType,
+        },
       ],
     };
     expect(buildNestedFieldsLabel(property)).toBe('Show array property');
@@ -213,7 +213,7 @@ describe('buildNestedFieldsLabel', () => {
             id: { type: 'integer', accessMode: 'read-only' },
             name: { type: 'string' },
           },
-        } as PropertyType,
+        },
       ],
     };
     expect(buildNestedFieldsLabel(property, true)).toBe('Show array property');
@@ -245,7 +245,7 @@ describe('buildNestedFieldsLabel', () => {
               },
             },
           },
-        } as PropertyType,
+        },
       ],
     };
     expect(buildNestedFieldsLabel(property)).toBe('Show 2 array properties');
@@ -253,7 +253,7 @@ describe('buildNestedFieldsLabel', () => {
 
   it('falls back to "Show details" for an array of primitives', () => {
     const property: Pick<PropertyType, 'properties' | 'items'> = {
-      items: [{ type: 'string' } as PropertyType],
+      items: [{ type: 'string' }],
     };
     expect(buildNestedFieldsLabel(property)).toBe('Show details');
   });
@@ -263,7 +263,7 @@ describe('buildNestedFieldsLabel', () => {
       properties: {
         name: { type: 'string' },
         itemType: { type: 'string' },
-      } as Record<string, PropertyType>,
+      },
       switcher: {
         type: 'discriminator',
         label: switcherLabel.DISCRIMINATOR,
@@ -276,7 +276,7 @@ describe('buildNestedFieldsLabel', () => {
               name: { type: 'string' },
               itemType: { type: 'string' },
               brewingMethod: { type: 'string' },
-            } as Record<string, PropertyType>,
+            },
           },
           tea: {
             isDeprecated: false,
@@ -285,7 +285,7 @@ describe('buildNestedFieldsLabel', () => {
               name: { type: 'string' },
               itemType: { type: 'string' },
               steepingTime: { type: 'number' },
-            } as Record<string, PropertyType>,
+            },
           },
         },
       },
@@ -324,7 +324,7 @@ describe('getCollapsibleNestedInitialExpanded', () => {
 });
 
 const stubProperty: Pick<PropertyType, 'properties' | 'items'> = {
-  properties: { x: { type: 'string' } } as Record<string, PropertyType>,
+  properties: { x: { type: 'string' } },
 };
 
 function renderCollapsible(initialHash: string) {
@@ -625,10 +625,7 @@ describe('countNestedFields', () => {
   it('counts object properties', () => {
     expect(
       countNestedFields({
-        properties: { a: { type: 'string' }, b: { type: 'number' } } as Record<
-          string,
-          PropertyType
-        >,
+        properties: { a: { type: 'string' }, b: { type: 'number' } },
       }),
     ).toEqual({ count: 2, isArray: false });
   });
@@ -636,13 +633,13 @@ describe('countNestedFields', () => {
   it('flags array item properties', () => {
     expect(
       countNestedFields({
-        items: [{ type: 'object', properties: { id: { type: 'integer' } } } as PropertyType],
+        items: [{ type: 'object', properties: { id: { type: 'integer' } } }],
       }),
     ).toEqual({ count: 1, isArray: true });
   });
 
   it('returns null for an array of primitives', () => {
-    expect(countNestedFields({ items: [{ type: 'string' } as PropertyType] })).toBeNull();
+    expect(countNestedFields({ items: [{ type: 'string' }] })).toBeNull();
   });
 });
 

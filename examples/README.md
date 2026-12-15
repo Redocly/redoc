@@ -2,7 +2,8 @@
 
 Self-contained projects showing how to embed Redoc. Copy one, point it at your own API
 description, done. Every example renders the same Cafe API, loaded from a pinned copy in the
-public Redoc repository:
+public Redoc repository. [`react`](./react) also renders the Cafe gRPC API from `.proto` files at
+`/grpc`:
 
 ```
 https://cdn.jsdelivr.net/gh/Redocly/redoc@1f67fe5ae769910c1144d76ac0786bcb5499d712/demo/cafe.yaml
@@ -54,7 +55,8 @@ Requires Docker. The harness lives with the other end-to-end tests, in
 Nothing in this directory is test code.
 
 The smoke opens the page, clicks through the sidebar to a known Cafe item, checks the heading,
-reopens the deep link in a fresh tab, and fails on any page or console error.
+reopens the deep link in a fresh tab, and fails on any page or console error. For
+[`react`](./react), it does the same on the gRPC page at `/grpc`.
 
 ## Adding an example
 

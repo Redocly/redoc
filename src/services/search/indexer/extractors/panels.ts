@@ -2,10 +2,7 @@ import { hasRbacScope } from '../../../../adapters/rbac.js';
 
 import type {
   ContainerNode,
-  EmailPanelItem,
-  ExternalLinkPanelItem,
   InfoMetadataNode,
-  KeyValuePanelItem,
   ServersPanelItem,
 } from '../../../../types/content.js';
 import type { ExtractContext } from './context.js';
@@ -45,7 +42,7 @@ export function extractPanelRows(container: ContainerNode, ctx: ExtractContext):
     for (const child of panel.children ?? []) {
       switch (child.kind) {
         case panelKind.SERVERS:
-          for (const server of (child as ServersPanelItem).servers) {
+          for (const server of child.servers) {
             if (hasRbacScope(server)) continue;
             addRow(
               ctx,
@@ -62,7 +59,7 @@ export function extractPanelRows(container: ContainerNode, ctx: ExtractContext):
           }
           break;
         case panelKind.ATTRIBUTE: {
-          const item = child as KeyValuePanelItem;
+          const item = child;
           addRow(
             ctx,
             makeParam({
@@ -75,7 +72,7 @@ export function extractPanelRows(container: ContainerNode, ctx: ExtractContext):
           break;
         }
         case panelKind.EXTERNAL_LINK: {
-          const item = child as ExternalLinkPanelItem;
+          const item = child;
           addRow(
             ctx,
             makeParam({
@@ -88,7 +85,7 @@ export function extractPanelRows(container: ContainerNode, ctx: ExtractContext):
           break;
         }
         case panelKind.EMAIL: {
-          const item = child as EmailPanelItem;
+          const item = child;
           addRow(
             ctx,
             makeParam({

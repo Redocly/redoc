@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package shared;
+
+// Common types used across the API
+message Address {
+  string street = 1;
+  string city = 2;
+  string state = 3;
+  string zip_code = 4;
+  string country = 5;
+}
+
+message Money {
+  string currency = 1;  // ISO 4217 currency code (e.g., "USD", "EUR")
+  int64 amount = 2;     // Amount in smallest currency unit (e.g., cents)
+}
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_ACTIVE = 1;
+  STATUS_INACTIVE = 2;
+  STATUS_DELETED = 3;
+}
+

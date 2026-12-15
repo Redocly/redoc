@@ -62,8 +62,7 @@ function renderResponsesSection(
             },
           },
         },
-        mediaType: 'application/json',
-        schemaId: '403-response-body',
+        mediaTypeContent: { 'application/json': { schemaId: '403-response-body' } },
       },
     ],
   } as ItemContentNode;

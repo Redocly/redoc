@@ -1325,6 +1325,94 @@ describe('generatedExampleAtom inline oneOf next to host keywords', () => {
   });
 });
 
+describe('generatedExampleAtom oneOf below a property of a oneOf variant', () => {
+  const id = (name: string) => `components/schemas/${name}`;
+  const ref = (name: string) => ({ $ref: `#/${id(name)}` });
+  const entry = (name: string, data: Record<string, unknown>): [string, SchemaEntry] => [
+    id(name),
+    { id: id(name), kind: schemaKind.JSON_SCHEMA, data },
+  ];
+  const details = (name: string) =>
+    entry(name, { type: 'object', properties: { marker: { type: 'string', enum: [name] } } });
+  const response = (letter: string) =>
+    entry(`Response${letter}`, {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: [letter] },
+        details: { oneOf: [ref(`${letter}One`), ref(`${letter}Two`)] },
+        message: { oneOf: [{ type: 'string', enum: [`${letter} text`] }, { type: 'null' }] },
+        items: { type: 'array', items: { anyOf: [ref(`${letter}One`), ref(`${letter}Two`)] } },
+      },
+    });
+  const schemaStore: Record<string, SchemaEntry> = Object.fromEntries([
+    entry('Result', { oneOf: [ref('ResponseA'), ref('ResponseB'), ref('ResponseC')] }),
+    entry('AnyResult', { anyOf: [ref('ResponseA'), ref('ResponseB')] }),
+    entry('Envelope', {
+      type: 'object',
+      properties: { result: { oneOf: [ref('ResponseA'), ref('ResponseB')] } },
+    }),
+    ...['A', 'B', 'C'].flatMap((letter) => [
+      response(letter),
+      details(`${letter}One`),
+      details(`${letter}Two`),
+    ]),
+  ]);
+
+  type Body = {
+    kind: string;
+    details: { marker: string };
+    message: string | null;
+    items: { marker: string }[];
+  };
+  const sample = (schema: string, activeOneOf: Record<string, number>) =>
+    setupStore({ schemaStore, itemId: ITEM_ID, activeOneOf }).get(
+      generatedExampleAtom(
+        buildExampleAtomKey(id(schema), 'response', 'application/json', ITEM_ID),
+      ),
+    );
+  const summary = ({ kind, details: { marker }, message, items }: Body) =>
+    [kind, marker, String(message), items[0].marker].join(', ');
+  const result = (activeOneOf: Record<string, number>, schema = 'Result') =>
+    summary(sample(schema, activeOneOf) as Body);
+  const envelope = (activeOneOf: Record<string, number>) =>
+    summary((sample('Envelope', activeOneOf) as { result: Body }).result);
+
+  it('keeps the selected variant when a switcher inside it changes', () => {
+    expect(result({ '&oneof=0/details/One of:': 1 })).toBe('A, ATwo, A text, AOne');
+    expect(result({ '&oneof=0/message/One of:': 1 })).toBe('A, AOne, null, AOne');
+    expect(result({ '&oneof=0/items[]/Any of:': 1 })).toBe('A, AOne, A text, ATwo');
+    expect(result({ '&oneof=0/details/Any of:': 1 }, 'AnyResult')).toBe('A, AOne, A text, AOne');
+  });
+
+  it('does not apply the picks of one variant to another variant', () => {
+    const picksInA = {
+      '&oneof=0/details/One of:': 1,
+      '&oneof=0/message/One of:': 1,
+      '&oneof=0/items[]/Any of:': 1,
+    };
+    expect(result({ ...picksInA, 'One of:': 1 })).toBe('B, BOne, B text, BOne');
+    expect(result({ ...picksInA, 'Any of:': 1 }, 'AnyResult')).toBe('B, BOne, B text, BOne');
+  });
+
+  it('applies the picks of the selected variant after picks in other variants', () => {
+    const picks = {
+      '&oneof=0/details/One of:': 1,
+      '&oneof=1/details/One of:': 1,
+      '&oneof=1/message/One of:': 1,
+      '&oneof=2/items[]/Any of:': 1,
+    };
+    expect(result({ ...picks, 'One of:': 0 })).toBe('A, ATwo, A text, AOne');
+    expect(result({ ...picks, 'One of:': 1 })).toBe('B, BTwo, null, BOne');
+    expect(result({ ...picks, 'One of:': 2 })).toBe('C, COne, C text, CTwo');
+  });
+
+  it('follows the same switchers when the oneOf is the schema of a property', () => {
+    const picks = { 'result&oneof=0/details/One of:': 1, 'result&oneof=1/message/One of:': 1 };
+    expect(envelope(picks)).toBe('A, ATwo, A text, AOne');
+    expect(envelope({ ...picks, 'result/One of:': 1 })).toBe('B, BOne, null, BOne');
+  });
+});
+
 describe('generatedExampleAtom inline oneOf of refs next to host keywords', () => {
   const bodyId = 'components/schemas/Adoption';
   const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });

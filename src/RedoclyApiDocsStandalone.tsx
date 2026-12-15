@@ -3,7 +3,7 @@ import { createMarkdocAdapter } from './components/markdoc/markdocAdapter.js';
 import { styled } from 'styled-components';
 import { useAtomValue } from 'jotai';
 
-import type { PropsWithChildren, ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import type { ApiItem, ApiStore } from './types/store.js';
 import type { RawApiDocsOptions } from './types/options.js';
 import type { RedocTelemetryConfig } from './telemetry/RedocTelemetry.js';
@@ -12,7 +12,6 @@ import type { RawLogo } from './types/common.js';
 import type { BuildTimings } from './telemetry/index.js';
 
 import { SidebarLogo } from '@redocly/theme/components/SidebarLogo/SidebarLogo';
-import { ThemeDataContext, type ThemeDataTransferObject } from '@redocly/theme/core/openapi';
 
 import { isRecord } from './adapters/helpers.js';
 import {
@@ -32,29 +31,13 @@ import { collapsedSidebarAtom } from './jotai/app.js';
 import { PrePaintColorModeScript } from './components/PrePaintColorModeScript.js';
 import { useRedocRootClassName } from './components/RedocRoot.js';
 import { PortalScope } from './components/common/BodyPortal.js';
-import { STANDALONE_THEME_CONFIG } from './standaloneThemeConfig.js';
 import { compose } from './utils/compose.js';
 import { normalizePath } from './utils/url.js';
 import { isTelemetryDisabled } from './options/helpers.js';
 import { withRouter } from './hoc/withRouter.js';
 import { withStoreProvider } from './hoc/withStoreProvider.js';
-import { useCodeHighlight } from './hooks/useCodeHighlight.js';
 import { useAgentTools } from './hooks/useAgentTools.js';
-
-const ThemeDataProvider = ({ children }: PropsWithChildren): ReactElement => {
-  const dataTransferObject = useMemo(
-    () =>
-      ({
-        hooks: { useCodeHighlight },
-        ...(STANDALONE_THEME_CONFIG ? { config: STANDALONE_THEME_CONFIG } : {}),
-      }) as ThemeDataTransferObject,
-    [],
-  );
-
-  return (
-    <ThemeDataContext.Provider value={dataTransferObject}>{children}</ThemeDataContext.Provider>
-  );
-};
+import { StandaloneThemeDataProvider } from './components/StandaloneThemeData.js';
 
 type RedoclyApiDocsStandaloneProps = {
   items: ApiItem[];
@@ -111,7 +94,7 @@ const RedoclyApiDocsStandalone = compose(
   const layoutStyle = useMemo(() => getStandaloneLayoutStyle(options), [options]);
 
   return (
-    <ThemeDataProvider>
+    <StandaloneThemeDataProvider>
       <TelemetryContext.Provider value={telemetry}>
         <PortalScope>
           <StandaloneLayout className={rootClassName} style={layoutStyle} suppressHydrationWarning>
@@ -141,7 +124,7 @@ const RedoclyApiDocsStandalone = compose(
           </StandaloneLayout>
         </PortalScope>
       </TelemetryContext.Provider>
-    </ThemeDataProvider>
+    </StandaloneThemeDataProvider>
   );
 });
 

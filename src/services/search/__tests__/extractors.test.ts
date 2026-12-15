@@ -333,6 +333,20 @@ describe('bodyExtractor request body description', () => {
       deepLink: '/pets/list#pets/list/callbacks/onevent/request/body',
     });
   });
+
+  it('names the request body description row after the media types of its map', () => {
+    const ctx = makeContext();
+    const node = makeNode({
+      variant: 'body',
+      description: 'Cart snapshot',
+      mediaTypeSchemas: { 'application/json': {}, 'application/xml': {} },
+    });
+    for (const extractor of extractorsFor(node)) extractor.extract(node, ctx);
+
+    expect(Object.values(ctx.paramsMap).map(({ name }) => name)).toEqual([
+      'application/json, application/xml',
+    ]);
+  });
 });
 
 describe('extractSecurityRows', () => {

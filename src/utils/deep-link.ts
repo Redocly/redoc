@@ -377,6 +377,7 @@ export function hashIsOutsideCallbacks(hashId: string, itemId: string): boolean 
 // ── Legacy hash helpers (for scroll) ────────────────────────────────────────
 
 const LEGACY_HASH_RE = /^(tag|operation|paths|section)(\/.*)$/;
+const LEGACY_PATH_RE = /^(tag|operation)(\/.*)$/;
 
 /**
  * The route-shaped path (lowercased, leading `/`) a legacy single-page hash points at, or `''`
@@ -392,14 +393,14 @@ export function getLegacyHash(hash: string): string {
   return path.replace(/#/g, '_');
 }
 
-/** Map a legacy single-page hash (`#section/…`, `#tag/…`, `#operation/…`) or a page's previous
- *  route to its route URL in the multi-page engine; `undefined` for a genuine in-page anchor
- *  (e.g. a field deep link). A sub-section tail past the route (`#operation/<id>/callbacks`)
- *  becomes the element-id hash. */
+/** Map a legacy single-page hash (`#section/…`, `#tag/…`, `#operation/…`) to its route URL in
+ *  the multi-page engine; `undefined` for a genuine in-page anchor (e.g. a field deep link).
+ *  A sub-section tail past the route (`#operation/<id>/callbacks`) becomes the element-id hash. */
 export function resolveLegacyHashToRoute(
   hash: string,
   basePath: string,
   routeIndex: RouteIndex,
+  fromPath = false,
 ): string | undefined {
   const id = hashToElementId(hash);
   if (!id) return undefined;
@@ -407,13 +408,7 @@ export function resolveLegacyHashToRoute(
   const direct = normalizePath(joinWithSeparator(basePath, id));
   if (resolveRouteByPathname(routeIndex, direct)) return direct;
 
-  const directSegments = direct.toLowerCase().split('/');
-  for (let end = directSegments.length; end > 1; end--) {
-    const previousPath = directSegments.slice(0, end).join('/');
-    if (resolveRouteByPathname(routeIndex, previousPath)) break;
-    const moved = routeIndex.allRoutes.find((route) => route.previousPath === previousPath);
-    if (moved) return withSectionHash(moved.path, directSegments.slice(end).join('/'), basePath);
-  }
+  if (fromPath && !LEGACY_PATH_RE.test(id)) return undefined;
 
   const legacyHash = getLegacyHash(hash);
   if (!legacyHash) return undefined;
@@ -421,9 +416,7 @@ export function resolveLegacyHashToRoute(
   const segments = legacyHash.split('/').filter(Boolean);
   for (let end = segments.length; end > 0; end--) {
     const candidate = '/' + segments.slice(0, end).join('/');
-    const match =
-      routeIndex.allRoutes.find((route) => route.path.endsWith(candidate)) ??
-      routeIndex.allRoutes.find((route) => route.previousPath?.endsWith(candidate));
+    const match = routeIndex.allRoutes.find((route) => route.path.endsWith(candidate));
     if (!match) continue;
 
     return withSectionHash(match.path, segments.slice(end).join('/'), basePath);
@@ -432,19 +425,42 @@ export function resolveLegacyHashToRoute(
   return undefined;
 }
 
+/** True when a hash router handed a legacy single-page fragment (`#section/…`, `#paths/…`,
+ *  not `#/…`) over as the route location, including during hydration before hash hrefs flip. */
+export function isLegacyHashRouterFragment({
+  pathname,
+  search = '',
+  hash,
+}: {
+  pathname: string;
+  search?: string;
+  hash: string;
+}): boolean {
+  if (typeof window === 'undefined') return false;
+  const rawHash = window.location.hash;
+  if (!rawHash || rawHash.startsWith('#/')) return false;
+  const fragment = rawHash.slice(1);
+  const route = (pathname + search + hash).replace(/^\//, '');
+  return route === fragment || tryDecodeURIComponent(route) === tryDecodeURIComponent(fragment);
+}
+
 /** The URL that a location matching no route redirects to; `undefined` when nothing moved there. */
 export function resolveUnmatchedUrl(
   pathname: string,
   hash: string,
   basePath: string,
   routeIndex: RouteIndex,
+  isLegacyFragment = false,
 ): string | undefined {
-  // A hash router hands a legacy fragment (`#tag/…`) over as the path, and cuts it at a second `#`.
+  // A hash router hands a legacy fragment (`#tag/…`, `#section/…`) over as the path, and cuts it at a second `#`.
   const pathAsHash = `#${toElementId(pathname, basePath) ?? ''}`;
+  const fromPath = !isLegacyFragment;
   return (
     resolveUnsanitizedIdUrl(pathname, hash, basePath, routeIndex) ??
-    resolveLegacyHashToRoute(hashToElementId(hash) ? hash : pathAsHash, basePath, routeIndex) ??
-    (hash ? resolveLegacyHashToRoute(pathAsHash + hash, basePath, routeIndex) : undefined)
+    (hashToElementId(hash)
+      ? resolveLegacyHashToRoute(hash, basePath, routeIndex)
+      : resolveLegacyHashToRoute(pathAsHash, basePath, routeIndex, fromPath)) ??
+    (hash ? resolveLegacyHashToRoute(pathAsHash + hash, basePath, routeIndex, fromPath) : undefined)
   );
 }
 
@@ -455,11 +471,12 @@ export function isNotFoundUrl(
   hash: string,
   basePath: string,
   routeIndex: RouteIndex,
+  isLegacyFragment = false,
 ): boolean {
   return (
     routeIndex.allRoutes.length > 0 &&
     !resolveRouteByPathname(routeIndex, pathname) &&
-    resolveUnmatchedUrl(pathname, hash, basePath, routeIndex) === undefined
+    resolveUnmatchedUrl(pathname, hash, basePath, routeIndex, isLegacyFragment) === undefined
   );
 }
 

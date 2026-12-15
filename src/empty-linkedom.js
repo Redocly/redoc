@@ -1,6 +1,6 @@
 // Browser-bundle stub for `linkedom` (see vite.config.ts).
 // The real module is only needed in the `typeof window === 'undefined'` branch
-// of src/adapters/utils/dompurify.ts; the tsgo build keeps the real import
+// of src/adapters/utils/dompurify.ts; the tsc build keeps the real import
 // for the Node/SSR path. Must be a named export — rollup hard-errors on
 // missing named exports.
 export const parseHTML = () => {

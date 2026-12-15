@@ -24,6 +24,7 @@ import {
   RefLink,
   RefFieldSpan,
 } from './shared-panel-styles.js';
+import { GrpcReferencesPanelItem } from './GrpcReferencesPanelItem.js';
 import { useNavigationUrlNormalizer } from '../../hooks/useNormalizeUrl.js';
 
 type ReferenceListItem = {
@@ -39,6 +40,7 @@ type ReferenceRowProps = {
 };
 
 export function ReferencesPanelItem({ node }: { node: ReferencesNode }): ReactElement | null {
+  if (node.children[0]?.grpcTypeName) return <GrpcReferencesPanelItem node={node} />;
   return <TypeReferencesPanelItem node={node} />;
 }
 

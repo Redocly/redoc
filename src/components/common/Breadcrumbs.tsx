@@ -7,7 +7,7 @@ import { Dropdown } from '@redocly/theme/components/Dropdown/Dropdown';
 import { DropdownMenu } from '@redocly/theme/components/Dropdown/DropdownMenu';
 import { DropdownMenuItem } from '@redocly/theme/components/Dropdown/DropdownMenuItem';
 import { Tooltip } from '@redocly/theme/components/Tooltip/Tooltip';
-import { trimText } from '@redocly/theme/core/openapi';
+import { trimText } from '@redocly/theme/core/utils/text-trimmer';
 
 import { calculateMaxLength } from '../../utils/calculateMaxLength.js';
 

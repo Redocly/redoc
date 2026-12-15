@@ -13,12 +13,14 @@ import type {
   ServerData,
   SidebarLogo,
   SchemaKind,
+  SchemaDialect,
 } from './common.js';
 import type { McpTool, McpResource, McpPrompt, OpenAPIDefinition } from './openapi.js';
 import type { AsyncApiDefinition } from './asyncapi.js';
 import type { ApiDocsOptions } from './options.js';
 import type { ContentNode } from './content.js';
 import type { GraphqlStoreMeta } from './graphql-store.js';
+import type { GrpcCallSource, ProtoDefinition } from './proto.js';
 
 export type AdapterBuildContextInput = {
   options: ApiDocsOptions;
@@ -27,7 +29,7 @@ export type AdapterBuildContextInput = {
 
 export type ApiDocAdapterProps = {
   type: ApiSpecType;
-  document: OpenAPIDefinition | AsyncApiDefinition | DocumentNode;
+  document: OpenAPIDefinition | AsyncApiDefinition | ProtoDefinition | DocumentNode;
   options: ApiDocsOptions;
   basePath: string;
 };
@@ -68,19 +70,22 @@ export type ItemMeta = {
   breadcrumbs?: BreadcrumbItem[];
   action?: 'send' | 'receive';
   actionLabel?: string;
-  channelBindings?: Record<string, unknown>;
   returnType?: string;
+  /** The call a gRPC method page documents. */
+  grpcCall?: GrpcCallSource;
 };
 
 export type ApiItem = ResolvedNavItem & {
   content: ApiItemContent | null;
   httpVerb?: string;
-  previousRouteSlug?: string;
+  httpVerbLabel?: string;
 };
 
 export type SchemaEntry = {
   id: string;
   kind: SchemaKind;
+  /** Set on JSON Schema converted from another format; picks how the schema is shown and sampled. */
+  dialect?: SchemaDialect;
   title?: string;
   data: Record<string, unknown>;
   /** Set when the entry is the boolean schema itself; `data` is then `{}`. */
@@ -150,7 +155,7 @@ export type GroupItem = {
   prefix?: Badge;
   badges?: Badge[];
   link: string;
-  deprecated: boolean;
+  deprecated?: boolean;
   childTag?: boolean;
 };
 

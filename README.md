@@ -1,9 +1,10 @@
 <div align="center">
 
   **[Learn what's new in Redoc 3.x →](https://redocly.com/redoc-ce)**
+
   **[Redoc 3.x migration guide →](https://redocly.com/docs/redoc/config-migration)**
 
-# Generate beautiful API documentation from OpenAPI, AsyncAPI, and GraphQL
+# Generate beautiful API documentation from OpenAPI, AsyncAPI, GraphQL and gRPC
 
   [![npm](http://img.shields.io/npm/v/redoc.svg)](https://www.npmjs.com/package/redoc) [![License](https://img.shields.io/npm/l/redoc.svg)](https://github.com/Redocly/redoc/blob/main/LICENSE)
 
@@ -12,7 +13,7 @@
 
 ## About Redoc
 
-Redoc is an open source tool for generating documentation from OpenAPI (formerly Swagger), AsyncAPI, and GraphQL definitions.
+Redoc is an open source tool for generating documentation from OpenAPI (formerly Swagger), AsyncAPI, GraphQL and gRPC definitions.
 
 By default Redoc offers a three-panel, responsive layout:
 
@@ -36,6 +37,7 @@ enter the URL for your definition and select **TRY IT**.
 - Responsive three-panel design with menu/scrolling synchronization
 - Support for OpenAPI 3.2, OpenAPI 3.1, OpenAPI 3.0, and Swagger 2.0
 - Support for AsyncAPI 3.x and GraphQL (SDL) — the format is detected from the document
+- Support for gRPC proto2, proto3 and the newer Protobuf Editions(2023, 2024, 2026)
 - MCP (Model Context Protocol) server documentation with the [`x-mcp`](https://redocly.com/docs/platform/content/api-docs/openapi-extensions/x-mcp) specification extension
 - Improved built-in search
 - **Copy**, **Open in ChatGPT**, and **Open in Claude** actions on every page to work with the docs in your AI assistant
@@ -72,7 +74,7 @@ Create an HTML page, or edit an existing one, and add the following within the b
 
 Open the HTML file in your browser, and your API documentation is shown on the page.
 
-Add your own `spec-url` to the `<redoc>` tag; this attribute can also be a local file, an AsyncAPI definition, or a GraphQL schema. The JavaScript library can also be installed locally using `npm` and served from your own server, see the [HTML deployment documentation](https://redocly.com/docs/redoc/v3.x/deployment/html) for more details.
+Add your own `spec-url` to the `<redoc>` tag; this attribute can also be a local file, an AsyncAPI definition, or a GraphQL schema or gRPC proto file. The JavaScript library can also be installed locally using `npm` and served from your own server, see the [HTML deployment documentation](https://redocly.com/docs/redoc/v3.x/deployment/html) for more details.
 
 ### Use the React component
 

@@ -10,8 +10,7 @@ import { nodeTypes } from '../../../../types/common.js';
 import { graphqlFixture, renderWithFixture } from '../../../__tests__/harness.js';
 import { ItemContentRenderer } from '../../../ItemContent/ItemContentRenderer.js';
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
+vi.mock('@redocly/theme/core/hooks/use-theme-hooks', () => ({
   useThemeHooks: () => createThemeHooksStub(),
 }));
 

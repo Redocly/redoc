@@ -11,6 +11,7 @@ import { contentType, itemVariant } from '../../types/common.js';
 import { globalStoreAtom } from '../../jotai/store.js';
 import { normalizeOptions } from '../../options/normalizeOptions.js';
 import { useCopySpecSlice } from '../useCopySpecSlice.js';
+import { parseProto } from '../../services/proto/index.js';
 
 function expectDefined<T>(value: T | null | undefined): T {
   expect(value).toBeDefined();
@@ -277,5 +278,28 @@ describe('useCopySpecSlice — OpenAPI regression', () => {
     });
 
     await expect(expectDefined(result.current).getText()).resolves.toMatch(/\n {4}Pet:\n/);
+  });
+});
+
+describe('useCopySpecSlice — gRPC', () => {
+  it('copies the whole API as proto on the overview page', async () => {
+    const definition = await parseProto({
+      entry: 'cafe.proto',
+      read: async () =>
+        'syntax = "proto3";\npackage cafe.v1;\n\nservice Menu {\n  rpc GetMenu(MenuRequest) returns (MenuReply);\n  rpc ListDrinks(MenuRequest) returns (MenuReply);\n}\n\nmessage MenuRequest {}\n\nmessage MenuReply {\n  repeated string names = 1;\n}\n',
+    });
+    const { result } = renderCopySpecSlice({
+      specType: 'grpc',
+      definition,
+      routes: [makeRoute('overview', { contentType: contentType.OVERVIEW })],
+      pageSlug: 'overview',
+    });
+
+    const slice = expectDefined(result.current);
+    expect(slice.contentKind).toBe('proto');
+    const text = await slice.getText();
+    expect(text).toContain('rpc GetMenu(MenuRequest) returns (MenuReply);');
+    expect(text).toContain('rpc ListDrinks(MenuRequest) returns (MenuReply);');
+    expect(text).toContain('message MenuReply {\n  repeated string names = 1;\n}');
   });
 });

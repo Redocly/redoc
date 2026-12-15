@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
 import { HashRouter, MemoryRouter } from 'react-router';
-import { ACTIVE_SECTION_CHANGE_EVENT } from '@redocly/theme/core/openapi';
+import { ACTIVE_SECTION_CHANGE_EVENT } from '@redocly/theme/core/hooks/use-active-section-id';
 
 import type { ReactNode } from 'react';
 import type { ApiDocsOptions } from '../../types/options.js';
@@ -16,14 +16,11 @@ const { useActiveSectionIdMock } = vi.hoisted(() => ({
   useActiveSectionIdMock: vi.fn(),
 }));
 
-vi.mock('@redocly/theme/core/openapi', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
-  return {
-    ...actual,
-    IS_BROWSER: true,
-    useActiveSectionId: useActiveSectionIdMock,
-  };
-});
+vi.mock('@redocly/theme/core/utils/dom', () => ({ IS_BROWSER: true }));
+vi.mock('@redocly/theme/core/hooks/use-active-section-id', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useActiveSectionId: useActiveSectionIdMock,
+}));
 
 let scrollY = 0;
 Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY });

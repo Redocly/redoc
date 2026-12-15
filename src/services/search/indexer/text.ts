@@ -1,9 +1,4 @@
-import type {
-  ContentNode,
-  ContainerNode,
-  MarkdocNode,
-  OverviewSectionWrapperNode,
-} from '../../../types/content.js';
+import type { ContentNode } from '../../../types/content.js';
 
 import { nodeTypes } from '../../../types/common.js';
 import { extractFullText } from '../../../adapters/utils/markdoc.js';
@@ -14,14 +9,14 @@ export function extractText(children: ContentNode[]): string {
   const visit = (nodes: ContentNode[]): void => {
     for (const node of nodes) {
       if (node.nodeType === nodeTypes.MARKDOC) {
-        const markdocNode = node as MarkdocNode;
+        const markdocNode = node;
         if (isOnlyInlineCode(markdocNode.content)) continue;
         const text = extractFullText(markdocNode.content);
         if (text) parts.push(text);
       } else if (node.nodeType === nodeTypes.CONTAINER) {
-        visit((node as ContainerNode).children);
+        visit(node.children);
       } else if (node.nodeType === nodeTypes.OVERVIEW_SECTION_WRAPPER) {
-        visit((node as OverviewSectionWrapperNode).children);
+        visit(node.children);
       }
     }
   };

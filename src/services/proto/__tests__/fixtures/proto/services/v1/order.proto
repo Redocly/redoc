@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package services.v1;
+
+import "shared/types.proto";
+import "models/user.proto";
+import "proto/models/product.proto";
+
+// Order service with multiple nested imports
+message Order {
+  string id = 1;
+  
+  // Import from models/user.proto
+  models.User customer = 2;
+  
+  // Import from models/product.proto
+  repeated OrderItem items = 3;
+  
+  // Import from shared/types.proto
+  shared.Money total = 4;
+  shared.Address shipping_address = 5;
+  
+  OrderStatus status = 6;
+  
+  string created_at = 7;
+}
+
+message OrderItem {
+  models.Product product = 1;
+  int32 quantity = 2;
+  shared.Money price = 3;
+}
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_STATUS_PENDING = 1;
+  ORDER_STATUS_PROCESSING = 2;
+  ORDER_STATUS_SHIPPED = 3;
+  ORDER_STATUS_DELIVERED = 4;
+  ORDER_STATUS_CANCELLED = 5;
+}
+

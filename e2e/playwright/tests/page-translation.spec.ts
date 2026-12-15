@@ -96,7 +96,7 @@ test.describe('Page translation', () => {
       .click();
     await expect(sample).toContainText('75001');
 
-    await sample.getByRole('button', { name: 'collapse' }).first().click();
+    await sample.getByRole('button', { name: 'Collapse', exact: true }).first().click();
     await expect(sample).not.toContainText('"good"');
   });
 

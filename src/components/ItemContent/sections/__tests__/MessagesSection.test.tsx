@@ -10,32 +10,38 @@ import { TelemetryContext } from '../../../../contexts/telemetry.js';
 import { ItemIdContext } from '../../../../hooks/useDeepLinkSection.js';
 import { itemStoreAtom, itemStoreFieldAtom } from '../../../../jotai/itemStore.js';
 import { MessagesSection } from '../MessagesSection.js';
-import { reassertUrlHash } from '../../../../hooks/useUrlHashReassert.js';
+import { reassertUrlHash } from '../../../../utils/url-channel.js';
 
 vi.mock('../../../common/Markdown.js', () => ({
   Markdown: ({ source }: { source: unknown }) => <span>{String(source)}</span>,
 }));
 
+vi.mock('../../../Schema/SchemaView.js', () => ({
+  SchemaView: ({ schemaId }: { schemaId?: string }) => (
+    <div data-testid="schema-view">{schemaId}</div>
+  ),
+}));
+
 const ITEM_ID = 'rides/topics/ride-requests';
 
-function renderMessagesSection(hash: string, store = createStore()) {
+const RIDE_MESSAGES: NonNullable<ItemContentNode['messages']> = [
+  {
+    name: 'rideRequest',
+    label: 'Ride Request',
+    summary: 'Message summary: ride request',
+  },
+  {
+    name: 'rideRequestCancellation',
+    label: 'Ride Request Cancellation',
+    summary: 'Message summary: ride request cancellation',
+  },
+];
+
+function renderMessagesSection(hash: string, store = createStore(), messages = RIDE_MESSAGES) {
   // `MessagesSection` reads `window.location.hash` directly via the
   // hash-only `useUrlHash` subscription — tests must set jsdom's hash.
   window.location.hash = hash;
-  const node = {
-    messages: [
-      {
-        name: 'rideRequest',
-        label: 'Ride Request',
-        summary: 'Message summary: ride request',
-      },
-      {
-        name: 'rideRequestCancellation',
-        label: 'Ride Request Cancellation',
-        summary: 'Message summary: ride request cancellation',
-      },
-    ],
-  } as ItemContentNode;
+  const node = { messages } as ItemContentNode;
 
   const utils = render(
     <MemoryRouter initialEntries={[{ pathname: `/asyncapi/${ITEM_ID}`, hash }]}>
@@ -315,5 +321,30 @@ describe('MessagesSection', () => {
     renderMessagesSection('');
 
     expect(screen.queryByText('Correlation ID')).not.toBeInTheDocument();
+  });
+
+  it('renders the headers and payload schemas from their schema ids', () => {
+    renderMessagesSection('', createStore(), [
+      {
+        name: 'rideRequest',
+        label: 'Ride Request',
+        schemaId: 'payload-schema',
+        payloadLabel: 'Ride payload',
+        headerSchemaId: 'headers-schema',
+      },
+    ]);
+
+    expect(screen.getByText('Ride payload')).toBeInTheDocument();
+    expect(screen.getAllByTestId('schema-view').map((view) => view.textContent)).toEqual([
+      'headers-schema',
+      'payload-schema',
+    ]);
+  });
+
+  it('renders no headers or payload block for a message without schema ids', () => {
+    renderMessagesSection('', createStore(), [{ name: 'rideRequest', label: 'Ride Request' }]);
+
+    expect(screen.queryByText('Payload')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('schema-view')).not.toBeInTheDocument();
   });
 });

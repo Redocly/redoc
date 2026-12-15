@@ -1,4 +1,5 @@
 import { useAtomValue } from 'jotai';
+import { useId } from 'react';
 
 import type { ReactElement, ReactNode } from 'react';
 import type { ExampleEntry } from '../../../types/store.js';
@@ -10,6 +11,7 @@ import type { FormFieldEncoding } from '../../../utils/form-urlencoded.js';
 import { exampleStoreAtom } from '../../../jotai/examples.js';
 import { globalOptionsAtom, specTypeAtom } from '../../../jotai/store.js';
 import { useHasRedocTelemetry } from '../../../contexts/telemetry.js';
+import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { RESOURCES, useTelemetry } from '../../../telemetry/index.js';
 import { useOperationEvents, type EventOperation } from '../../../events/useOperationEvents.js';
 import { MAX_DISPLAYED_STRING_LENGTH } from '../../../constants/rendering.js';
@@ -51,16 +53,18 @@ export function VariantPicker({
   selection?: SchemaVariantSelection;
   label?: string;
 }): ReactElement | null {
+  const translate = useSpecTranslate();
   if (!selection) return null;
   const { options, activeIdx, onSelect, kind, optionMeta } = selection;
-  const ariaLabel = label ?? (kind === 'discriminator' ? 'Discriminator' : 'Variant');
+  const pickerLabel =
+    label ?? (kind === 'discriminator' ? 'Discriminator' : translate('variant', 'Variant'));
 
   return (
     <MediaTypeRow>
       <PanelDropdownSelect
         value={String(activeIdx)}
         onChange={(value) => onSelect(Number(value))}
-        aria-label={ariaLabel}
+        label={pickerLabel}
         options={options.map((opt, idx) => {
           const meta = optionMeta[idx];
           const labelNode: ReactNode = meta?.isDefaultMapping ? (
@@ -90,8 +94,10 @@ export function ExampleSelector({
   const exampleStore = useAtomValue(exampleStoreAtom);
   const specType = useAtomValue(specTypeAtom);
   const telemetry = useTelemetry();
+  const translate = useSpecTranslate();
 
   if (!exampleIds || exampleIds.length < 2) return null;
+  const exampleLabel = translate('example', 'Example');
 
   const handleChange = (value: string): void => {
     const idx = Number(value);
@@ -120,11 +126,11 @@ export function ExampleSelector({
       <PanelDropdownSelect
         value={String(selectedIdx)}
         onChange={handleChange}
-        aria-label="Example"
+        label={exampleLabel}
         options={exampleIds.map((id, idx) => ({
           key: id,
           value: String(idx),
-          label: exampleStore[id]?.summary ?? `Example ${idx + 1}`,
+          label: exampleStore[id]?.summary ?? `${exampleLabel} ${idx + 1}`,
         }))}
       />
     </MediaTypeRow>
@@ -140,7 +146,7 @@ export function MediaTypeSelector({
   mediaTypes: string[];
   value?: string;
   onChange: (mt: string) => void;
-  label?: string;
+  label: string;
 }): ReactElement | null {
   if (mediaTypes.length === 0) return null;
 
@@ -159,7 +165,7 @@ export function MediaTypeSelector({
       <PanelDropdownSelect
         value={value}
         onChange={onChange}
-        aria-label={label}
+        label={label}
         options={mediaTypes.map((mt) => ({ value: mt, label: mt }))}
       />
     </MediaTypeRow>
@@ -177,52 +183,61 @@ export function PanelDropdownSelect({
   value,
   onChange,
   options,
-  'aria-label': ariaLabel,
+  label,
 }: {
   value?: string;
   onChange: (value: string) => void;
   options: PanelSelectOption[];
-  'aria-label'?: string;
+  label: string;
 }): ReactElement {
   const activeOption = options.find((option) => option.value === value) ?? options[0];
+  const valueId = useId();
+  const labelId = useId();
 
   return (
-    <StyledSelectDropdown
-      withArrow
-      alignment="start"
-      portalled
-      trigger={
-        <SelectDropdownTriggerButton
-          variant="outlined"
-          size="small"
-          type="button"
-          aria-label={ariaLabel}
-        >
-          <SelectDropdownLabel>
-            {activeOption?.labelNode ?? activeOption?.label}
-          </SelectDropdownLabel>
-        </SelectDropdownTriggerButton>
-      }
-    >
-      <MenuScope>
-        <NestedPortalScope>
-          <SelectDropdownMenu>
-            {options.map((option) => (
-              <SelectDropdownMenuItem
-                key={option.key ?? option.value}
-                active={option.value === activeOption?.value}
-                onAction={() => onChange(option.value)}
-                suffix={
-                  option.value === activeOption?.value ? <SelectDropdownCheckmarkIcon /> : undefined
-                }
-              >
-                <SelectDropdownLabel>{option.labelNode ?? option.label}</SelectDropdownLabel>
-              </SelectDropdownMenuItem>
-            ))}
-          </SelectDropdownMenu>
-        </NestedPortalScope>
-      </MenuScope>
-    </StyledSelectDropdown>
+    <>
+      <span id={labelId} hidden>
+        {label}
+      </span>
+      <StyledSelectDropdown
+        withArrow
+        alignment="start"
+        portalled
+        trigger={
+          <SelectDropdownTriggerButton
+            variant="outlined"
+            size="small"
+            type="button"
+            aria-labelledby={`${valueId} ${labelId}`}
+          >
+            <SelectDropdownLabel id={valueId}>
+              {activeOption?.labelNode ?? activeOption?.label}
+            </SelectDropdownLabel>
+          </SelectDropdownTriggerButton>
+        }
+      >
+        <MenuScope>
+          <NestedPortalScope>
+            <SelectDropdownMenu>
+              {options.map((option) => (
+                <SelectDropdownMenuItem
+                  key={option.key ?? option.value}
+                  active={option.value === activeOption?.value}
+                  onAction={() => onChange(option.value)}
+                  suffix={
+                    option.value === activeOption?.value ? (
+                      <SelectDropdownCheckmarkIcon />
+                    ) : undefined
+                  }
+                >
+                  <SelectDropdownLabel>{option.labelNode ?? option.label}</SelectDropdownLabel>
+                </SelectDropdownMenuItem>
+              ))}
+            </SelectDropdownMenu>
+          </NestedPortalScope>
+        </MenuScope>
+      </StyledSelectDropdown>
+    </>
   );
 }
 

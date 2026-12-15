@@ -1,15 +1,11 @@
 import type { MediaTypeContent } from '../../types/content.js';
-import type { OpenAPIExample, OpenAPIMediaType, OpenApiStoreContext } from '../../types/openapi.js';
+import type { OpenAPIMediaType, OpenApiStoreContext } from '../../types/openapi.js';
 
 import { schemaKind } from '../../types/common.js';
-import { isRbacKey, readRbacScope, rbacProp } from '../rbac.js';
-import {
-  pickRenderableDescription,
-  registerExample,
-  registerSchema,
-  resolveRef,
-} from '../helpers.js';
+import { nestedRbacScope, readRbacScope, rbacProp } from '../rbac.js';
+import { pickRenderableDescription, registerExample, registerSchema } from '../helpers.js';
 import { encodeJsonPointerSegment } from '../../utils/refPointer.js';
+import { namedOpenApiExamples } from './named-examples.js';
 import { resolveOpenApiExampleValue } from './resolve-openapi-example-value.js';
 
 /**
@@ -33,7 +29,7 @@ export function registerMediaTypeContent(
         })
       : undefined,
     exampleIds: registerExamples(storeCtx, mediaEntry, mediaPointer?.replace(/^\//, '')),
-    ...rbacProp(readRbacScope(schemaSource)),
+    ...rbacProp(nestedRbacScope(readRbacScope(mediaEntry), readRbacScope(schemaSource))),
   };
 }
 
@@ -53,26 +49,21 @@ function registerExamples(
     );
   }
 
-  if (mediaEntry.examples && typeof mediaEntry.examples === 'object') {
-    const sectionRbac = readRbacScope(mediaEntry.examples);
-    for (const [name, rawExample] of Object.entries(mediaEntry.examples)) {
-      if (isRbacKey(name)) continue;
-      if (!rawExample || typeof rawExample !== 'object') continue;
-      const example = (resolveRef(storeCtx.document, rawExample) ?? rawExample) as OpenAPIExample;
-      const exampleRbac = readRbacScope(rawExample) ?? readRbacScope(example) ?? sectionRbac;
-      ids.push(
-        registerExample(storeCtx.exampleStore, {
-          value: resolveOpenApiExampleValue(example),
-          key: name,
-          summary: typeof example.summary === 'string' ? example.summary : name,
-          description: pickRenderableDescription(example.description),
-          externalValue:
-            typeof example.externalValue === 'string' ? example.externalValue : undefined,
-          ...rbacProp(exampleRbac),
-          ...(idBase && { id: `${idBase}/examples/${encodeJsonPointerSegment(name)}` }),
-        }),
-      );
-    }
+  for (const { name, example, rbac, componentId } of namedOpenApiExamples(
+    mediaEntry.examples,
+    storeCtx.document,
+  )) {
+    const id = registerExample(storeCtx.exampleStore, {
+      value: resolveOpenApiExampleValue(example),
+      key: name,
+      summary: typeof example.summary === 'string' ? example.summary : name,
+      description: pickRenderableDescription(example.description),
+      externalValue: typeof example.externalValue === 'string' ? example.externalValue : undefined,
+      ...rbacProp(rbac),
+      ...(idBase && { id: `${idBase}/examples/${encodeJsonPointerSegment(name)}` }),
+    });
+    ids.push(id);
+    if (componentId) storeCtx.componentExampleOf.set(storeCtx.exampleStore[id], componentId);
   }
 
   return ids.length > 0 ? ids : undefined;

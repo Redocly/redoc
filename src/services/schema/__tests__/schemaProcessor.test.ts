@@ -396,6 +396,28 @@ describe('schemaProcessor metadata extraction', () => {
     });
   });
 
+  it('keeps an extension with a description as one entry per key, the description unchanged', () => {
+    const parsed = { $$mdtype: 'Node', type: 'document', children: [] };
+    const result = schemaProcessor(
+      { type: 'string', 'x-note': { description: parsed, owner: { team: 'a' } } },
+      emptyDoc,
+    );
+    expect(result.extensions).toEqual({
+      'x-note': { description: parsed, owner: '{"team":"a"}' },
+    });
+  });
+
+  it('keeps a resolved reference with a description as one JSON string', () => {
+    const result = schemaProcessor(
+      {
+        type: 'string',
+        'x-note': { description: 'Text', 'x-original-ref': '#/components/schemas/Note' },
+      },
+      emptyDoc,
+    );
+    expect(result.extensions).toEqual({ 'x-note': '{"$ref":"#/components/schemas/Note"}' });
+  });
+
   it('should not set extensions when none are present', () => {
     const result = schemaProcessor({ type: 'string' }, emptyDoc);
     expect(result.extensions).toBeUndefined();
@@ -5385,5 +5407,356 @@ describe('schemaProcessor sortRequiredPropsFirst', () => {
     const result = schemaProcessor(schema, emptyDoc);
 
     expect(Object.keys(requireProps(result))).toEqual(['zeta', 'alpha']);
+  });
+});
+
+describe('schemaProcessor variant required on inherited properties', () => {
+  const issueSchema = (key: 'oneOf' | 'anyOf') => ({
+    type: 'object',
+    required: ['id'],
+    [key]: [{ required: ['status'] }, { required: ['error'] }],
+    properties: {
+      id: { type: 'string' },
+      status: { type: 'string', enum: ['LISTED', 'UNLISTED'] },
+      error: { type: 'string' },
+    },
+  });
+
+  it.each(['oneOf', 'anyOf'] as const)(
+    'marks the parent property a %s branch requires as required in that tab only',
+    (key) => {
+      const result = schemaProcessor(issueSchema(key), emptyDoc);
+      const [first, second] = Object.values(requireSw(result).options);
+
+      expect(requireProps(first).status.isRequired).toBe(true);
+      expect(requireProps(first).error.isRequired).toBeFalsy();
+      expect(requireProps(second).error.isRequired).toBe(true);
+      expect(requireProps(second).status.isRequired).toBeFalsy();
+      const rootRequired = Object.entries(requireProps(result))
+        .filter(([, p]) => p.isRequired)
+        .map(([name]) => name);
+      expect(rootRequired).toEqual(['id']);
+    },
+  );
+
+  it('applies a branch required to the parent properties of a switcher nested in a variant', () => {
+    const schema = { oneOf: [issueSchema('anyOf'), { type: 'string' }] };
+    const [objectOption] = Object.values(requireSw(schemaProcessor(schema, emptyDoc)).options);
+    const [first, second] = Object.values(requireSw(objectOption).options);
+
+    expect(Object.keys(requireProps(first))).toEqual(['id', 'status', 'error']);
+    expect(requireProps(first).status.isRequired).toBe(true);
+    expect(requireProps(first).error.isRequired).toBeFalsy();
+    expect(requireProps(second).error.isRequired).toBe(true);
+    expect(requireProps(second).status.isRequired).toBeFalsy();
+  });
+
+  it('keeps the field order of a tab when sortRequiredPropsFirst is off', () => {
+    const schema = {
+      type: 'object',
+      properties: { note: { type: 'string' }, old: { type: 'string', deprecated: true } },
+      anyOf: [{ properties: { extra: { type: 'string' } }, required: ['note'] }],
+    };
+    const [only] = Object.values(requireSw(schemaProcessor(schema, emptyDoc)).options);
+    expect(Object.keys(requireProps(only))).toEqual(['note', 'old', 'extra']);
+    expect(requireProps(only).note.isRequired).toBe(true);
+  });
+
+  it('keeps the field order of a tab whose branch requires only already required properties', () => {
+    const schema = {
+      type: 'object',
+      required: ['b'],
+      properties: { a: { type: 'string' }, b: { type: 'string' } },
+      anyOf: [{ properties: { c: { type: 'string' } }, required: ['b', 'c'] }],
+    };
+    const result = schemaProcessor(schema, emptyDoc, { sortRequiredPropsFirst: true });
+    const [only] = Object.values(requireSw(result).options);
+    expect(Object.keys(requireProps(only))).toEqual(['b', 'a', 'c']);
+  });
+
+  it('keeps the nested fields of a recursive property that a branch requires', () => {
+    const doc = makeDocument({
+      Node: {
+        type: 'object',
+        properties: { id: { type: 'string' }, child: { $ref: '#/components/schemas/Node' } },
+        anyOf: [{ required: ['child'] }, { required: ['id'] }],
+      },
+    });
+    const result = schemaProcessor({ $ref: '#/components/schemas/Node' }, doc);
+    const [first, second] = Object.values(requireSw(result).options);
+    const required = requireProps(first).child;
+    const plain = requireProps(second).child;
+
+    expect(required.isRequired).toBe(true);
+    expect(plain.isRequired).toBeFalsy();
+    expect(required.isCircular).toBe(plain.isCircular);
+    expect(required.isExpandable).toBe(plain.isExpandable);
+    expect(Object.keys(required.properties ?? {})).toEqual(Object.keys(plain.properties ?? {}));
+    expect(Object.keys(required.switcher?.options ?? {})).toEqual(
+      Object.keys(plain.switcher?.options ?? {}),
+    );
+  });
+
+  it('marks a parent property required in the tab of a referenced variant that requires it', () => {
+    const doc = makeDocument({
+      Pet: {
+        type: 'object',
+        properties: { name: { type: 'string' } },
+        oneOf: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/Dog' }],
+      },
+      Cat: { type: 'object', properties: { meow: { type: 'string' } }, required: ['meow', 'name'] },
+      Dog: { type: 'object', properties: { bark: { type: 'string' } } },
+    });
+    const result = schemaProcessor({ $ref: '#/components/schemas/Pet' }, doc);
+    const [cat, dog] = Object.values(requireSw(result).options);
+
+    expect(requireProps(cat).name.isRequired).toBe(true);
+    expect(requireProps(cat).meow.isRequired).toBe(true);
+    expect(requireProps(dog).name.isRequired).toBeFalsy();
+    expect(requireProps(result).name.isRequired).toBeFalsy();
+  });
+
+  it('ignores a required name the parent does not declare', () => {
+    const schema = {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      anyOf: [{ required: ['ghost'] }],
+    };
+    const [only] = Object.values(requireSw(schemaProcessor(schema, emptyDoc)).options);
+    expect(Object.keys(requireProps(only))).toEqual(['id']);
+  });
+
+  it('moves the branch-required property first in its tab when sortRequiredPropsFirst is on', () => {
+    const result = schemaProcessor(issueSchema('anyOf'), emptyDoc, {
+      sortRequiredPropsFirst: true,
+    });
+    const [first, second] = Object.values(requireSw(result).options);
+    expect(Object.keys(requireProps(first))).toEqual(['id', 'status', 'error']);
+    expect(Object.keys(requireProps(second))).toEqual(['id', 'error', 'status']);
+  });
+});
+
+describe('schemaProcessor nullable type labels', () => {
+  it.each([
+    ['nullable', { type: 'object', nullable: true }],
+    ['x-nullable', { type: 'object', 'x-nullable': true }],
+    ['a null type', { type: ['object', 'null'] }],
+  ])('keeps "or null" in the type label of a named %s object option', (_, nullable) => {
+    const result = schemaProcessor(
+      {
+        oneOf: [
+          {
+            type: 'object',
+            properties: { a: { type: 'string' } },
+            'x-original-ref': '#/components/schemas/Foo1',
+          },
+          {
+            ...nullable,
+            properties: { b: { type: 'string' } },
+            'x-original-ref': '#/components/schemas/Foo2',
+          },
+          { ...nullable, title: 'Titled', properties: { c: { type: 'string' } } },
+        ],
+      },
+      emptyDoc,
+    );
+    const { options } = requireSw(result);
+    expect(options['Foo1'].typeLabel).toBe('object');
+    expect(options['Foo2'].typeLabel).toBe('object or null');
+    expect(options['Titled'].typeLabel).toBe('object or null');
+  });
+
+  describe('oneOf and anyOf host type labels', () => {
+    const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+    const animals = {
+      Cat: { type: 'object', properties: { kind: { type: 'string' }, meow: { type: 'string' } } },
+      Dog: { type: 'object', properties: { kind: { type: 'string' }, bark: { type: 'string' } } },
+    };
+    const discriminator = { propertyName: 'kind' };
+
+    it.each([
+      ['nullable', '3.0.0', { type: 'object', nullable: true, oneOf: [ref('Cat'), ref('Dog')] }],
+      ['x-nullable', '3.0.0', { 'x-nullable': true, oneOf: [ref('Cat'), ref('Dog')] }],
+      ['a null type', '3.1.0', { type: ['object', 'null'], anyOf: [ref('Cat'), ref('Dog')] }],
+    ])('keeps "or null" on a %s discriminator host', (_, openapi, host) => {
+      const result = schemaProcessor({ ...host, discriminator }, makeDocument(animals, openapi));
+      expect(result.type).toBe('object or null');
+      expect(requireSw(result).type).toBe('discriminator');
+    });
+
+    it('labels a discriminator host without a type as an object', () => {
+      const result = schemaProcessor(
+        { oneOf: [ref('Cat'), ref('Dog')], discriminator },
+        makeDocument(animals, '3.0.0'),
+      );
+      expect(result.type).toBe('object');
+    });
+
+    it('keeps "or null" on the field row of a nullable discriminator property', () => {
+      const result = schemaProcessor(
+        {
+          type: 'object',
+          properties: {
+            pet: { type: 'object', nullable: true, oneOf: [ref('Cat'), ref('Dog')], discriminator },
+          },
+        },
+        makeDocument(animals, '3.0.0'),
+      );
+      expect(requireProps(result)['pet'].type).toBe('object or null');
+    });
+
+    it.each([
+      ['object variants', { oneOf: [ref('Cat'), ref('Dog')] }, 'array of objects'],
+      [
+        'a nullable object variant',
+        { oneOf: [ref('NullableCat'), ref('Dog')] },
+        'array of (objects or null)',
+      ],
+      [
+        'a nullable host',
+        { type: 'object', nullable: true, oneOf: [ref('Cat'), ref('Dog')] },
+        'array of (objects or null)',
+      ],
+      [
+        'variants of different types',
+        { anyOf: [{ type: 'string' }, ref('Dog')] },
+        'array of (strings or objects)',
+      ],
+    ])('labels array items with %s by the variant types', (_, items, label) => {
+      const result = schemaProcessor(
+        { type: 'array', items },
+        makeDocument({ ...animals, NullableCat: { ...animals.Cat, nullable: true } }, '3.0.0'),
+      );
+      expect(result.type).toBe(label);
+    });
+
+    it('keeps the variant labels of a nullable oneOf without a discriminator', () => {
+      const result = schemaProcessor(
+        { type: 'object', nullable: true, oneOf: [ref('Cat'), ref('Dog')] },
+        makeDocument(animals, '3.0.0'),
+      );
+      expect(result.type).toBe('(Cat (object or null)) or (Dog (object or null))');
+    });
+  });
+});
+
+describe('schemaProcessor plain oneOf/anyOf host properties', () => {
+  const host = (key: 'oneOf' | 'anyOf', extra: Record<string, unknown> = {}) => ({
+    type: 'object',
+    properties: { id: { type: 'string' }, kind: { type: 'string' } },
+    required: ['id'],
+    [key]: [
+      { title: 'Small', properties: { size: { type: 'integer' } } },
+      { title: 'Large', properties: { kind: { type: 'number' }, weight: { type: 'integer' } } },
+    ],
+    ...extra,
+  });
+
+  it.each([
+    ['oneOf', switcherLabel.ONE_OF],
+    ['anyOf', switcherLabel.ANY_OF],
+  ] as const)('labels a %s host switcher and keeps the host rows on the host', (key, label) => {
+    const result = schemaProcessor(host(key), emptyDoc);
+
+    expect(requireSw(result).label).toBe(label);
+    expect(Object.keys(requireProps(result))).toEqual(['id', 'kind']);
+  });
+
+  it.each(['oneOf', 'anyOf'] as const)(
+    'puts the %s host rows first in every tab, then the tab rows',
+    (key) => {
+      const [small, large] = Object.values(requireSw(schemaProcessor(host(key), emptyDoc)).options);
+
+      expect(Object.keys(requireProps(small))).toEqual(['id', 'kind', 'size']);
+      expect(Object.keys(requireProps(large))).toEqual(['id', 'kind', 'weight']);
+    },
+  );
+
+  it('uses the tab row for a property the tab redeclares, at the host position', () => {
+    const [small, large] = Object.values(
+      requireSw(schemaProcessor(host('oneOf'), emptyDoc)).options,
+    );
+
+    expect(requireProps(small).kind.type).toBe('string');
+    expect(requireProps(large).kind.type).toBe('number');
+  });
+
+  it('keeps a host required property required in every tab', () => {
+    for (const option of Object.values(
+      requireSw(schemaProcessor(host('anyOf'), emptyDoc)).options,
+    )) {
+      expect(requireProps(option).id.isRequired).toBe(true);
+      expect(requireProps(option).kind.isRequired).toBeFalsy();
+    }
+  });
+
+  it('leaves the tabs with only their own rows when the host has no properties', () => {
+    const result = schemaProcessor(
+      { oneOf: [{ properties: { a: { type: 'string' } }, required: ['a'] }] },
+      emptyDoc,
+    );
+
+    expect(result.properties).toBeUndefined();
+    const [only] = Object.values(requireSw(result).options);
+    expect(Object.keys(requireProps(only))).toEqual(['a']);
+    expect(requireProps(only).a.isRequired).toBe(true);
+  });
+
+  it('nests the oneOf switcher inside each anyOf tab when the host has both', () => {
+    const schema = {
+      ...host('oneOf'),
+      anyOf: [{ title: 'Other', properties: { other: { type: 'string' } } }],
+    };
+    const sw = requireSw(schemaProcessor(schema, emptyDoc));
+    const [other] = Object.values(sw.options);
+    const inner = requireSw(other);
+
+    expect(sw.label).toBe(switcherLabel.ANY_OF);
+    expect(other.title).toBe('Other');
+    expect(Object.keys(requireProps(other))).toEqual(['id', 'kind', 'other']);
+    expect(inner.label).toBe(switcherLabel.ONE_OF);
+    expect(Object.values(inner.options).map((option) => option.title)).toEqual(['Small', 'Large']);
+  });
+
+  it.each(['oneOf', 'anyOf'] as const)(
+    'keeps the rows of a variant that holds a nested %s next to its nested switcher',
+    (key) => {
+      const schema = {
+        oneOf: [
+          {
+            title: 'Outer',
+            properties: { name: { type: 'string' } },
+            [key]: [{ title: 'Inner', properties: { inner: { type: 'string' } } }],
+          },
+        ],
+      };
+      const [outer] = Object.values(requireSw(schemaProcessor(schema, emptyDoc)).options);
+      const nested = requireSw(outer);
+
+      expect(nested.label).toBe(key === 'oneOf' ? switcherLabel.ONE_OF : switcherLabel.ANY_OF);
+      expect(Object.keys(requireProps(outer))).toEqual(['name']);
+      const [inner] = Object.values(nested.options);
+      expect(Object.keys(requireProps(inner))).toContain('inner');
+    },
+  );
+
+  it('prefers a discriminator over oneOf in a variant that has both', () => {
+    const schema = {
+      oneOf: [
+        {
+          title: 'Outer',
+          properties: { kind: { type: 'string' } },
+          discriminator: { propertyName: 'kind' },
+          oneOf: [
+            { title: 'A', properties: { kind: { const: 'a' } } },
+            { title: 'B', properties: { kind: { const: 'b' } } },
+          ],
+        },
+      ],
+    };
+    const [outer] = Object.values(requireSw(schemaProcessor(schema, emptyDoc)).options);
+
+    expect(requireSw(outer).type).toBe('discriminator');
+    expect(Object.keys(requireProps(outer))).toEqual(['kind']);
   });
 });

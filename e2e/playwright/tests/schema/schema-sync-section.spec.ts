@@ -23,10 +23,10 @@ test.describe('Sync sections', () => {
     await expect(rightPanel.getByRole('button', { name: MEDIA_TYPE_SWITCHER })).toBeVisible();
     await expect(rightPanel.getByRole('button', { name: 'Variant' })).toBeVisible();
 
-    await expect(
-      await rightPanel.getByRole('button', { name: MEDIA_TYPE_SWITCHER }).textContent(),
-    ).toBe('application/json');
-    await expect(await rightPanel.getByRole('button', { name: 'Variant' }).textContent()).toBe(
+    expect(await rightPanel.getByRole('button', { name: MEDIA_TYPE_SWITCHER }).textContent()).toBe(
+      'application/json',
+    );
+    expect(await rightPanel.getByRole('button', { name: 'Variant' }).textContent()).toBe(
       'Identity Verification',
     );
 
@@ -36,7 +36,7 @@ test.describe('Sync sections', () => {
     await expect(requestBody.getByRole('tab', { name: 'A+ Services' })).toBeVisible();
 
     await requestBody.getByRole('tab', { name: 'Fraud Prevention' }).click();
-    await expect(await rightPanel.getByRole('button', { name: 'Variant' }).textContent()).toBe(
+    expect(await rightPanel.getByRole('button', { name: 'Variant' }).textContent()).toBe(
       'Fraud Prevention',
     );
 
@@ -123,7 +123,7 @@ test.describe('Sync sections', () => {
       - paragraph: URI of the resource the request is attempting to access.
       - text: "Value: \\"https://risk.identity.security\\" Example: \\"https://risk.identity.security\\""
     `);
-    await expect(await rightPanel.getByRole('button', { name: 'Variant' }).textContent()).toBe(
+    expect(await rightPanel.getByRole('button', { name: 'Variant' }).textContent()).toBe(
       'Fraud Prevention',
     );
 
@@ -131,13 +131,13 @@ test.describe('Sync sections', () => {
 
     await rightPanel.getByRole('button', { name: MEDIA_TYPE_SWITCHER }).click();
     await page.getByRole('menu').getByText('application/x-www-form-').click();
-    await expect(
-      await rightPanel.getByRole('button', { name: MEDIA_TYPE_SWITCHER }).textContent(),
-    ).toBe('application/x-www-form-urlencoded');
-    await expect(
+    expect(await rightPanel.getByRole('button', { name: MEDIA_TYPE_SWITCHER }).textContent()).toBe(
+      'application/x-www-form-urlencoded',
+    );
+    expect(
       await requestBody.locator('[data-testid="dropdown-item-media-type"]').textContent(),
     ).toBe('application/x-www-form-urlencoded');
-    await expect(await rightPanel.getByRole('button', { name: 'Variant' }).textContent()).toBe(
+    expect(await rightPanel.getByRole('button', { name: 'Variant' }).textContent()).toBe(
       'Fraud Prevention',
     );
   });
