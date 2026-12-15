@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package cafe.menu.v1;
+
+// Something the cafe sells.
+message MenuItem {
+  // Stable identifier, for example `latte`.
+  string id = 1;
+  // Name shown on the menu board.
+  string name = 2;
+  MenuCategory category = 3;
+  // Price in the smallest currency unit.
+  int64 price_cents = 4;
+  repeated Allergen allergens = 5;
+  // Free-form labels such as `seasonal: true`.
+  map<string, string> labels = 6;
+
+  oneof details {
+    Beverage beverage = 7;
+    Dessert dessert = 8;
+  }
+
+  // Use `labels` instead.
+  string legacy_code = 9 [deprecated = true];
+
+  reserved 10, 20 to 29;
+  reserved "sku";
+}
+
+message Beverage {
+  // Volume in millilitres.
+  int32 volume_ml = 1;
+  bool served_hot = 2;
+  repeated MilkOption milk_options = 3;
+}
+
+message Dessert {
+  int32 calories = 1;
+  bool contains_nuts = 2;
+}
+
+enum MenuCategory {
+  MENU_CATEGORY_UNSPECIFIED = 0;
+  // Coffee, tea and other drinks.
+  MENU_CATEGORY_BEVERAGE = 1;
+  MENU_CATEGORY_DESSERT = 2;
+}
+
+enum MilkOption {
+  MILK_OPTION_UNSPECIFIED = 0;
+  MILK_OPTION_WHOLE = 1;
+  MILK_OPTION_OAT = 2;
+  MILK_OPTION_SOY = 3 [deprecated = true];
+}
+
+enum Allergen {
+  ALLERGEN_UNSPECIFIED = 0;
+  ALLERGEN_GLUTEN = 1;
+  ALLERGEN_DAIRY = 2;
+  ALLERGEN_NUTS = 3;
+}
