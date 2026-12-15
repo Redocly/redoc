@@ -1,5 +1,47 @@
 # Redoc
 
+## 3.4.0
+
+### Minor Changes
+
+- 13ca69d: Added support for gRPC API documentation from Protocol Buffers (`.proto`) files, with their imports.
+  Pass the `.proto` URL as `spec-url`, `specUrl` or the Docker `SPEC_URL`, or parse it with the new `parseProto` export.
+- 1a665c8: Added syntax highlighting for PowerShell code samples whose language is `powershell`, `pwsh`, `ps`, `ps1` or `posh`.
+
+### Patch Changes
+
+- 13ca69d: Fixed an issue where Redoc didn't load API descriptions from `blob:` URLs.
+- 13ca69d: Hardened security of code blocks.
+- 13ca69d: Fixed an issue where code text displayed font ligatures.
+- 13ca69d: Fixed an issue where deep links didn't land on the right section when the page used smooth scrolling.
+- 13ca69d: Fixed an issue where code blocks in API descriptions were displayed without syntax highlighting.
+- 13ca69d: Fixed security vulnerabilities in the Docker image, such as those in `libxml2`, `openssl` and `busybox`, by upgrading nginx to version `1.30.9` with the latest Alpine packages.
+- 13ca69d: Fixed an issue where screen readers didn't announce the selected value of the media type, example and schema variant dropdowns in the API reference.
+- 69a0ae2: Fixed heading anchors dropping Unicode letters, and headings with the same text sharing one anchor.
+- 13ca69d: Fixed an issue where a section repeated on the API reference page displayed an extra copy that didn't respond to clicks.
+- 13ca69d: Fixed an issue where Elixir code samples weren't syntax highlighted.
+- 13ca69d: Improved how object `x-` extensions display when `showExtensions` is on.
+- 13ca69d: Improved the loading speed and accessibility of the API reference, especially for large API descriptions.
+- 13ca69d: Fixed an issue where the HTTP Authorization Scheme displayed `http` instead of the scheme value.
+- 13ca69d: Improved the heading structure of API reference pages for accessibility.
+- 13ca69d: Fixed an issue where API description section URLs dropped trailing colons from Markdown headings.
+- 13ca69d: Fixed an issue where names without spaces broke in the middle of a word in the sidebar and page titles.
+- 13ca69d: Fixed an issue where a media type that didn't define its own examples or schema displayed those of the first media type.
+- 13ca69d: Fixed an issue where response and request examples displayed the wrong `oneOf` option or didn't change after users selected a nested `oneOf` option.
+- 8728b76: Improved screen reader support for nested schema field toggles.
+- 13ca69d: Fixed an issue where a schema with an empty `properties` key displayed an error instead of its fields.
+- 13ca69d: Fixed an issue where nullable request and response bodies and nullable `oneOf` and `anyOf` options didn't display that they can be null.
+- 13ca69d: Fixed an issue where a `oneOf` or `anyOf` variant that only listed `required` properties didn't mark them as required in its tab.
+- 13ca69d: Fixed an issue where the `Redoc` React component displayed code without syntax highlighting and with a **Report a problem** button.
+- 13ca69d: Fixed an issue where the sidebar search didn't appear in some headless browsers.
+- 13ca69d: Fixed an issue where screen readers announced the search input without a label.
+- 13ca69d: Fixed an issue where search on large API descriptions used too much memory and stopped the page.
+- 13ca69d: Fixed security vulnerabilities in third-party dependencies.
+- 13ca69d: Fixed an issue where Redoc listed range responses, such as `2XX`, after the status codes of other classes.
+- 13ca69d: Fixed an issue where some expand and collapse buttons didn't tell screen readers whether they were open.
+- 13ca69d: Fixed an issue where the example variant picker showed two options with the same name when a variant title matched the name of a nested variant.
+- 13ca69d: Fixed an issue where the webhooks and schemas groups appeared above the operation groups in the sidebar.
+
 ## 3.3.0
 
 ### Minor Changes
