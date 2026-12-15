@@ -67,18 +67,16 @@ export async function parseProto({
   const root = new protobuf.Root();
   const files: ProtoFile[] = [];
   const loaded = new Set<string>();
-  const foundRoots: string[] = [];
   let importMissing = false;
   const takeFileOptions = createFileOptionsReader(root);
 
-  const loadSource = async (path: string, importRoot: string, text: string): Promise<void> => {
+  const loadSource = async (path: string, text: string): Promise<void> => {
     loaded.add(path);
     const parsed = parseFile(root, path, text);
     const imports = parsed.imports ?? [];
     const weakImports = parsed.weakImports ?? [];
     files.push({
       path,
-      importRoot,
       package: parsed.package,
       ...detectSyntax(text),
       imports,
@@ -112,27 +110,26 @@ export async function parseProto({
       return;
     }
     const candidates = importCandidates(name, importer, importPaths);
-    for (const [path, importRoot] of candidates) {
+    for (const path of candidates) {
       if (loaded.has(path)) return;
       const text = await read(path);
       if (text !== undefined) {
-        await loadSource(path, importRoot, text);
+        await loadSource(path, text);
         return;
       }
     }
 
     const walked: string[] = [];
-    const hits: Array<{ path: string; folder: string; text: string }> = [];
+    const hits: Array<{ path: string; text: string }> = [];
     for (const folder of parentFolders(dirname(importer))) {
       const path = joinPath(folder, name);
       if (path === undefined || candidates.has(path)) continue;
       walked.push(path);
       const text = await read(path);
-      if (text !== undefined) hits.push({ path, folder, text });
+      if (text !== undefined) hits.push({ path, text });
     }
     const [nearest, ...further] = hits;
     if (nearest !== undefined) {
-      foundRoots.push(nearest.folder);
       const others = further.filter((hit) => hit.text !== nearest.text).map((hit) => hit.path);
       if (others.length > 0) {
         onAmbiguousImport?.({
@@ -142,13 +139,13 @@ export async function parseProto({
           message: `Import "${name}" in "${importer}" matches ${others.length + 1} files; using ${nearest.path}.`,
         });
       }
-      if (!loaded.has(nearest.path)) await loadSource(nearest.path, nearest.folder, nearest.text);
+      if (!loaded.has(nearest.path)) await loadSource(nearest.path, nearest.text);
       return;
     }
 
     if (!weak) {
       importMissing = true;
-      const searched = [...candidates.keys(), ...walked];
+      const searched = [...candidates, ...walked];
       const looked = searched.length > 0 ? ` (looked for ${searched.join(', ')})` : '';
       onMissingImport({
         importName: name,
@@ -159,9 +156,7 @@ export async function parseProto({
     }
   };
 
-  await loadSource(entry, importRootOf(entry, importPaths), source);
-  const [entryFile] = files;
-  if (entryFile.importRoot === '') entryFile.importRoot = importRootOf(entry, foundRoots);
+  await loadSource(entry, source);
   if (importMissing) {
     // Only resolveAll resolves the edition features that proto2 `required` and field presence read.
     root._resolveFeaturesRecursive('proto2');
@@ -266,17 +261,11 @@ function createFileOptionsReader(
   };
 }
 
-function importCandidates(
-  name: string,
-  importer: string,
-  importPaths: string[],
-): Map<string, string> {
-  const candidates = new Map<string, string>();
+function importCandidates(name: string, importer: string, importPaths: string[]): Set<string> {
+  const candidates = new Set<string>();
   for (const base of [...importPaths, dirname(importer)]) {
     const path = joinPath(base, name);
-    if (path !== undefined && !candidates.has(path)) {
-      candidates.set(path, importRootOf(path, [base]));
-    }
+    if (path !== undefined) candidates.add(path);
   }
   return candidates;
 }
@@ -288,14 +277,6 @@ function parentFolders(folder: string): string[] {
     parents.push(current);
   }
   return parents;
-}
-
-function importRootOf(path: string, importPaths: string[]): string {
-  for (const base of importPaths) {
-    const folder = joinPath('', base);
-    if (folder !== undefined && (folder === '' || path.startsWith(`${folder}/`))) return folder;
-  }
-  return '';
 }
 
 function addMissing(namespace: Namespace, nested: Record<string, AnyNestedObject>, file: string) {

@@ -39,7 +39,6 @@ export type ProtoDefinition = {
 
 export type ProtoFile = {
   path: string;
-  importRoot?: string;
   package?: string;
   syntax: ProtoDefinition['syntax'];
   edition?: string;
