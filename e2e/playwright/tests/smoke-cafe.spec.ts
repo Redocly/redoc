@@ -63,4 +63,19 @@ test.describe('Redoc', () => {
     const offered = (await menu.getByRole('menuitem').allInnerTexts()).map((t) => t.trim()).sort();
     expect(offered).toEqual(['PHP', 'Payload']);
   });
+
+  test('should wrap long overview links on narrow screens', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 812 });
+    const links = apiDocs.getOverview().locator('a');
+    await expect(links.first()).toBeVisible();
+
+    for (const link of await links.all()) {
+      const overflow = await link.evaluate(
+        (element) =>
+          element.getBoundingClientRect().right -
+          (element.parentElement?.getBoundingClientRect().right ?? 0),
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+  });
 });

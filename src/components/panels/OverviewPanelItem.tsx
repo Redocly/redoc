@@ -104,6 +104,7 @@ const LinkWrapper = styled.div`
   line-height: var(--line-height-base);
   overflow: hidden;
   text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 
   a {
     color: var(--link-color-primary);
