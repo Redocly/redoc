@@ -57,6 +57,37 @@ test.describe('attribute to option conversion', () => {
 test.describe('navigation attribute', () => {
   const PAGE_ACTIONS = '[data-testid="page-actions"]';
 
+  test('keyboard copy announces success without moving focus off the button', async ({ page }) => {
+    const apiDocs = new StandalonePage(page);
+    await apiDocs.goto(optionsUrl({ navigation: '{"actions":{"items":["copy"]}}' }));
+    await page.evaluate(() => {
+      document.execCommand = (command) => command === 'copy';
+    });
+
+    const actions = apiDocs.section('/').first().locator(PAGE_ACTIONS);
+    const button = actions.getByRole('button', { name: 'Copy' });
+    const status = actions.getByRole('status');
+    await expect(status).toBeEmpty();
+    await button.press('Enter');
+    await expect(status).toHaveText('Copied!');
+    await expect(button).toBeFocused();
+  });
+
+  test('copy status is accessible while the actions menu is open', async ({ page }) => {
+    const apiDocs = new StandalonePage(page);
+    await apiDocs.goto(optionsUrl({ navigation: '{"actions":{"items":["claude","copy"]}}' }));
+    await page.evaluate(() => {
+      document.execCommand = (command) => command === 'copy';
+    });
+
+    const actions = apiDocs.section('/').first().locator(PAGE_ACTIONS);
+    await actions.getByRole('button', { name: 'More actions' }).press('Enter');
+    const copy = page.getByRole('menuitem', { name: /Copy for LLM/ });
+    await copy.press('Enter');
+    await expect(actions.getByRole('status')).toHaveText('Copied!');
+    await expect(copy).toBeFocused();
+  });
+
   test('a JSON value with hide removes the page actions', async ({ page }) => {
     const apiDocs = new StandalonePage(page);
     await apiDocs.goto(optionsUrl({ navigation: '{"actions":{"hide":true}}' }));
