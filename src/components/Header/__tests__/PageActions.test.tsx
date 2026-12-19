@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
 
 import type { useCopySpecSlice } from '../../../hooks/useCopySpecSlice.js';
@@ -53,6 +53,7 @@ function renderPageActions(slice: CopySpecSlice, navigation?: RawApiDocsOptions[
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -64,16 +65,55 @@ describe('PageActions', () => {
   });
 
   it('copies the slice text on the primary button click', async () => {
-    const copy = vi.spyOn(ClipboardService, 'copyCustom').mockImplementation(() => {});
+    const copy = vi.spyOn(ClipboardService, 'copyCustom').mockReturnValue(true);
     renderPageActions(makeSlice({ getText: async () => 'sliced: yaml\n' }));
 
     fireEvent.click(screen.getByRole('button', { name: /Copy/ }));
 
     await waitFor(() => expect(copy).toHaveBeenCalledWith('sliced: yaml\n'));
+    expect(screen.getByRole('status')).toHaveTextContent('Copied!');
+  });
+
+  it('announces a successful copy in an existing status region and clears it', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(ClipboardService, 'copyCustom').mockReturnValue(true);
+    renderPageActions(makeSlice({ specUrl: undefined }));
+    const button = screen.getByRole('button', { name: 'Copy' });
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    button.focus();
+    await act(async () => {
+      fireEvent.click(button);
+    });
+
+    expect(status).toHaveTextContent('Copied!');
+    expect(button).toHaveAccessibleName('Copy');
+    expect(button).toHaveFocus();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(status).toBeEmptyDOMElement();
+  });
+
+  it('does not show or announce success when the clipboard rejects the copy', async () => {
+    const copy = vi.spyOn(ClipboardService, 'copyCustom').mockReturnValue(false);
+    renderPageActions(makeSlice());
+    const button = screen.getByRole('button', { name: 'Copy' });
+
+    await act(async () => {
+      fireEvent.click(button);
+    });
+
+    expect(copy).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(
+      button.querySelector('[data-component-name="icons/CheckmarkFilledIcon/CheckmarkFilledIcon"]'),
+    ).toBeNull();
   });
 
   it('wraps a partial slice with the title, the target and the full-spec link when copying', async () => {
-    const copy = vi.spyOn(ClipboardService, 'copyCustom').mockImplementation(() => {});
+    const copy = vi.spyOn(ClipboardService, 'copyCustom').mockReturnValue(true);
     renderPageActions(
       makeSlice({
         getText: async () => 'sliced: yaml\n',
@@ -140,7 +180,7 @@ describe('PageActions', () => {
   });
 
   it('keeps the icon of the button when a copy runs from the menu', async () => {
-    const copy = vi.spyOn(ClipboardService, 'copyCustom').mockImplementation(() => {});
+    const copy = vi.spyOn(ClipboardService, 'copyCustom').mockReturnValue(true);
     renderPageActions(makeSlice(), { actions: { items: ['claude', 'copy'] } });
 
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
@@ -148,6 +188,7 @@ describe('PageActions', () => {
 
     await waitFor(() => expect(copy).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByText('Copy for LLM')).not.toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent('Copied!');
     expect(
       screen
         .getByRole('button', { name: 'Open in Claude' })
@@ -160,6 +201,7 @@ describe('PageActions', () => {
 
     expect(screen.getByRole('button', { name: 'Open in ChatGPT' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('navigates to the fetch prompt when the slice is oversized', async () => {
