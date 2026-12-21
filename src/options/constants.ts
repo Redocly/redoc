@@ -13,3 +13,5 @@ export const GRAPHQL_DEFAULT_FIELD_EXPAND_LEVEL = 4;
 
 export const JSON_SAMPLES_EXPAND_LEVEL_DEFAULT = 2;
 export const GENERATED_SAMPLES_MAX_DEPTH_DEFAULT = 8;
+/** The most schema nodes in one generated sample; a sample that needs more is generated to a smaller depth. */
+export const GENERATED_SAMPLES_MAX_NODES = 50_000;

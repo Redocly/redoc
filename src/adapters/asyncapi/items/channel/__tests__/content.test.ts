@@ -11,6 +11,7 @@ import type {
 import { nodeTypes, panelKind } from '../../../../../types/common.js';
 import { createStoreContext } from '../../../../helpers.js';
 import { asyncApiContext } from '../../../buildContext.js';
+import { createRouteIds } from '../../../routes.js';
 import { buildChannelContent, buildMessageReferencesGroups } from '../content.js';
 import { createUniqueSlugger } from '../../../../../utils/unique-slugger.js';
 import { createBuildContext } from '../../../build/context.js';
@@ -94,6 +95,21 @@ describe('buildMessageReferencesGroups (AsyncAPI channel references)', () => {
     expect(groups.queues.map((r) => r.link)).toEqual([
       '/pets/queues/petsqueue',
       '/pets-1/queues/legacyqueue',
+    ]);
+  });
+
+  it('gives channels whose names differ by the last "/" different keys and links', () => {
+    const channel = { messages: { moved: { name: 'moved' } } };
+    const groups = buildMessageReferencesGroups(
+      doc({ 'a/b': channel, 'a/b/': channel }),
+      'moved',
+      'kafka',
+      createUniqueSlugger(),
+    );
+
+    expect(groups.queues.map(({ key, link }) => [key, link])).toEqual([
+      ['a/b', '/topics/a/b'],
+      ['a/b-1', '/topics/a/b-1'],
     ]);
   });
 
@@ -248,6 +264,8 @@ function withBuildContext<T>(
     descriptionItems: [],
     channelSummaries: new Map(),
     tagSlugger: createUniqueSlugger(),
+    channelRouteIds: createRouteIds(document.channels),
+    operationRouteIds: createRouteIds(document.operations),
   } as unknown as AsyncApiBuildContext;
   return asyncApiContext.run(ctx, fn);
 }

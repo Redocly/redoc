@@ -39,6 +39,11 @@ export function getGeneratorKey({ lang }: { lang: string }): string {
   return BY_LABEL.get(lang.toLowerCase())?.key ?? lang.toLowerCase();
 }
 
+/** The Payload tab, whatever its `label`. */
+export function isPayloadLanguage(language: { lang: string }): boolean {
+  return getGeneratorKey(language) === 'payload';
+}
+
 const SYNTAX_HIGHLIGHT_MAP: Record<string, string> = {
   curl: 'bash',
   javascript: 'javascript',

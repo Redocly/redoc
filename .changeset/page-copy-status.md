@@ -2,4 +2,4 @@
 "redoc": patch
 ---
 
-Page actions now announce successful copies to screen readers and only show a checkmark when copying succeeds.
+Fixed the page Copy action so it announces successful copies to screen readers and displays a checkmark only when copying succeeds.

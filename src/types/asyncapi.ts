@@ -5,6 +5,7 @@ import type { ApiItem, StoreContext } from './store.js';
 import type { SecurityRequirementDetail } from './content.js';
 import type { ApiDocsOptions } from './options.js';
 import type { UniqueSlugger } from '../utils/unique-slugger.js';
+import type { RouteIds } from '../adapters/asyncapi/routes.js';
 
 export type AsyncApiDefinition = {
   asyncapi: string;
@@ -333,6 +334,8 @@ export type AsyncApiBuildContext = {
   channelToOperations: Record<string, string[]>;
   groups: Record<string, ApiItem[]>;
   tagSlugger: UniqueSlugger;
+  channelRouteIds: RouteIds;
+  operationRouteIds: RouteIds;
   items: ApiItem[];
   descriptionItems: ApiItem[];
   channelSummaries: Map<string, string>;

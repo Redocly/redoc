@@ -65,7 +65,9 @@ test.describe('gRPC', () => {
     await expect(page.getByText('Download Protobuf definition', { exact: true })).toBeVisible();
   });
 
-  test('lists the configured servers on the overview and in the request panel', async ({ page }) => {
+  test('lists the configured servers on the overview and in the request panel', async ({
+    page,
+  }) => {
     await goto(page, '/grpc');
     const servers = page.locator('.panel-api-docs').filter({ hasText: 'Servers' });
     await expect(servers.locator('[data-testid="server-panel-item-name"]')).toHaveText([
@@ -196,18 +198,6 @@ test.describe('gRPC', () => {
     await goto(page, `/grpc/messages/cafe.v1.order#${target}`);
 
     await expect(page.locator(`[id="${target}"]`)).toBeInViewport();
-  });
-
-  test('the request panel shows only the payload, without a language picker', async ({ page }) => {
-    await goto(page, '/grpc/cafe.v1.orderservice/placeorder');
-    const method = section(page, '/grpc/cafe.v1.orderservice/placeorder');
-
-    await expect(sample(method, 'request')).toContainText('"card_token"');
-    await expect(
-      method
-        .locator('.panel-request-samples')
-        .getByRole('button', { name: /^(grpcurl|Node\.js|Python|Go|Payload)$/ }),
-    ).toHaveCount(0);
   });
 
   test('marks a field with (google.api.field_behavior) = REQUIRED as required', async ({

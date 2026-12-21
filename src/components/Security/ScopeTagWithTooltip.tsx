@@ -40,7 +40,12 @@ export function ScopeTagWithTooltip({
 
   return (
     <InlineItem>
-      <Tooltip placement="bottom" arrowPosition={arrowPosition} tip={resolvedTip}>
+      <Tooltip
+        placement="bottom"
+        arrowPosition={arrowPosition}
+        tip={resolvedTip}
+        closeOnClick={false}
+      >
         <FocusableWrapper tabIndex={0}>
           <ScopeTag aria-hidden>
             <TruncatedText $large={large}>{label}</TruncatedText>

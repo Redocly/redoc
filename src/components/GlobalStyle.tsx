@@ -57,6 +57,7 @@ const STYLIS_PLUGINS = [
 const ScopedStyle = createGlobalStyle`
   ${LIGHT_TOKENS} {
     ${tokens}
+    --menu-item-nested-offset: var(--spacing-sm);
   }
 
   ${DARK_TOKENS} {

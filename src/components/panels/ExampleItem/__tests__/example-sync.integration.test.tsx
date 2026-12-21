@@ -9,7 +9,6 @@ import type {
   CodeSamplePanelItem,
   ItemContentNode,
   ResponseExamplesPanelItem,
-  PanelItem,
 } from '../../../../types/content.js';
 import type { OpenAPIDefinition } from '../../../../types/openapi.js';
 import type { ApiItem, ApiStore } from '../../../../types/store.js';
@@ -19,7 +18,7 @@ import { activeMediaTypeAtom } from '../../../../jotai/app.js';
 import { normalizeOptions } from '../../../../options/normalizeOptions.js';
 import { markdocParser } from '../../../markdoc/markdocParser.js';
 import { processOpenApiDocument } from '../../../../adapters/openapi/index.js';
-import { collectAllItems } from '../../../../adapters/__tests__/utils.js';
+import { collectAllItems, findPanelChild } from '../../../../adapters/__tests__/utils.js';
 import { ItemIdContext } from '../../../../hooks/useDeepLinkSection.js';
 import { MarkdownAdapterProvider } from '../../../../contexts/markdownAdapter.js';
 import { createMarkdocAdapter } from '../../../markdoc/markdocAdapter.js';
@@ -89,22 +88,6 @@ const syncDocument = {
     },
   },
 } as unknown as OpenAPIDefinition;
-
-function findPanelChild<T extends PanelItem>(items: ApiItem[], kind: string): T {
-  for (const item of items) {
-    const content = item.content as {
-      children?: Array<{ panels?: Array<{ children?: Array<{ kind?: string }> }> }>;
-    };
-    for (const child of content?.children ?? []) {
-      for (const panel of child.panels ?? []) {
-        for (const c of panel.children ?? []) {
-          if (c.kind === kind) return c as T;
-        }
-      }
-    }
-  }
-  throw new Error(`No panel child of kind ${kind}`);
-}
 
 const options = normalizeOptions({
   specType: 'openapi',

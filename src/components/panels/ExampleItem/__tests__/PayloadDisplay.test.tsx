@@ -56,6 +56,38 @@ describe('PayloadDisplay', () => {
     );
   });
 
+  it('shows a note with the media type for a binary file read as text', () => {
+    const { getByTestId } = render(
+      <PayloadDisplay payload={'\uFFFDPNG\r\n\u001a\n\u0000\u0000'} mediaType="image/png" />,
+    );
+
+    expect(getByTestId('code-block-source').textContent).toBe(
+      '// Binary content, no preview (image/png)',
+    );
+  });
+
+  it('shows the note without a media type when none is given', () => {
+    const { getByTestId } = render(<PayloadDisplay payload={'GIF89a\u0001\u0000\u0001\u0000'} />);
+
+    expect(getByTestId('code-block-source').textContent).toBe('// Binary content, no preview');
+  });
+
+  it('keeps a text file in a legacy encoding as text', () => {
+    const { getByTestId } = render(
+      <PayloadDisplay payload={'Caf\uFFFD cr\uFFFDme'} mediaType="text/plain" />,
+    );
+
+    expect(getByTestId('code-block-source').textContent).toBe('Caf\uFFFD cr\uFFFDme');
+  });
+
+  it('keeps a text payload of a binary media type as is', () => {
+    const { getByTestId } = render(
+      <PayloadDisplay payload="iVBORw0KGgoAAAANSUhEUg==" mediaType="image/png" />,
+    );
+
+    expect(getByTestId('code-block-source').textContent).toBe('iVBORw0KGgoAAAANSUhEUg==');
+  });
+
   it('renders an object payload as URL-encoded text for application/x-www-form-urlencoded', () => {
     const { getByTestId } = render(
       <PayloadDisplay

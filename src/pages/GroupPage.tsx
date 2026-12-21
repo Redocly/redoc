@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { styled } from 'styled-components';
+import { css, styled } from 'styled-components';
 import { useNavigate } from 'react-router';
 import { useAtomValue } from 'jotai';
 import { LayoutVariant } from '@redocly/config';
@@ -22,6 +22,7 @@ import { useIsExpanded } from '../hooks/useIsExpanded.js';
 import { useNormalizeUrl, useNavigationUrlNormalizer } from '../hooks/useNormalizeUrl.js';
 import { compose } from '../utils/compose.js';
 import { withItemId } from '../hoc/withItemId.js';
+import { largePage } from '../components/common/large-page.js';
 
 type ResolvedBreadcrumb = BreadcrumbItem & { link: string };
 
@@ -184,9 +185,9 @@ const BreadcrumbsContainer = styled.div<{ $isStacked: boolean }>`
   min-width: 0;
   padding: var(--spacing-sm) var(--panel-gap-horizontal) 0;
 
-  @media screen and (min-width: ${breakpoints.large}) {
+  ${largePage(css<{ $isStacked: boolean }>`
     width: ${({ $isStacked }) => ($isStacked ? '100%' : 'calc(100% - var(--panel-samples-width))')};
     padding-left: calc(var(--panel-gap-horizontal) * 2);
     padding-right: var(--panel-gap-horizontal);
-  }
+  `)}
 `;

@@ -154,6 +154,57 @@ describe('a wrong-typed value read while the document is indexed', () => {
     expect(store.buildErrors).toBeUndefined();
   });
 
+  it('skips a response that is not an object and keeps the rest of the operation', async () => {
+    const { items, store } = await load({
+      openapi: '3.1.0',
+      info: { title: 'T', version: '1' },
+      paths: {
+        '/a': {
+          get: {
+            summary: 'Empty response',
+            parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' } }],
+            responses: { '200': null, '404': { description: 'Not found' } },
+          },
+        },
+      },
+    });
+
+    const [item] = navItems(items, 'Empty response');
+    const content = JSON.stringify(item.content);
+    expect(content).toContain('"limit"');
+    expect(content).toContain('"code":"404"');
+    expect(content).not.toContain('"code":"200"');
+    expect(store.buildErrors).toEqual([
+      { id: 'invalidValue', name: 'TypeError', message: 'Each response must be an object' },
+    ]);
+  });
+
+  it('reports once a description with schemas that contain themselves without a $ref', async () => {
+    const node: Record<string, unknown> = { type: 'object' };
+    node.properties = { child: node };
+    const content = { 'application/json': { schema: node } };
+    const operation = (summary: string) => ({
+      post: { summary, requestBody: { content }, responses: okResponses },
+    });
+
+    const { items } = await load({
+      openapi: '3.1.0',
+      info: { title: 'T', version: '1' },
+      components: { schemas: { Node: node } },
+      paths: { '/a': operation('First'), '/b': operation('Second') },
+    });
+
+    expect(navItems(items, 'First').length).toBe(1);
+    expect(navItems(items, 'Second').length).toBe(1);
+    expect(vi.mocked(console.error).mock.calls).toEqual([
+      [
+        '[api-docs] %s:',
+        'The API description has an invalid schema',
+        new TypeError('An object in the API description contains itself without a $ref'),
+      ],
+    ]);
+  });
+
   it('skips an additional operation that is not an object', async () => {
     const { items, store } = await load({
       openapi: '3.2.0',

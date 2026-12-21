@@ -1,10 +1,13 @@
 import { it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { Provider, createStore } from 'jotai';
 
 import type { ReactNode } from 'react';
 import type { MarkdownAdapter } from '../../../contexts/markdownAdapter.js';
+import type { ApiDocsOptions } from '../../../types/options.js';
 
 import { MarkdownAdapterProvider } from '../../../contexts/markdownAdapter.js';
+import { globalOptionsAtom } from '../../../jotai/store.js';
 import { Markdown } from '../Markdown.js';
 
 it('parses the source through the adapter, then renders the parsed value', () => {
@@ -22,8 +25,24 @@ it('parses the source through the adapter, then renders the parsed value', () =>
   );
 
   expect(adapter.parse).toHaveBeenCalledWith(source);
-  expect(adapter.render).toHaveBeenCalledWith(parsed);
+  expect(adapter.render).toHaveBeenCalledExactlyOnceWith(parsed, expect.anything());
   expect(screen.getByTestId('rendered')).toBeInTheDocument();
+});
+
+it.each([true, false])('passes sanitize: %s to render', (sanitize) => {
+  const adapter: MarkdownAdapter = { parse: vi.fn((value) => value), render: vi.fn(() => null) };
+  const store = createStore();
+  store.set(globalOptionsAtom, { sanitize } as ApiDocsOptions);
+
+  render(
+    <Provider store={store}>
+      <MarkdownAdapterProvider value={adapter}>
+        <Markdown source="Some text" />
+      </MarkdownAdapterProvider>
+    </Provider>,
+  );
+
+  expect(adapter.render).toHaveBeenCalledWith('Some text', expect.objectContaining({ sanitize }));
 });
 
 it('throws when no adapter is provided', () => {

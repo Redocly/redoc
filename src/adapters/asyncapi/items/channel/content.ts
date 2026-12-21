@@ -22,7 +22,7 @@ import { asString } from '../../../../utils/string.js';
 import type { UniqueSlugger } from '../../../../utils/unique-slugger.js';
 import { normalizeBadges } from '../../../../utils/normalize-badges.js';
 import { localRefPath } from '../../../../utils/refPointer.js';
-import { channelLink, relativeLink } from '../../routes.js';
+import { channelLink, createRouteIds, relativeLink, type RouteIds } from '../../routes.js';
 import { JsonPointer } from '../../../openapi/utils/JsonPointer.js';
 import {
   contentType,
@@ -57,6 +57,7 @@ export function buildMessageReferencesGroups(
   messageKey: string,
   protocol: ProtocolVariant | null | undefined,
   tagSlugger: UniqueSlugger,
+  channelRouteIds: RouteIds = createRouteIds(document.channels),
 ): MessageReferencesGroups {
   const groups: MessageReferencesGroups = { exchanges: [], queues: [] };
   if (!document.channels) return groups;
@@ -66,15 +67,16 @@ export function buildMessageReferencesGroups(
 
     const refLabels = itemLabelsByProtocol(protocol ?? null, refChannel.bindings);
     const tagName = refChannel.tags?.map((tag) => asString(tag?.name)).find(Boolean);
+    const routeId = channelRouteIds(channelKey);
     const link = channelLink({
       basePath: '',
       tagSlug: tagName ? tagSlugger(tagName) : undefined,
       protocolSlug: `${refLabels.channel}s`,
-      channelId: channelKey,
+      channelId: routeId,
     });
 
     const reference: MessageChannelReference = {
-      key: channelKey,
+      key: routeId,
       label: getChannelLabel(refChannel, channelKey),
       link: relativeLink(link, ''),
     };
@@ -405,6 +407,7 @@ function _buildChannelContent(
           message.name,
           protocol,
           asyncApiContext.get().tagSlugger,
+          asyncApiContext.get().channelRouteIds,
         );
         if (groups.exchanges.length > 0 || groups.queues.length > 0) {
           referencesByMessageKey[message.name] = groups;

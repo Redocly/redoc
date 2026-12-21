@@ -89,17 +89,17 @@
     "styled-components": "^6.0.0"
   },
   "dependencies": {
-    "@redocly/redoc-opentelemetry": "^0.7.1"
+    "@redocly/redoc-opentelemetry": "^0.8.0"
   },
   "devDependencies": {
     "@changesets/cli": "3.0.3",
-    "@redocly/markdoc": "0.7.3",
+    "@redocly/markdoc": "0.7.4",
     "@microsoft/api-extractor": "7.58.2",
     "@playwright/test": "1.64.1",
     "@redocly/allof-merge": "^0.6.14",
-    "@redocly/config": "^0.88.0",
-    "@redocly/openapi-core": "2.92.0",
-    "@redocly/theme": "0.73.0-next.33",
+    "@redocly/config": "^0.92.0",
+    "@redocly/openapi-core": "2.97.0",
+    "@redocly/theme": "0.74.0-next.0",
     "@tanstack/highlight": "0.0.10",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.0",
@@ -111,7 +111,6 @@
     "@typescript/native-preview": "beta",
     "@vitejs/plugin-react": "6.2.1",
     "@vitest/coverage-v8": "^5.1.2",
-    "dompurify": "^3.5.1",
     "fast-xml-parser": "^5.12.1",
     "flexsearch": "^0.8.2",
     "graphql": "^16.11.0",
@@ -122,8 +121,7 @@
     "js-yaml": "^5.4.3",
     "jsdom": "^31.0.1",
     "json-pointer": "^0.6.2",
-    "linkedom": "^0.18.9",
-    "openapi-sampler": "^1.7.12",
+    "openapi-sampler": "^1.8.0",
     "oxlint": "1.94.0",
     "path-browserify": "1.0.1",
     "protobufjs": "7.6.6",
@@ -144,6 +142,7 @@
     "fast-uri": "^3.1.9",
     "follow-redirects": "^1.16.2",
     "qs": "^6.17.1",
+    "semver": "^7.8.6",
     "@microsoft/api-extractor": {
       "minimatch": "^11.0.10"
     }

@@ -4,10 +4,16 @@ const prefetched = new Map<string, Set<Promise<Response>>>();
 
 /**
  * `ref` resolved against `base` in the browser: as a URL whatever the scheme of `base`
- * (`vscode-webview:`, an app's own scheme), never as a file path.
+ * (`vscode-webview:`, an app's own scheme), never as a file path. `ref` unchanged, so still
+ * relative, when `base` cannot be a base URL (`blob:`, `data:`).
  */
 export function resolveDefinitionRef(base: string, ref: string): string {
-  return isAbsoluteUrl(ref) ? ref : new URL(ref, base).href;
+  if (isAbsoluteUrl(ref)) return ref;
+  try {
+    return new URL(ref, base).href;
+  } catch {
+    return ref;
+  }
 }
 
 /** The URL loading `specUrl` requests: resolved against the page as the bundler resolves it. */

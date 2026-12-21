@@ -201,17 +201,3 @@ describe('raw script and style elements', () => {
     expect(container.querySelector('output')).toHaveTextContent('window.__x=1');
   });
 });
-
-describe('sanitize', () => {
-  it('strips unsafe HTML from descriptions parsed by the adapter', () => {
-    const adapter = createMarkdocAdapter(undefined, { sanitize: true });
-    const { container } = render(
-      <MemoryRouter>
-        {adapter.render(adapter.parse('Text <iframe srcdoc="<script>alert(1)</script>"></iframe>'))}
-      </MemoryRouter>,
-    );
-
-    expect(container.querySelector('iframe')).toBeNull();
-    expect(container).toHaveTextContent('Text');
-  });
-});

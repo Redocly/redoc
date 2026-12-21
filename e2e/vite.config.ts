@@ -88,7 +88,6 @@ export default defineConfig({
         dirname(createRequire(import.meta.url).resolve('flexsearch')),
         'flexsearch.bundle.min.js',
       )}?raw`,
-      linkedom: resolve(REDOC_ROOT, 'src/empty-linkedom.js'),
       path: 'path-browserify',
       'node:path': 'path-browserify',
       buffer: 'buffer',

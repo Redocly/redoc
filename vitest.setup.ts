@@ -19,13 +19,15 @@ global.fetch = vi.fn(() =>
   } as Response),
 );
 
-window.scrollTo = vi.fn();
-
 global.ResizeObserver = class {
   observe() {}
   unobserve() {}
   disconnect() {}
-} as unknown as typeof ResizeObserver;
+};
 
-window.crypto.randomUUID = randomUUID as () => `${string}-${string}-${string}-${string}-${string}`;
+// Tests that declare the node environment have no window.
+if (typeof window !== 'undefined') {
+  window.scrollTo = vi.fn();
+  window.crypto.randomUUID = randomUUID;
+}
 global.structuredClone = (val) => JSON.parse(JSON.stringify(val));

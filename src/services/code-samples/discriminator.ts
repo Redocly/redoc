@@ -7,6 +7,7 @@ import { buildVariantStateKey } from '../../utils/variant-state-key.js';
 import { appendVariantSuffix } from '../../utils/deep-link.js';
 import { deriveVariantLabel } from '../schema/variant-label.js';
 import { refPointerToStoreId, resolveStorePointer } from '../../utils/refPointer.js';
+import { containsItself } from '../../utils/contains-itself.js';
 import { openapiAppliesRefSiblings } from '../../utils/openapi-version.js';
 
 function getDiscriminator(data: Record<string, unknown>): OpenAPIDiscriminator | undefined {
@@ -149,11 +150,17 @@ function variantSchemaForLabelDerivation(
     // A ref the store cannot resolve — a missing schema, or one hidden from this
     // viewer — must not lend its name to the label.
     if (!entry) return {};
-    const merged = { ...entry.data } as SchemaNode;
+    const merged = { ...entry.data, ...record } as SchemaNode;
     merged['x-original-ref'] = record.$ref;
     return merged;
   }
-  return record;
+  if (!Array.isArray(record.allOf) || containsItself(record)) return record;
+  const { allOf, ...own } = record;
+  return Object.assign(
+    {},
+    ...allOf.map((part) => variantSchemaForLabelDerivation(part, schemaStore)),
+    own,
+  );
 }
 
 /**
@@ -387,7 +394,7 @@ export function collectNestedVariantAxes(
       if (visitedRefs.has(refId)) return;
       visitedRefs.add(refId);
       const refData = schemaStore[refId]?.data;
-      if (!refData) return;
+      if (!refData || containsItself(refData)) return;
       const axis = rootAxisForSchemaData(refData, schemaStore, childPath);
       if (axis && axis.options.length > 1) {
         out.set(axis.stateKey, axis);
@@ -431,7 +438,7 @@ export function findSchemaVariantAxis(
   { includeNested = false }: { includeNested?: boolean } = {},
 ): SchemaVariantAxis | undefined {
   const entry = schemaStore[schemaId];
-  if (!entry) return undefined;
+  if (!entry || containsItself(entry.data)) return undefined;
 
   const rootAxis = rootAxisForSchemaData(entry.data, schemaStore, []);
   if (rootAxis && rootAxis.options.length > 0) return rootAxis;
@@ -796,7 +803,8 @@ function collapseDiscriminatorHost(
  * (default 0) — so null branches sample as `null`: the sampler turns any
  * surviving `oneOf: [{type: 'null'}]` wrapper into `{}` — and inline
  * discriminator hosts collapse to the active variant with its mapping key
- * stamped. Returns a structural clone.
+ * stamped. Returns a structural clone, or `{}` for a schema that contains itself without a
+ * `$ref`: it is invalid and has no sample.
  */
 export function applyActiveVariantsToSchema({
   schema,
@@ -814,6 +822,7 @@ export function applyActiveVariantsToSchema({
   /** The dialect of the store entry that `schema` belongs to. */
   dialect?: SchemaEntry['dialect'];
 }): Record<string, unknown> {
+  if (containsItself(schema)) return {};
   const refSiblingsApply = openapiAppliesRefSiblings(openapiVersion);
   const collapse = (value: unknown, path: string[], isEntryRoot = false): unknown => {
     if (!value || typeof value !== 'object') return value;

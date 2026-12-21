@@ -39,6 +39,67 @@ describe('schemaProcessor structured example values', () => {
     expect(result.example).toBe('"hello"');
   });
 
+  it.each([
+    ['\n', 'one\ntwo'],
+    ['\r\n', 'one\r\ntwo'],
+  ])('keeps the %j line break of a string example as a real line break', (_lineBreak, example) => {
+    const result = schemaProcessor({ type: 'string', example }, emptyDoc);
+    expect(result.example).toBe('"one\ntwo"');
+  });
+
+  it('keeps every other character of a multiline string example escaped', () => {
+    const result = schemaProcessor(
+      { type: 'string', example: 'say "hi"\nC:\\new\n\ttab' },
+      emptyDoc,
+    );
+    expect(result.example).toBe('"say \\"hi\\"\nC:\\\\new\n\\ttab"');
+  });
+
+  it('closes the quote right after the text when a string example ends with a line break', () => {
+    const result = schemaProcessor({ type: 'string', example: 'one\ntwo\n' }, emptyDoc);
+    expect(result.example).toBe('"one\ntwo"');
+  });
+
+  it('keeps the final line break of a one-line string example and default escaped', () => {
+    const result = schemaProcessor(
+      { type: 'string', example: 'hello\n', default: 'hello\r\n' },
+      emptyDoc,
+    );
+    expect(result.example).toBe('"hello\\n"');
+    expect(result.default).toBe('"hello\\r\\n"');
+  });
+
+  it.each(['\n', '\r\n', ' \n'])('keeps the whitespace-only string %j escaped', (value) => {
+    const result = schemaProcessor({ type: 'string', example: value, default: value }, emptyDoc);
+    expect(result.example).toBe(JSON.stringify(value));
+    expect(result.default).toBe(JSON.stringify(value));
+  });
+
+  it('formats a string default like a string example', () => {
+    const value = 'say "hi"\nC:\\new\n';
+    const result = schemaProcessor({ type: 'string', example: value, default: value }, emptyDoc);
+    expect(result.default).toBe('"say \\"hi\\"\nC:\\\\new"');
+    expect(result.default).toBe(result.example);
+  });
+
+  it('keeps a structured default on one line', () => {
+    const result = schemaProcessor({ type: 'object', default: { text: 'one\ntwo' } }, emptyDoc);
+    expect(result.default).toBe('{"text":"one\\ntwo"}');
+  });
+
+  it('keeps line breaks of a string example shared by all oneOf variants', () => {
+    const result = schemaProcessor(
+      {
+        oneOf: [
+          { type: 'string', example: 'one\ntwo' },
+          { type: 'integer', example: 'one\ntwo' },
+        ],
+      },
+      emptyDoc,
+    );
+    expect(result.example).toBe('"one\ntwo"');
+  });
+
   it('keeps serializer output for parameter-style examples even for objects', () => {
     const result = schemaProcessor({ type: 'object', example: { size: '700x700' } }, emptyDoc, {
       exampleSerializer: () => 'size=700x700',

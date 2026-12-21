@@ -71,17 +71,23 @@ export function normalizeOptions(rawOptions: RawApiDocsOptions): ApiDocsOptions 
     layout: normalizeLayout(options.layout),
     events: options.events ?? {},
     hidePropertiesPrefix: argValueToBoolean(options?.hidePropertiesPrefix, false),
-    jsonSamplesDepth: argValueToInt(
-      options.jsonSamplesDepth,
-      options.specType === apiSpecType.ASYNCAPI
-        ? ASYNCAPI_DEFAULT_JSON_SAMPLES_DEPTH
-        : GRAPHQL_DEFAULT_JSON_SAMPLES_DEPTH,
+    jsonSamplesDepth: Math.max(
+      0,
+      argValueToInt(
+        options.jsonSamplesDepth,
+        options.specType === apiSpecType.ASYNCAPI
+          ? ASYNCAPI_DEFAULT_JSON_SAMPLES_DEPTH
+          : GRAPHQL_DEFAULT_JSON_SAMPLES_DEPTH,
+      ),
     ),
-    samplesMaxInlineArgs: argValueToInt(
-      options.samplesMaxInlineArgs,
-      GRAPHQL_DEFAULT_SAMPLES_MAX_INLINE_ARGS,
+    samplesMaxInlineArgs: Math.max(
+      0,
+      argValueToInt(options.samplesMaxInlineArgs, GRAPHQL_DEFAULT_SAMPLES_MAX_INLINE_ARGS),
     ),
-    fieldExpandLevel: argValueToInt(options.fieldExpandLevel, GRAPHQL_DEFAULT_FIELD_EXPAND_LEVEL),
+    fieldExpandLevel: Math.max(
+      0,
+      argValueToInt(options.fieldExpandLevel, GRAPHQL_DEFAULT_FIELD_EXPAND_LEVEL),
+    ),
     menu: options.menu,
     showBuiltInScalars: argValueToBoolean(options.showBuiltInScalars, false),
     showBuiltInDirectives: argValueToBoolean(options.showBuiltInDirectives, false),

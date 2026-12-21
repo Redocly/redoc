@@ -115,7 +115,7 @@ function getFieldsExample(
   withConnectionHeuristic: boolean,
   pathAtThisDepth: ReadonlySet<string>,
 ): Record<string, unknown> {
-  if (level === maxLevel || pathAtThisDepth.has(data.name)) {
+  if (level >= maxLevel || pathAtThisDepth.has(data.name)) {
     return { __typename: data.name };
   }
 
@@ -225,7 +225,7 @@ function getObjectSelectionSet(
 ): string {
   const own = indent(indentLevel);
 
-  if (level === maxLevel || pathAtThisDepth.has(data.name)) {
+  if (level >= maxLevel || pathAtThisDepth.has(data.name)) {
     const child = indent(indentLevel + 1);
     return `{\n${child}__typename\n${child}# ...${data.name}${labels.fragment}\n${own}}`;
   }

@@ -159,12 +159,32 @@ function requireElement(element: Element | null): Element {
   return element;
 }
 
+/**
+ * True, after a console warning, in a DOM emulator in Node, such as jsdom: the page window's
+ * `Event` class is not the global scope's, or the global scope has no `cancelAnimationFrame`.
+ * The client reads browser APIs from the global scope.
+ */
+function skipInDomEmulator(): boolean {
+  if (window.Event === globalThis.Event && typeof globalThis.cancelAnimationFrame === 'function') {
+    return false;
+  }
+  console.warn(
+    'Redoc did not render: the global scope does not have the browser APIs of the page window, as in jsdom in Node. Render Redoc in a browser, or in a test environment where window is the global scope.',
+  );
+  return true;
+}
+
+/**
+ * Renders the docs into the element and returns its root. Under a DOM emulator in Node,
+ * such as jsdom, it renders nothing, leaves the element as is and returns an empty root.
+ */
 export function init(
   specOrSpecUrl: string | Record<string, unknown>,
   options: InitOptions = {},
   element: Element | null = querySelector('redoc'),
 ): Root {
   const target = requireElement(element);
+  if (skipInDomEmulator()) return createRoot(target);
   const { router, typeOfUsage, props } = resolveArgs(specOrSpecUrl, options, target, 'html');
   const releasePrefetch =
     props.specUrl !== undefined && !argValueToBoolean(props.options?.skipBundle, false)
@@ -194,7 +214,8 @@ const HYDRATION_MISMATCH =
 
 /**
  * Attaches to server-rendered markup instead of replacing it. The spec must be
- * the same pre-bundled document the server pass rendered from.
+ * the same pre-bundled document the server pass rendered from. Under a DOM emulator
+ * in Node, such as jsdom, it leaves the markup as is.
  */
 export async function hydrate(
   specOrSpecUrl: string | Record<string, unknown>,
@@ -202,6 +223,7 @@ export async function hydrate(
   element: Element | null = querySelector('redoc'),
 ): Promise<void> {
   const target = requireElement(element);
+  if (skipInDomEmulator()) return;
   const { router, typeOfUsage, props } = resolveArgs(specOrSpecUrl, options, target, 'cli');
   const basePath = props.basePath ?? '/';
 

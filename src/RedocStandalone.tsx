@@ -23,7 +23,6 @@ import {
   isTelemetryDisabled,
   normalizeDownloadUrls,
 } from './options/helpers.js';
-import { isRecord } from './utils/is-record.js';
 import { normalizePath } from './utils/url.js';
 import { convertedDownloadUrl, convertedFileName, resolveSpec } from './utils/resolveSpec.js';
 import { logoFromSpec } from './utils/x-logo.js';
@@ -57,6 +56,8 @@ type PreparedApiDocs = {
   /** Bundled spec, or the raw SDL string for GraphQL. */
   document?: Record<string, unknown> | string;
   timings: BuildTimings;
+  /** The `blob:` URL of the converted download that Redoc created; the caller revokes it. */
+  createdDownloadUrl?: string;
 };
 
 type PrepareInput = Pick<RedocStandaloneProps, 'spec' | 'specUrl' | 'options' | 'basePath'> & {
@@ -81,7 +82,7 @@ async function resolveApiDocs(
 /**
  * Resolves the spec and builds the item model. `convertedDownload: false` keeps the default
  * download on `specUrl` for an AsyncAPI 2.x source instead of a `blob:` URL of the converted
- * document, which a server pass cannot create; the caller revokes any `blob:` download URL.
+ * document, which a server pass cannot create; the caller revokes `createdDownloadUrl`.
  */
 async function prepareApiDocs({ spec, specUrl, ...input }: PrepareInput): Promise<PreparedApiDocs> {
   const skipBundle = argValueToBoolean(input.options?.skipBundle, false);
@@ -144,22 +145,12 @@ async function buildApiDocs(
     options: mergedOptions,
     specType: resolved.type,
     timings: { resolveSpecMs, buildItemsMs },
+    createdDownloadUrl: convertedUrl,
     document:
       resolved.type === apiSpecType.GRAPHQL
         ? resolved.sdl
         : (resolved.document as Record<string, unknown>),
   };
-}
-
-function blobDownloadUrls(options: RawApiDocsOptions): string[] {
-  const downloadUrls = Array.isArray(options.downloadUrls) ? options.downloadUrls : [];
-  return downloadUrls
-    .map((entry: unknown) => (isRecord(entry) && typeof entry.url === 'string' ? entry.url : ''))
-    .filter((url) => url.startsWith('blob:'));
-}
-
-function revokeAll(urls: string[]): void {
-  for (const url of urls) URL.revokeObjectURL(url);
 }
 
 type Resolution = ResolvedApiDocs & { skipBundle: boolean; startedAt: number };
@@ -258,7 +249,7 @@ const RedocStandalone = ({
     buildApiDocs(resolution, { options: latest.current.buildOptions, basePath })
       .then((result) => {
         if (cancelled) {
-          revokeAll(blobDownloadUrls(result.options));
+          if (result.createdDownloadUrl) URL.revokeObjectURL(result.createdDownloadUrl);
           return;
         }
         setPrepared(result);
@@ -276,9 +267,9 @@ const RedocStandalone = ({
   }, [currentResolution, buildOptionsKey, basePath]);
 
   useEffect(() => {
-    if (!prepared) return;
-    const blobUrls = blobDownloadUrls(prepared.options);
-    return () => revokeAll(blobUrls);
+    const url = prepared?.createdDownloadUrl;
+    if (!url) return;
+    return () => URL.revokeObjectURL(url);
   }, [prepared]);
 
   if (error) {

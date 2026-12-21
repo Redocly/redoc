@@ -54,6 +54,24 @@ describe('resolveSpec', () => {
     vi.unstubAllGlobals();
   });
 
+  it('reports an object that contains itself in a description loaded from a URL', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const node: Record<string, unknown> = { type: 'object' };
+    node.properties = { child: node };
+    const document = { ...openapi, components: { schemas: { Node: node } } };
+    loadAndBundleDefinition.mockResolvedValue(document);
+
+    const resolved = await resolveSpec({ specUrl: '/cafe.yaml', skipBundle: false });
+
+    expect(resolved.document).toBe(document);
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      '[api-docs] %s:',
+      'The API description has an invalid schema',
+      new TypeError('An object in the API description contains itself without a $ref'),
+    );
+    consoleError.mockRestore();
+  });
+
   describe('spec strings', () => {
     it('parses YAML text with an openapi, swagger or asyncapi key', async () => {
       const swagger = await resolveSpec({

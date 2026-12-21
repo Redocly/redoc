@@ -9,12 +9,17 @@ import { globalStoreAtom } from '../../../../jotai/store.js';
 import { normalizeOptions } from '../../../../options/normalizeOptions.js';
 import { useCodeSampleLanguages } from '../useCodeSampleLanguages.js';
 
-function makeWrapper() {
+function makeWrapper(codeSamples?: { languages: { lang: string; label?: string }[] }) {
   const jotaiStore = createStore();
   jotaiStore.set(globalStoreAtom, {
     items: [],
     store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
-    options: normalizeOptions({ specType: 'openapi', downloadUrls: [], metadata: {} }),
+    options: normalizeOptions({
+      specType: 'openapi',
+      downloadUrls: [],
+      metadata: {},
+      ...(codeSamples && { codeSamples }),
+    }),
   });
 
   return function Wrapper({ children }: { children: ReactNode }) {
@@ -47,7 +52,7 @@ describe('useCodeSampleLanguages (community edition)', () => {
       'Python',
       'Payload',
     ]);
-    expect(result.current.activeLanguage).toBe('curl');
+    expect(result.current.activeTab.key).toBe('curl');
   });
 
   it('falls back to the payload tab when the definition ships no samples', () => {
@@ -57,6 +62,16 @@ describe('useCodeSampleLanguages (community edition)', () => {
 
     expect(result.current.languages.map(({ title }) => title)).toEqual(['Payload']);
     // The preferred language (`curl`) is not offered here, so the first tab wins.
-    expect(result.current.activeLanguage).toBe('payload');
+    expect(result.current.activeTab.key).toBe('payload');
+  });
+
+  it('offers the Payload tab under its custom label next to x-codeSamples languages', () => {
+    const node = makeNode([{ lang: 'curl', source: 'curl https://example.test' }]);
+
+    const { result } = renderHook(() => useCodeSampleLanguages(node, true), {
+      wrapper: makeWrapper({ languages: [{ lang: 'curl' }, { lang: 'Payload', label: 'TEST' }] }),
+    });
+
+    expect(result.current.languages.map(({ title }) => title)).toEqual(['curl', 'TEST']);
   });
 });

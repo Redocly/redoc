@@ -56,8 +56,16 @@ export function buildChannelItem({
   operationIds: string[];
   tagName?: string;
 }): ApiItem {
-  const { document, basePath, options, protocol, processContent, tagSlugger } =
-    asyncApiContext.get();
+  const {
+    document,
+    basePath,
+    options,
+    protocol,
+    processContent,
+    tagSlugger,
+    channelRouteIds,
+    operationRouteIds,
+  } = asyncApiContext.get();
   const operations = document.operations || {};
   const channelHasOperations = operationIds.length > 0;
   const labels = itemLabelsByProtocol(protocol ?? null, channel.bindings);
@@ -69,7 +77,7 @@ export function buildChannelItem({
     basePath,
     tagSlug: tagName ? tagSlugger(tagName) : undefined,
     protocolSlug: `${labels.channel}s`,
-    channelId,
+    channelId: channelRouteIds(channelId),
   });
   const sortedOperations = buildSortedOperationsWithGroupHeaders(operationIds, operations, {
     send: componentLabels.sendLabel,
@@ -93,6 +101,7 @@ export function buildChannelItem({
           items: sortedOperations.map(({ operationId, groupHeaderLabel }, index) =>
             buildOperationItem({
               operationId,
+              routeId: operationRouteIds(operationId),
               operation: operations[operationId],
               channelLink: link,
               channelBindings: channel.bindings,

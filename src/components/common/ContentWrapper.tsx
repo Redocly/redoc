@@ -10,6 +10,7 @@ import { breakpoints } from '@redocly/theme/core/utils/media-css';
 import { SECTION_ATTR } from '../../constants/openapi.js';
 import { layoutAtom } from '../../jotai/app.js';
 import { PanelMapper } from '../panels/PanelMapper.js';
+import { largePage } from './large-page.js';
 
 const MIDDLE_PANEL_TESTID = 'middle-panel';
 const RIGHT_PANEL_TESTID = 'right-panel';
@@ -75,9 +76,9 @@ const Row = styled.div<{
   width: 100%;
   padding: 0;
 
-  @media screen and (min-width: ${breakpoints.large}) {
+  ${largePage(css<{ $layout?: LayoutVariant }>`
     flex-direction: ${({ $layout }) => ($layout !== LayoutVariant.STACKED ? 'row' : 'column')};
-  }
+  `)}
 
   @media print {
     flex-direction: column;
@@ -101,7 +102,7 @@ export const MiddlePanel = styled.div<{
         display: none;
       }
 
-      @media screen and (min-width: ${breakpoints.large}) {
+      ${largePage(css`
         width: ${$isStacked ? '100%' : 'calc(100% - var(--panel-samples-width))'};
         padding-left: calc(var(--panel-gap-horizontal) * 2);
         padding-right: ${$isStacked ? 'var(--panel-gap-vertical)' : 'var(--panel-gap-horizontal)'};
@@ -116,7 +117,7 @@ export const MiddlePanel = styled.div<{
             padding-right: calc(var(--panel-gap-horizontal) * 2);
           `
         }
-      }
+      `)}
 
       @media screen and (max-width: ${breakpoints.small}) {
         padding-top: 0;
@@ -178,7 +179,7 @@ const RightPanel = styled.div<{ $isStacked: boolean }>`
     display: none;
   }
 
-  @media screen and (min-width: ${breakpoints.large}) {
+  ${largePage(css<{ $isStacked: boolean }>`
     width: ${({ $isStacked }) => ($isStacked ? '100%' : 'var(--panel-samples-width)')};
     padding-top: 0;
     padding-bottom: 0;
@@ -186,7 +187,7 @@ const RightPanel = styled.div<{ $isStacked: boolean }>`
       $isStacked ? 'calc(var(--panel-gap-horizontal) * 2)' : 'var(--panel-gap-horizontal)'};
     padding-right: ${({ $isStacked }) =>
       $isStacked ? 'var(--panel-gap-horizontal)' : 'calc(var(--panel-gap-horizontal) * 2)'};
-  }
+  `)}
 
   @media print {
     width: 100%;
