@@ -1,5 +1,28 @@
 # Redoc
 
+## 3.4.2
+
+### Patch Changes
+
+- e8c723e: Fixed an issue where an example whose `externalValue` was a binary file, such as an image, displayed unreadable text.
+- e8c723e: Fixed an issue where Redoc on `blob:` and `data:` pages left every external `$ref` of an API description unresolved when it had a relative `$ref`.
+- e8c723e: Hardened security of API descriptions when the `sanitize` option is on.
+- e8c723e: Fixed an issue where the discriminator field didn't display the description of the selected schema.
+- e8c723e: Fixed an issue where Redoc displayed "Something went wrong rendering the API documentation." in Node DOM emulators, such as jsdom.
+- e8c723e: Fixed an issue where an operation with an empty response displayed no content.
+- e8c723e: Fixed an issue where GraphQL query and response samples didn't render when `jsonSamplesDepth` was negative.
+- e8c723e: Fixed an issue where a `blob:` URL that a page passed to Redoc stopped working after Redoc unmounted.
+- e8c723e: Fixed an issue where an API reference page with a very large generated sample failed to load.
+- e8c723e: Fixed an issue where line breaks in string examples and default values weren't displayed.
+- e8c723e: Fixed an issue where the example selector ignored the title of a `oneOf` option.
+- 82de393: Fixed the page Copy action so it announces successful copies to screen readers and displays a checkmark only when copying succeeds.
+- e8c723e: Fixed an issue where a **Payload** code sample tab with a custom `label` didn't appear or appeared under the default **Payload** label.
+- e8c723e: Fixed an issue where request and response samples disappeared when the API description contained an invalid recursive schema.
+- e8c723e: Fixed an issue where the `sanitize` option didn't remove `<style>` tags from descriptions.
+- e8c723e: Fixed an issue where items nested in a sidebar group appeared too far from the label of the group.
+- e8c723e: Fixed an issue where Redoc displayed an error page after readers scrolled a page that they opened with credentials in its URL.
+- e8c723e: Fixed an issue where XML examples didn't use the array wrappers and the item and root element names that generated XML samples use.
+
 ## 3.4.1
 
 ### Patch Changes
