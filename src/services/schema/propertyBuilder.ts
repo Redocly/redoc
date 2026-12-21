@@ -377,12 +377,19 @@ export function stringifyValue(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
+function stringifyWithLineBreaks(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) return JSON.stringify(value);
+  const lines = value.replace(/\r?\n$/, '').split(/\r?\n/);
+  if (lines.length === 1) return JSON.stringify(value);
+  return `"${lines.map((line) => JSON.stringify(line).slice(1, -1)).join('\n')}"`;
+}
+
 export function toPropertyExample(
   value: unknown,
   exampleSerializer?: (value: unknown) => string,
 ): PropertyType['example'] {
   if (exampleSerializer) return exampleSerializer(value);
-  return isStructuredExample(value) ? value : JSON.stringify(value);
+  return isStructuredExample(value) ? value : stringifyWithLineBreaks(value);
 }
 
 function extractNamedExamples(
@@ -529,7 +536,7 @@ export function buildPropertyShell(
     property.example = toPropertyExample(example, exampleSerializer);
   }
   if (schema.default !== undefined) {
-    property.default = JSON.stringify(schema.default);
+    property.default = stringifyWithLineBreaks(schema.default);
     if (property.protoType !== undefined && schema.enum) property.default = String(schema.default);
   }
 

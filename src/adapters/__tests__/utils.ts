@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { ApiItem } from '../../types/store.js';
 import type { ContentType, ItemVariant } from '../../types/common.js';
+import type { PanelItem } from '../../types/content.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -31,4 +32,20 @@ export function filterByItemVariant(items: ApiItem[], variant: ItemVariant): Api
   return items.filter(
     (item) => item.content?.contentType === 'item' && item.content?.itemVariant === variant,
   );
+}
+
+export function findPanelChild<T extends PanelItem>(items: ApiItem[], kind: string): T {
+  for (const item of items) {
+    const content = item.content as {
+      children?: Array<{ panels?: Array<{ children?: Array<{ kind?: string }> }> }>;
+    };
+    for (const child of content?.children ?? []) {
+      for (const panel of child.panels ?? []) {
+        for (const c of panel.children ?? []) {
+          if (c.kind === kind) return c as T;
+        }
+      }
+    }
+  }
+  throw new Error(`No panel child of kind ${kind}`);
 }

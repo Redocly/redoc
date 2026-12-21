@@ -28,6 +28,8 @@ import { isRecord } from '../../utils/is-record.js';
 import { matchesMediaTypeRange, mediaTypeEssence } from '../../utils/media-type.js';
 import { jsonToXml } from '../../utils/xml.js';
 
+export const BINARY_DATA_PLACEHOLDER = '[Binary data]';
+
 type Schema = Record<string, unknown>;
 
 export const MULTIPART_BOUNDARY = 'boundary-separator';
@@ -115,7 +117,7 @@ export function multipartFormDataText(params: Part[], boundary: string): string 
       `--${boundary}`,
       ...partHeaderFields(param).map(([name, value]) => `${name}: ${value}`),
       '',
-      param.fileName === undefined ? (param.value ?? '') : '[Binary data]',
+      param.fileName === undefined ? (param.value ?? '') : BINARY_DATA_PLACEHOLDER,
     ].join('\r\n'),
   );
   return `${parts.join('\r\n')}\r\n--${boundary}--`;
@@ -283,7 +285,11 @@ function multipartPart(
   }
   if (isStructured(value)) {
     if (explicitType && /xml/i.test(explicitType)) {
-      return { contentType: explicitType, value: jsonToXml(value, facts.xmlName), headers };
+      return {
+        contentType: explicitType,
+        value: jsonToXml(value, { rootName: facts.xmlName, schema, resolveSchema }),
+        headers,
+      };
     }
     const enhanced = Array.isArray(value)
       ? value.map((subItem) => withBinaryPlaceholders(subItem, schema, resolveSchema))
@@ -308,7 +314,7 @@ function multipartPart(
   if (binary) {
     return {
       contentType: declaredType(ranges, explicitType, schemaType ?? 'application/octet-stream'),
-      value: '[Binary data]',
+      value: BINARY_DATA_PLACEHOLDER,
       headers,
     };
   }
@@ -401,7 +407,7 @@ function binaryPlaceholder(
 ): unknown {
   if (typeof value !== 'string') return value;
   const facts = schemaFacts(schema, resolveSchema);
-  if (facts.binary === 'raw') return '[Binary data]';
+  if (facts.binary === 'raw') return BINARY_DATA_PLACEHOLDER;
   if (facts.binary === 'encoded') return encodedPlaceholder(facts.contentEncoding);
   return value;
 }
@@ -605,7 +611,11 @@ function kindParts(
       explicitType ?? (ranges.length === 0 ? defaultPartType(item, facts) : undefined);
     const part: HAR.Param = {
       name,
-      value: serializeFormValue(item, serializationType, facts.xmlName ?? name),
+      value: serializeFormValue(item, serializationType, {
+        rootName: facts.xmlName ?? name,
+        schema,
+        resolveSchema,
+      }),
     };
     if (contentType) part.contentType = contentType;
     if (headers) part.headers = headers;

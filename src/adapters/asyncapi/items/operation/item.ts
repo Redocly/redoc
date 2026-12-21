@@ -15,6 +15,7 @@ import { buildOperationContent } from './content.js';
 
 export function buildOperationItem({
   operationId,
+  routeId = operationId,
   operation,
   channelLink,
   channelBindings,
@@ -26,6 +27,7 @@ export function buildOperationItem({
   showDivider,
 }: {
   operationId: string;
+  routeId?: string;
   operation: AsyncApiOperation;
   channelLink: string;
   channelBindings?: Record<string, unknown>;
@@ -37,7 +39,7 @@ export function buildOperationItem({
   showDivider?: boolean;
 }): ApiItem {
   const labels = itemLabelsByProtocol(protocol ?? null, channelBindings);
-  const link = operationLink(channelLink, operationId);
+  const link = operationLink(channelLink, routeId);
   const label = asString(operation.title) ?? asString(operation.summary) ?? operationId;
 
   return {

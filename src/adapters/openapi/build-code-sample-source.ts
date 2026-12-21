@@ -29,7 +29,6 @@ import {
   readRbacScope,
   type RbacScope,
 } from '../rbac.js';
-import { sortedStatusCodes } from '../../utils/status-code.js';
 import { usesItemSchema } from '../../utils/media-type.js';
 import { securityRequirements } from './utils/security.js';
 import { encodeJsonPointerSegment } from '../../utils/refPointer.js';
@@ -64,9 +63,6 @@ export function buildCodeSampleSource(
   const security = buildSecurityRequirements(requirements, storeCtx);
   const requestBodyMap = buildRequestBodyMap(operationInfo, doc, storeCtx);
 
-  const responsesMap = (operationInfo as Record<string, unknown>).responses;
-  const responseCodes = responsesMap ? sortedStatusCodes(responsesMap) : undefined;
-
   return {
     kind: panelKind.CODE_SAMPLE,
     operationType: isWebhook ? 'webhook' : 'http',
@@ -76,7 +72,6 @@ export function buildCodeSampleSource(
     parameters: paramsByLocation,
     security,
     requestBody: requestBodyMap,
-    responseCodes,
     pointer: operationInfo.pathName,
     ...(href && { href }),
     ...(operationInfo.operationId && { openApiOperationId: operationInfo.operationId }),

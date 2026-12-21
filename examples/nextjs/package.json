@@ -7,7 +7,7 @@
     "start": "next start"
   },
   "dependencies": {
-    "@redocly/config": "^0.75.0",
+    "@redocly/config": "^0.91.1",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",

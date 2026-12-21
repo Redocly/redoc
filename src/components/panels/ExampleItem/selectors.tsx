@@ -1,5 +1,5 @@
 import { useAtomValue } from 'jotai';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 
 import type { ReactElement, ReactNode } from 'react';
 import type { ExampleEntry } from '../../../types/store.js';
@@ -45,6 +45,7 @@ import { jsonToXml } from '../../../utils/xml.js';
 import { formUrlEncodeValue } from '../../../utils/form-urlencoded.js';
 import { jsonToCsv } from '../../../utils/csv.js';
 import { apiSpecType } from '../../../types/common.js';
+import { isBinaryReadAsText } from '../../../utils/binary-text.js';
 
 export function VariantPicker({
   selection,
@@ -279,16 +280,41 @@ export function PayloadDisplay({
 }): ReactElement {
   const { jsonSamplesExpandLevel } = useAtomValue(globalOptionsAtom);
   const schemaStore = useAtomValue(schemaStoreAtom);
+  const translate = useSpecTranslate();
   const events = useOperationEvents(operation);
   const hasTelemetry = useHasRedocTelemetry();
   const copyHandler = (lang: string) =>
     operation || hasTelemetry
       ? () => events.sampleCopied({ type: snippetType, lang, mediaType, exampleId })
       : undefined;
+  const xmlSource = useMemo(
+    () =>
+      typeof payload === 'object' &&
+      payload !== null &&
+      mediaType &&
+      mediaTypeEssence(mediaType).includes('xml')
+        ? jsonToXml(payload, {
+            schema: schemaId ? schemaStore[schemaId]?.data : undefined,
+            resolveSchema: (ref) => schemaStore[ref]?.data,
+          })
+        : undefined,
+    [payload, mediaType, schemaId, schemaStore],
+  );
 
   const isSequential = isSequentialMediaType(mediaType);
   if (payload == null || (isSequential && payload === '')) {
     return <StyledCodeBlock lang="text" source={emptyMessage} header={{ controls: false }} />;
+  }
+
+  if (isBinaryReadAsText(payload)) {
+    const note = translate('binaryContent', 'Binary content, no preview');
+    return (
+      <StyledCodeBlock
+        lang="text"
+        source={`// ${note}${mediaType ? ` (${mediaType})` : ''}`}
+        header={{ controls: false }}
+      />
+    );
   }
 
   const isJsonLike = isJsonLikeMediaType(mediaType);
@@ -306,8 +332,7 @@ export function PayloadDisplay({
   }
 
   if (typeof payload === 'object' && payload !== null) {
-    if (mediaType && mediaTypeEssence(mediaType).includes('xml')) {
-      const xmlSource = jsonToXml(payload);
+    if (xmlSource !== undefined) {
       return (
         <StyledCodeBlock
           lang="xml"

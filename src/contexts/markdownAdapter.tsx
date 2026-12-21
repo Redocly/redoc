@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 
 import type { ReactNode } from 'react';
+import type { MarkdownSanitizeOptions } from '../adapters/utils/markdoc.js';
 
 export type { MarkdownParser } from '../adapters/utils/parseMarkdown.js';
 
@@ -10,13 +11,14 @@ export type { MarkdownParser } from '../adapters/utils/parseMarkdown.js';
  * - `parse` normalizes a source — a raw markdown string, or an already-parsed AST — into whatever
  *   `render` consumes. It is opaque to api-docs. Item descriptions are parsed at build, so they
  *   reach `parse` as ASTs; the lazily-rendered schema descriptions reach it as raw strings.
- * - `render` turns the parsed value into React.
+ * - `render` turns the parsed value into React. It receives the options of the docs it renders,
+ *   and must remove unsafe HTML when their `sanitize` is on.
  *
  * The standalone build supplies a Markdoc-based adapter (`createMarkdocAdapter`). Embedders that
  * pre-parse upstream supply a `parse` no-op plus their own `render`, so the Markdoc
  * parser never enters their client bundle.
  */
-export type MarkdownRenderer = (parsed: unknown) => ReactNode;
+export type MarkdownRenderer = (parsed: unknown, options?: MarkdownSanitizeOptions) => ReactNode;
 
 export type MarkdownAdapter = {
   parse: (source: unknown) => unknown;
@@ -57,7 +59,7 @@ function checkMarkdownAdapter(adapter: MarkdownAdapter | null): MarkdownAdapter 
   }
   const result: MarkdownAdapter = {
     parse: (source) => adapter.parse(source),
-    render: (parsed) => checkRendered(adapter.render(parsed)),
+    render: (parsed, options) => checkRendered(adapter.render(parsed, options)),
   };
   checkedAdapters.set(adapter, result);
   return result;

@@ -10,6 +10,7 @@ import { schemaDialect } from '../types/common.js';
 import { convertSequentialSample } from '../services/code-samples/index.js';
 import { applyActiveVariantsToStore } from '../services/code-samples/discriminator.js';
 import { toSamplerSpec } from '../services/code-samples/sampler-spec.js';
+import { GENERATED_SAMPLES_MAX_NODES } from '../options/constants.js';
 import { isRecord } from '../utils/is-record.js';
 import {
   isPositionalMultipartMediaType,
@@ -191,6 +192,7 @@ function sampleSchema(
       quiet: true,
       skipNonRequired,
       maxSampleDepth,
+      maxSampleNodes: GENERATED_SAMPLES_MAX_NODES,
       ...(isXml && { format: 'xml' }),
     },
     spec,

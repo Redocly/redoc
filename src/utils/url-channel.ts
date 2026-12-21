@@ -12,9 +12,16 @@ const HASH_EVENTS = ['hashchange', 'popstate'] as const;
 const HASH_AND_SILENT_REPLACE_EVENTS = [...HASH_EVENTS, URL_REPLACE_EVENT] as const;
 
 /** Replaces the URL and keeps `history.state` (the router's `key` and `idx`). Fires no router
- *  or native event: only the router tracker and `trackSilentReplaces` subscribers hear it. */
+ *  or native event: only the router tracker and `trackSilentReplaces` subscribers hear it.
+ *  Does nothing when the browser refuses the URL, as it does for every URL on a page opened with
+ *  credentials (`https://user:password@host/`). */
 export function replaceUrlSilently(url: string): void {
-  window.history.replaceState(window.history.state, '', url);
+  try {
+    window.history.replaceState(window.history.state, '', url);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'SecurityError') return;
+    throw error;
+  }
   window.dispatchEvent(new Event(URL_REPLACE_EVENT));
 }
 

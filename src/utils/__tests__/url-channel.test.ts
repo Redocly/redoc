@@ -47,6 +47,27 @@ describe('url channel', () => {
     expect(window.history.state).toEqual({ key: 'abc', idx: 2 });
   });
 
+  it('keeps the URL and notifies nobody when the browser refuses the write', () => {
+    const onHash = vi.fn();
+    keep(subscribeUrlHash(onHash, { trackSilentReplaces: true }));
+
+    replaceUrlSilently('https://other.example.com/docs/section');
+
+    expect(window.location.pathname).toBe('/');
+    expect(onHash).not.toHaveBeenCalled();
+  });
+
+  it('throws when the write fails for another reason', () => {
+    const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {
+      throw new TypeError('broken');
+    });
+    try {
+      expect(() => replaceUrlSilently('/docs/section')).toThrow('broken');
+    } finally {
+      replaceState.mockRestore();
+    }
+  });
+
   it('stops notifying a hash subscriber that unsubscribed', () => {
     const onHash = vi.fn();
     subscribeUrlHash(onHash, { trackSilentReplaces: true })();

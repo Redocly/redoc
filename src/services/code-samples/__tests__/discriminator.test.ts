@@ -12,8 +12,10 @@ import {
   resolveActiveVariantIndex,
   samplesVariantThroughHost,
 } from '../discriminator.js';
+import type { Document, SchemaNode } from '../../../types/schema.js';
 import type { SchemaEntry } from '../../../types/store.js';
 import type { SchemaVariantAxis } from '../discriminator.js';
+import { schemaProcessor } from '../../schema/schemaProcessor.js';
 
 const menuItemDiscriminator = {
   propertyName: 'itemType',
@@ -628,6 +630,108 @@ describe('findSchemaVariantAxis (allOf-wrapped mapping-less host)', () => {
     expect(axis?.kind).toBe('discriminator');
     expect(axis?.stateKey).toBe('kind');
     expect(axis?.options.map((o) => o.label)).toEqual(['Circle', 'Square']);
+  });
+});
+
+describe('findSchemaVariantAxis (allOf options)', () => {
+  const components: Record<string, Record<string, unknown>> = {
+    Plain: { type: 'object', properties: { code: { type: 'integer' } } },
+    Other: { type: 'object', properties: { other: { type: 'integer' } } },
+    Titled: { type: 'object', title: 'Base title', properties: { code: { type: 'integer' } } },
+    Dog: { allOf: [{ $ref: '#/components/schemas/Titled' }, { type: 'object' }] },
+    Cat: { allOf: [{ $ref: '#/components/schemas/Titled' }, { type: 'object' }] },
+  };
+  const counted = { type: 'object', properties: { count: { type: 'string' } } };
+  const plainRef = { $ref: '#/components/schemas/Plain' };
+  const titledRef = { $ref: '#/components/schemas/Titled' };
+
+  function storeFor(body: Record<string, unknown>): Record<string, SchemaEntry> {
+    const store: Record<string, SchemaEntry> = { body: entry('body', body) };
+    for (const [name, data] of Object.entries(components)) {
+      store[`components/schemas/${name}`] = entry(`components/schemas/${name}`, data);
+    }
+    return store;
+  }
+
+  it.each<[string, Record<string, unknown>, string]>([
+    [
+      'a title in a later allOf part',
+      { allOf: [plainRef, { title: 'Inline', ...counted }] },
+      'Inline',
+    ],
+    [
+      'the last title of the allOf parts',
+      { allOf: [titledRef, { title: 'Inline', ...counted }] },
+      'Inline',
+    ],
+    [
+      'the title of a referenced last part',
+      { allOf: [{ title: 'Inline', ...counted }, titledRef] },
+      'Base title',
+    ],
+    ['the title of a referenced part', { allOf: [titledRef, counted] }, 'Base title'],
+    [
+      'its own title over the allOf parts',
+      { title: 'Own', allOf: [titledRef, { title: 'Inline' }] },
+      'Own',
+    ],
+    ['the name of a referenced part without titles', { allOf: [plainRef, counted] }, 'Plain'],
+    [
+      'the name of the last referenced part',
+      { allOf: [plainRef, { $ref: '#/components/schemas/Other' }] },
+      'Other',
+    ],
+    [
+      'the type of allOf parts without titles',
+      { allOf: [{ type: 'string' }, { minLength: 2 }] },
+      'string',
+    ],
+    ['the type of inline object parts', { allOf: [counted, { type: 'object' }] }, 'object'],
+    [
+      'a title next to the reference of an allOf part',
+      { allOf: [{ ...plainRef, title: 'Sibling' }, counted] },
+      'Sibling',
+    ],
+    ['a title next to its reference', { ...titledRef, title: 'Sibling' }, 'Sibling'],
+  ])('labels an option by %s, as the schema does', (_case, option, expected) => {
+    const body = { oneOf: [option, { type: 'number' }] };
+    const document = {
+      openapi: '3.0.3',
+      info: { title: '', version: '1.0' },
+      paths: {},
+      components: { schemas: components },
+    } as Document;
+
+    const axis = findSchemaVariantAxis('body', storeFor(body));
+    const schemaOptions = schemaProcessor(
+      structuredClone(body) as SchemaNode,
+      structuredClone(document),
+    ).switcher?.options;
+
+    expect(axis?.options[0]?.label).toBe(expected);
+    expect(Object.keys(schemaOptions ?? {})[0]).toBe(expected);
+  });
+
+  it('does not label an option with the name of an allOf part absent from the store', () => {
+    const axis = findSchemaVariantAxis(
+      'body',
+      storeFor({
+        oneOf: [{ allOf: [{ $ref: '#/components/schemas/Secret' }, { type: 'object' }] }],
+      }),
+    );
+
+    expect(axis?.options.map((option) => option.label)).toEqual(['object']);
+  });
+
+  it('keeps the schema names of referenced options that extend a titled schema', () => {
+    const axis = findSchemaVariantAxis(
+      'body',
+      storeFor({
+        oneOf: [{ $ref: '#/components/schemas/Dog' }, { $ref: '#/components/schemas/Cat' }],
+      }),
+    );
+
+    expect(axis?.options.map((option) => option.label)).toEqual(['Dog', 'Cat']);
   });
 });
 
@@ -1540,6 +1644,47 @@ describe('applyActiveVariantsToSchema', () => {
       properties: { kind: { enum: ['named'] }, id: { type: 'integer' }, name: { type: 'string' } },
       allOf: [{ $ref: '#/components/schemas/Base' }, { $ref: '#/components/schemas/Named' }],
     });
+  });
+});
+
+describe('a schema that contains itself without a $ref', () => {
+  const tree: Record<string, unknown> = { type: 'object' };
+  tree.properties = {
+    kind: { oneOf: [{ type: 'string' }, { type: 'integer' }] },
+    children: { type: 'array', items: tree },
+  };
+  const store = {
+    tree: entry('tree', tree),
+    host: entry('host', { type: 'object', properties: { tree: { $ref: '#/tree' } } }),
+  };
+
+  it('offers no variants, also below a $ref to it', () => {
+    expect(findSchemaVariantAxis('tree', store, { includeNested: true })).toBeUndefined();
+    expect(findSchemaVariantAxis('host', store, { includeNested: true })).toBeUndefined();
+  });
+
+  it('is not looked for in an AsyncAPI payload that is text or a boolean', () => {
+    for (const data of ['syntax = "proto3";', true]) {
+      const payload = { m: entry('m', data as unknown as Record<string, unknown>) };
+
+      expect(findSchemaVariantAxis('m', payload, { includeNested: true })).toBeUndefined();
+      expect(applyActiveVariantsToStore({ schemaStore: payload }).m).toEqual(data);
+    }
+  });
+
+  it('resolves to an empty schema for the sampler', () => {
+    const resolved = applyActiveVariantsToStore({ schemaStore: store });
+
+    expect(resolved.tree).toEqual({});
+    expect(resolved.host).toEqual(store.host.data);
+  });
+
+  it('resolves an option whose allOf leads back to the option', () => {
+    const looped: Record<string, unknown> = { type: 'object' };
+    looped.allOf = [{ type: 'object', allOf: [looped] }];
+    const choice = { choice: entry('choice', { oneOf: [looped, { type: 'string' }] }) };
+
+    expect(applyActiveVariantsToStore({ schemaStore: choice }).choice).toEqual({});
   });
 });
 

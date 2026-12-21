@@ -46,7 +46,7 @@ export function buildNavigationItems(): ApiItem[] {
         basePath,
         tagSlug: context.tagSlugger(tagName),
         protocolSlug,
-        channelId,
+        channelId: context.channelRouteIds(channelId),
       });
       const summary =
         asString(channel.summary) ?? extractSummaryText(channel.description, context.options);

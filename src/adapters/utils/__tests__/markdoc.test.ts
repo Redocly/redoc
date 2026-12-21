@@ -14,7 +14,6 @@ import {
   extractMarkdownSections,
   collectMarkdownSections,
   collectMarkdownPlainText,
-  sanitizeMarkdownSource,
   resolveMarkdocHeadingDeepSuffix,
   resolveMarkdocHeadingIds,
 } from '../markdoc.js';
@@ -777,22 +776,6 @@ describe('re-stamping an already-stamped AST', () => {
 
     expect(heading.attributes.id).toBe('details/request');
     expect(heading.attributes.deepLinkHash).toBe('/details#details/request');
-  });
-});
-
-describe('sanitizeMarkdownSource', () => {
-  it('sanitizes markup when sanitize is true and no hook', () => {
-    const out = sanitizeMarkdownSource('<img src=x onerror=alert(1)>', {
-      sanitize: true,
-    });
-    expect(out).not.toContain('onerror');
-  });
-
-  it('strips javascript: href from anchor when sanitize is true', () => {
-    const raw = "123<a href='\u2028javascript:alert(1)'>I am a dolphin too!</a>";
-    const out = sanitizeMarkdownSource(raw, { sanitize: true });
-    expect(out).not.toMatch(/javascript:/i);
-    expect(out).toContain('I am a dolphin too!');
   });
 });
 

@@ -13,6 +13,17 @@ describe('createUniqueSlugger', () => {
     ]);
   });
 
+  it('drops the "/" at the end of a name that has no Latin letters', () => {
+    expect(createUniqueSlugger()('日本/', '/api')).toBe('/api/日本');
+  });
+
+  it('keeps the plain slug for a known name without the "/" that the other name dropped', () => {
+    const names = ['日本/', '日本'];
+    const slugger = createUniqueSlugger(names);
+
+    expect(names.map((name) => slugger(name, '/api'))).toEqual(['/api/日本-1', '/api/日本']);
+  });
+
   it('skips a suffix that is the plain slug of a known name slugged later', () => {
     const names = ['Pets', 'pets', 'Pets 1'];
     const slugger = createUniqueSlugger(names);

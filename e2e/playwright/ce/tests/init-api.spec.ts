@@ -50,15 +50,11 @@ test('renders a .proto URL with the info and servers options it is given', async
   await apiDocs.goto(initUrl('grpc'));
 
   await expect(page.getByRole('heading', { name: 'Cafe gRPC (1.0.0)' })).toBeVisible();
-  await expect(page.locator('[data-testid="server-panel-item-name"]')).toHaveText(['Production']);
-
-  await apiDocs.clickThroughMenu('OrderService', 'PlaceOrder');
-  await expect(
-    apiDocs
-      .section('/cafe.v1.orderservice/placeorder')
-      .first()
-      .locator('.panel-request-samples [data-testid="source-code"]'),
-  ).toContainText('"card_token"');
+  const servers = page.locator('.panel-api-docs').filter({ hasText: 'Servers' });
+  await expect(servers.locator('[data-testid="server-panel-item-name"]')).toHaveText([
+    'Production',
+  ]);
+  await expect(servers).toContainText('grpc.cafe.example.com:443');
   expect(pageErrors).toEqual([]);
 });
 

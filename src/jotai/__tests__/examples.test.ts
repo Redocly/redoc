@@ -285,6 +285,39 @@ describe('generatedExampleAtom (per-item)', () => {
     expect(sampleB.tripFilters[0].filterType).toBe('DATE');
   });
 
+  it('limits the sample of schemas that all refer to each other', () => {
+    const names = Array.from({ length: 10 }, (_, index) => `E${index}`);
+    const schemaStore: Record<string, SchemaEntry> = {};
+    for (const name of names) {
+      const id = `components/schemas/${name}`;
+      const others = names.filter((other) => other !== name);
+      schemaStore[id] = {
+        id,
+        kind: schemaKind.JSON_SCHEMA,
+        data: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            ...Object.fromEntries(
+              others.map((other) => [other, { $ref: `#/components/schemas/${other}` }]),
+            ),
+          },
+        },
+      };
+    }
+    const store = setupStore({ schemaStore, itemId: ITEM_ID });
+    const key = buildExampleAtomKey(
+      'components/schemas/E0',
+      'request',
+      'application/json',
+      ITEM_ID,
+    );
+    const sample = store.get(generatedExampleAtom(key)) as Record<string, unknown>;
+
+    expect(Object.keys(sample)).toEqual(['id', ...names.slice(1)]);
+    expect(JSON.stringify(sample).length).toBeLessThan(500_000);
+  });
+
   it('returns undefined for empty paramKey instead of throwing', () => {
     const store = setupStore({ schemaStore: makeNestedDiscriminatorStore() });
     expect(store.get(generatedExampleAtom(''))).toBeUndefined();
@@ -1500,5 +1533,49 @@ describe('generatedExampleAtom inline oneOf of refs next to host keywords', () =
         generatedExampleAtom(buildExampleAtomKey('components/schemas/Host0', 'response')),
       ),
     ).toEqual({ a: level, b: level });
+  });
+});
+
+describe('generatedExampleAtom (a schema that contains itself without a $ref)', () => {
+  const node: Record<string, unknown> = { type: 'object' };
+  node.properties = { name: { type: 'string' }, child: node };
+  const entry = (id: string, data: Record<string, unknown>): SchemaEntry => ({
+    id,
+    kind: schemaKind.JSON_SCHEMA,
+    data,
+  });
+  const schemaStore: Record<string, SchemaEntry> = {
+    'components/schemas/Node': entry('components/schemas/Node', node),
+    'components/schemas/Choice': entry('components/schemas/Choice', {
+      oneOf: [{ $ref: '#/components/schemas/Node' }, { $ref: '#/components/schemas/Plain' }],
+    }),
+    'components/schemas/Host': entry('components/schemas/Host', {
+      type: 'object',
+      properties: { id: { type: 'integer' }, node: { $ref: '#/components/schemas/Node' } },
+    }),
+    'components/schemas/Plain': entry('components/schemas/Plain', {
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    }),
+  };
+  const sample = (schemaId: string): unknown =>
+    setupStore({ schemaStore }).get(
+      generatedExampleAtom(buildExampleAtomKey(schemaId, 'request', 'application/json')),
+    );
+
+  it('has no sample', () => {
+    expect(sample('components/schemas/Node')).toBeNull();
+  });
+
+  it('has no sample for an option that is such a schema', () => {
+    expect(sample('components/schemas/Choice')).toBeNull();
+  });
+
+  it('keeps the rest of a schema that refers to such a schema', () => {
+    expect(sample('components/schemas/Host')).toEqual({ id: 0, node: null });
+  });
+
+  it('keeps the samples of the other schemas', () => {
+    expect(sample('components/schemas/Plain')).toEqual({ name: 'string' });
   });
 });

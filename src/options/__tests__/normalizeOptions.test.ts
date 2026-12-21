@@ -195,6 +195,20 @@ describe('normalizeOptions', () => {
       expect(result.fieldExpandLevel).toBe(2);
     });
 
+    it('raises negative sample and expansion values to 0', () => {
+      const result = normalizeOptions({
+        specType: 'graphql',
+        downloadUrls: [],
+        metadata: {},
+        jsonSamplesDepth: -14,
+        samplesMaxInlineArgs: -4,
+        fieldExpandLevel: -53,
+      });
+      expect(result.jsonSamplesDepth).toBe(0);
+      expect(result.samplesMaxInlineArgs).toBe(0);
+      expect(result.fieldExpandLevel).toBe(0);
+    });
+
     it('turns show-built-in attribute strings into booleans', () => {
       const normalize = (value?: string) =>
         normalizeOptions({

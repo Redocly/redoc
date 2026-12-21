@@ -34,6 +34,24 @@ describe('sampleSchema', () => {
   it('returns empty object on invalid schema', () => {
     expect(sampleSchema(null as never)).toEqual({});
   });
+
+  it('keeps the sample of schemas that link to each other small', () => {
+    const names = Array.from({ length: 10 }, (_, index) => `E${index}`);
+    const schemas = names.map(() => ({
+      type: 'object' as const,
+      properties: { id: { type: 'string' as const } } as Record<string, object>,
+    }));
+    schemas.forEach((schema, index) => {
+      names.forEach((name, other) => {
+        if (other !== index) schema.properties[name] = schemas[other];
+      });
+    });
+
+    const result = sampleSchema(schemas[0]) as Record<string, unknown>;
+
+    expect(Object.keys(result)).toEqual(['id', ...names.slice(1)]);
+    expect(JSON.stringify(result).length).toBeLessThan(500_000);
+  });
 });
 
 describe('buildMcpExamplePanel', () => {

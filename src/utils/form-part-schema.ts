@@ -159,7 +159,7 @@ function mergeMatches(candidates: unknown[]): Schema | undefined {
   return matches.length > 1 ? { allOf: matches } : matches[0];
 }
 
-function schemaClosure(
+export function schemaClosure(
   schema: Schema | undefined,
   resolveSchema: ResolveSchema | undefined,
 ): { members: Schema[]; unresolved: boolean } {

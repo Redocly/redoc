@@ -53,8 +53,8 @@ describe('SchemaEnumValues', () => {
     expect(screen.getByRole('button', { name: 'Hide', expanded: true })).toBeInTheDocument();
   });
 
-  it('renders all values when limit is zero', () => {
-    renderWithMaxEnum(0, ['x', 'y', 'z']);
+  it.each([0, -1])('renders all values when limit is %s', (limit) => {
+    renderWithMaxEnum(limit, ['x', 'y', 'z']);
     expect(screen.getByText('"x"')).toBeInTheDocument();
     expect(screen.getByText('"z"')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

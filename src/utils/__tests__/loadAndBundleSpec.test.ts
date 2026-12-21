@@ -191,6 +191,53 @@ describe('loadAndBundleDefinition', () => {
       expect(bundled.components.schemas.pet).toMatchObject({ type: 'object' });
     });
 
+    it('resolves an absolute $ref and leaves a relative one unresolved on a blob: page, reporting nothing', async () => {
+      setPageUrl('blob:https://example.com/0b6c2f1e-6d3a-4f0e-9a51-2b7f4c1d8e90');
+      const fetchMock = vi.fn(async () => new Response('type: object\n'));
+      vi.stubGlobal('fetch', fetchMock);
+      const finish = collectReportedErrors();
+
+      const bundled = (await loadAndBundleDefinition({
+        openapi: '3.1.0',
+        info: { title: 'T', version: '1' },
+        paths: {},
+        components: {
+          schemas: {
+            Pet: { $ref: 'schemas/pet.yaml' },
+            Cat: { $ref: 'https://example.com/schemas/cat.yaml' },
+          },
+        },
+      })) as { components: { schemas: Record<string, unknown> } };
+
+      expect(finish()).toEqual([]);
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+        'https://example.com/schemas/cat.yaml',
+      ]);
+      expect(bundled.components.schemas.Pet).toEqual({ $ref: 'schemas/pet.yaml' });
+      expect(bundled.components.schemas.cat).toEqual({ type: 'object' });
+    });
+
+    it('does not read a relative $ref of a data: document from the page', async () => {
+      const specUrl = `data:text/yaml,${encodeURIComponent(
+        'openapi: 3.1.0\ninfo: {title: T, version: "1"}\npaths: {}\ncomponents: {schemas: {Pet: {$ref: "schemas/pet.yaml"}}}\n',
+      )}`;
+      const fetchMock = vi.fn(async (url: string) =>
+        url.startsWith('data:')
+          ? new Response(decodeURIComponent(url.slice(url.indexOf(',') + 1)))
+          : new Response('type: object\n'),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      const finish = collectReportedErrors();
+
+      const bundled = (await loadAndBundleDefinition(specUrl)) as {
+        components: { schemas: Record<string, unknown> };
+      };
+
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([specUrl]);
+      expect(bundled.components.schemas.Pet).toEqual({ $ref: 'schemas/pet.yaml' });
+      expect(finish()).toEqual([]);
+    });
+
     it('reads a spec URL on a file: page with one request, the prefetched one', async () => {
       setPageUrl('file://share/docs/index.html');
       const fetchMock = vi.fn(

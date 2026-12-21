@@ -510,6 +510,30 @@ describe('resolveRouteByPathname', () => {
     expect(resolveRouteByPathname(index, '/docs/')).toBe(index.allRoutes[0]);
   });
 
+  it('opens the route of each AsyncAPI channel whose name ends with a slash', async () => {
+    const channels = {
+      'cafe/start/': { subscribe: { operationId: 'start', message: {} } },
+      'A/b': { subscribe: { operationId: 'plain', message: {} } },
+      'a/b/': { subscribe: { operationId: 'slash', message: {} } },
+      '/': { subscribe: { operationId: 'root', message: {} } },
+    };
+    const { items } = await buildItems({
+      type: 'asyncapi',
+      document: { asyncapi: '2.6.0', info: { title: 'Cafe', version: '1' }, channels },
+      basePath: '/docs',
+      options: { specType: 'asyncapi', metadata: {} },
+      markdownParser: markdocParser,
+    } as unknown as Parameters<typeof buildItems>[0]);
+    const index = buildApiDocsRouteIndex(items);
+    const labelAt = (path: string) => resolveRouteByPathname(index, `/docs/channels${path}`)?.label;
+
+    expect(labelAt('/cafe/start')).toBe('cafe/start/');
+    expect(labelAt('/cafe/start/')).toBe('cafe/start/');
+    expect(labelAt('/a/b')).toBe('A/b');
+    expect(labelAt('/a/b-1')).toBe('a/b/');
+    expect(labelAt('')).toBe('/');
+  });
+
   it('returns undefined for an unknown path with a trailing slash', () => {
     expect(resolveRouteByPathname(routeIndex, '/docs/dev-docs/api/nope/')).toBeUndefined();
   });

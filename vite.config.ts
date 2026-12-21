@@ -207,7 +207,6 @@ export default defineConfig(({ command, mode }) => {
         flexsearch: resolve(FLEXSEARCH_DIST, 'flexsearch.bundle.module.min.js'),
         'flexsearch-global?raw': `${resolve(FLEXSEARCH_DIST, 'flexsearch.bundle.min.js')}?raw`,
         crypto: resolve(__dirname, 'src/crypto-compat.js'),
-        linkedom: resolve(__dirname, 'src/empty-linkedom.js'),
         'js-yaml': JS_YAML_PATH,
         picomatch: resolve(__dirname, 'src/empty.js'),
         path: 'path-browserify',

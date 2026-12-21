@@ -717,6 +717,83 @@ function withHostPropertyDefinitions(
   };
 }
 
+type DiscriminatorDescription = {
+  text: NonNullable<SchemaNode['description']>;
+  /** From the base that declares the discriminator, or from a schema the property references. */
+  isInherited: boolean;
+};
+
+type DiscriminatorDescriptions = Map<SchemaNode, DiscriminatorDescription | undefined>;
+
+/** The description a schema gives a property, its own before an inherited one. */
+function findDiscriminatorDescription(
+  schema: SchemaNode | undefined,
+  propertyName: string,
+  ctx: SchemaTreeContext,
+  found: DiscriminatorDescriptions,
+): DiscriminatorDescription | undefined {
+  if (!isSchemaNode(schema)) return undefined;
+  if (found.has(schema)) return found.get(schema);
+  found.set(schema, undefined);
+
+  const partsOf = (node: SchemaNode): SchemaNode[] =>
+    Array.isArray(node.allOf) ? node.allOf.filter(isSchemaNode) : [];
+  const property = schema.properties?.[propertyName];
+  const declarations = isSchemaNode(property) ? [property, ...partsOf(property)] : [];
+  const ownText = declarations.find((part) => part.description)?.description;
+
+  const isReference = (part: SchemaNode): boolean => typeof part.$ref === 'string';
+  const parts = partsOf(schema).sort((a, b) => Number(isReference(a)) - Number(isReference(b)));
+  const target = typeof schema.$ref === 'string' ? ctx.definitionOf(schema.$ref) : undefined;
+  const candidates = ownText
+    ? []
+    : [...parts, target].flatMap(
+        (part) => findDiscriminatorDescription(part, propertyName, ctx, found) ?? [],
+      );
+  const written = ownText || candidates.find((candidate) => !candidate.isInherited)?.text;
+  const text =
+    written ||
+    declarations
+      .map((part) => {
+        const definition = typeof part.$ref === 'string' ? ctx.definitionOf(part.$ref) : undefined;
+        const isComposed = definition?.$ref !== undefined || definition?.allOf !== undefined;
+        return (
+          definition?.description || (isComposed ? ctx.prepareVariant(part).description : undefined)
+        );
+      })
+      .find(Boolean) ||
+    candidates[0]?.text;
+  if (!text) return undefined;
+
+  const isBase = getDiscriminatorObject(schema)?.propertyName === propertyName;
+  const result = { text, isInherited: isBase || !written };
+  found.set(schema, result);
+  return result;
+}
+
+function withOwnDiscriminatorDescription(
+  variant: SchemaNode,
+  ref: string | undefined,
+  propertyName: string | undefined,
+  ctx: SchemaTreeContext,
+  found: DiscriminatorDescriptions,
+): SchemaNode {
+  if (ref === undefined || propertyName === undefined) return variant;
+  const property = variant.properties?.[propertyName];
+  if (!isSchemaNode(property)) return variant;
+  const description = findDiscriminatorDescription(
+    ctx.definitionOf(ref),
+    propertyName,
+    ctx,
+    found,
+  )?.text;
+  if (!description || description === property.description) return variant;
+  return {
+    ...variant,
+    properties: { ...variant.properties, [propertyName]: { ...property, description } },
+  };
+}
+
 const DEFAULT_MAPPING_KEY = 'Default mapping';
 
 // Keywords merged apart from the row: those that hold subschemas, plus `required` and `discriminator`.
@@ -953,13 +1030,20 @@ function buildDiscriminatorSwitcher(
       : childCtx;
   const compositionKey = schema.oneOf !== undefined ? 'oneOf' : 'anyOf';
   const options: Record<string, SwitcherOptionType> = {};
+  const descriptions: DiscriminatorDescriptions = new Map();
   const buildOption = (
     variant: SchemaNode,
     ref: string | undefined,
     isDefaultMapping: boolean,
     pointer: string,
   ): SwitcherOptionType => {
-    const body = withHostPropertyDefinitions(variant, ref, schema, ownRef, ctx);
+    const body = withOwnDiscriminatorDescription(
+      withHostPropertyDefinitions(variant, ref, schema, ownRef, ctx),
+      ref,
+      discriminator.propertyName,
+      ctx,
+      descriptions,
+    );
     const {
       discriminator: _discriminator,
       'x-discriminator': _xDiscriminator,

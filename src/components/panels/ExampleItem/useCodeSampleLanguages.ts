@@ -4,27 +4,26 @@ import { useAtom } from 'jotai';
 import type { CodeSamplePanelItem } from '../../../types/content.js';
 
 import { filterAvailableLanguages } from '../../../services/code-samples/language-availability.js';
-import { DEFAULT_LANGUAGES, getLangKey } from '../../../utils/languages.js';
+import { DEFAULT_LANGUAGES, getLangKey, isPayloadLanguage } from '../../../utils/languages.js';
 import { languageAtom } from '../../../jotai/app.js';
 
-const PAYLOAD_LANGUAGE = DEFAULT_LANGUAGES.find((l) => l.key === 'payload') ?? DEFAULT_LANGUAGES[0];
+const PAYLOAD_LANGUAGE = DEFAULT_LANGUAGES.find(isPayloadLanguage) ?? DEFAULT_LANGUAGES[0];
 
-const PAYLOAD_LANGUAGE_TAB = {
+export const PAYLOAD_LANGUAGE_TAB = {
   key: PAYLOAD_LANGUAGE.key,
   lang: PAYLOAD_LANGUAGE.lang,
   title: PAYLOAD_LANGUAGE.label,
 };
 
-export const WEBHOOK_LANGUAGE_SAMPLES = [PAYLOAD_LANGUAGE_TAB];
-
-type LanguageTab = { key: string; lang: string; title: string };
+export type LanguageTab = { key: string; lang: string; title: string };
 
 type CodeSampleLanguages = {
-  /** Language tabs offered for this panel. */
+  /** Language tabs offered for this panel: never empty; only the Payload tab for a webhook. */
   languages: LanguageTab[];
   /** `x-codeSamples` limited to the configured languages. */
   filteredDefinitionSamples: CodeSamplePanelItem['definitionSamples'];
-  activeLanguage: string;
+  /** One of `languages`. */
+  activeTab: LanguageTab;
   setLanguage: (key: string) => void;
 };
 
@@ -35,7 +34,6 @@ export function useCodeSampleLanguages(
 ): CodeSampleLanguages {
   const [{ activeLanguage: globalLanguage, languages: configuredLanguages }, setLanguage] =
     useAtom(languageAtom);
-  const preferredLanguage = node.isWebhook ? 'payload' : globalLanguage || 'curl';
   const definitionSamples = node.definitionSamples;
 
   const filteredDefinitionSamples = useMemo(() => {
@@ -51,16 +49,12 @@ export function useCodeSampleLanguages(
       title,
     }));
 
-    let filtered = hasPayloadData ? langs : langs.filter((l) => l.key !== 'payload');
+    const filtered = langs.filter((l) => (isPayloadLanguage(l) ? hasPayloadData : !node.isWebhook));
 
     const defSampleKeys = new Set(filteredDefinitionSamples?.map((ds) => getLangKey(ds)) ?? []);
-    if (node.isWebhook) {
-      filtered = filtered.filter((l) => l.key === 'payload' || defSampleKeys.has(l.key));
-    }
-
     const available = filterAvailableLanguages(filtered, defSampleKeys);
     if (!available.length) {
-      return [langs.find((l) => l.key === PAYLOAD_LANGUAGE_TAB.key) ?? PAYLOAD_LANGUAGE_TAB];
+      return [langs.find(isPayloadLanguage) ?? PAYLOAD_LANGUAGE_TAB];
     }
 
     return available;
@@ -68,9 +62,7 @@ export function useCodeSampleLanguages(
 
   // The preferred (global) language may not be offered here — e.g. the
   // community edition offers only payload + x-codeSamples languages.
-  const activeLanguage = languages.some((l) => l.key === preferredLanguage)
-    ? preferredLanguage
-    : (languages[0]?.key ?? preferredLanguage);
+  const activeTab = languages.find((l) => l.key === (globalLanguage || 'curl')) ?? languages[0];
 
-  return { languages, filteredDefinitionSamples, activeLanguage, setLanguage };
+  return { languages, filteredDefinitionSamples, activeTab, setLanguage };
 }

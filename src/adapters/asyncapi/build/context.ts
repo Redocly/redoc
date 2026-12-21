@@ -3,6 +3,7 @@ import type { AdapterBuildContextInput, StoreContext } from '../../../types/stor
 
 import { createUniqueSlugger, type UniqueSlugger } from '../../../utils/unique-slugger.js';
 import { asString } from '../../../utils/string.js';
+import { createRouteIds } from '../routes.js';
 import { findFirstBinding, mapChannelToOperations } from './utils.js';
 
 type CreateBuildContextInputWithDocument = AdapterBuildContextInput & {
@@ -28,6 +29,8 @@ export function createBuildContext({
     channelToOperations: mapChannelToOperations(document),
     groups: {},
     tagSlugger: createChannelTagSlugger(document),
+    channelRouteIds: createRouteIds(document.channels),
+    operationRouteIds: createRouteIds(document.operations),
     items: [],
     descriptionItems: [],
     channelSummaries: new Map(),

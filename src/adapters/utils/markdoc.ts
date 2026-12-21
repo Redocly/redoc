@@ -13,7 +13,6 @@ import { parseMarkdown } from './parseMarkdown.js';
 import { hasStrippedSyntax, isPlainText } from './isPlainText.js';
 import { joinWithSeparator, normalizePath } from '../../utils/url.js';
 import { buildDeepLinkUrl } from '../../utils/deep-link.js';
-import { getDOMPurify } from './dompurify.js';
 import { type RbacScope, rbacProp } from '../rbac.js';
 
 export type { MarkdownHeading };
@@ -631,15 +630,6 @@ function unescapeHTMLChars(str: string): string {
     .replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(parseInt(code, 10)))
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&');
-}
-
-export function sanitizeMarkdownSource(source: string, options?: MarkdownSanitizeOptions): string {
-  const { sanitize } = options ?? {};
-
-  if (sanitize) {
-    return getDOMPurify().sanitize(source);
-  }
-  return source;
 }
 
 function buildSectionContent(heading: MarkdownHeading) {

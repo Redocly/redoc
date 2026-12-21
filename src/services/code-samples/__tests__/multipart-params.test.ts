@@ -211,6 +211,21 @@ describe('buildMultipartParams', () => {
     expect(byXmlName.value).toBe('<resume><title>Resume</title></resume>');
   });
 
+  it('puts the items of a wrapped array of an XML part in their wrapper', () => {
+    const tags = {
+      type: 'array',
+      xml: { wrapped: true },
+      items: { type: 'string', xml: { name: 'tag' } },
+    };
+    const [part] = buildMultipartParams(
+      { order: { tags: ['a', 'b'] } },
+      { order: { contentType: 'application/xml' } },
+      { properties: { order: { type: 'object', properties: { tags } } } },
+    );
+
+    expect(part.value).toBe('<order><tags><tag>a</tag><tag>b</tag></tags></order>');
+  });
+
   it('sends every item of an array property as its own part', () => {
     expect(buildMultipartParams({ tags: ['a', 'b'] }, {}, schema)).toEqual([
       { name: 'tags', value: 'a' },

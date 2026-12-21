@@ -89,7 +89,7 @@ export function SecurityButtonPanel({
                 <SchemeName $deprecated={scheme.deprecated}>
                   {scheme.name}
                   {scheme.deprecated && (
-                    <Tooltip tip="Deprecated">
+                    <Tooltip tip="Deprecated" closeOnClick={false}>
                       <WarningFilledIcon color="var(--badge-deprecated-bg-color)" />
                     </Tooltip>
                   )}

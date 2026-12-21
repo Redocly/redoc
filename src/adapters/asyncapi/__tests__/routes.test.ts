@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { channelLink, operationLink, relativeLink } from '../routes.js';
+import { channelLink, createRouteIds, operationLink, relativeLink } from '../routes.js';
 
 describe('AsyncAPI routes', () => {
   it('builds a lowercased channel link under the tag slug', () => {
@@ -57,5 +57,28 @@ describe('AsyncAPI routes', () => {
     ).toBe('/ride-requests/channels/riderequested');
     expect(relativeLink('/topics/orders', '/')).toBe('/topics/orders');
     expect(relativeLink('/Topics/Orders', '')).toBe('/topics/orders');
+  });
+
+  describe('an id that ends with "/"', () => {
+    const routeIdsOf = (...ids: string[]) =>
+      ids.map(createRouteIds(Object.fromEntries(ids.map((id) => [id, {}]))));
+
+    it('loses the slash', () => {
+      expect(routeIdsOf('cafe/Start/', 'plain', '/')).toEqual(['cafe/Start', 'plain', '']);
+    });
+
+    it('gets a free number when another id has the same route', () => {
+      expect(routeIdsOf('a/b/', 'a/b')).toEqual(['a/b-1', 'a/b']);
+      expect(routeIdsOf('a/b/', 'a/b', 'a/b-1')).toEqual(['a/b-2', 'a/b', 'a/b-1']);
+      expect(routeIdsOf('a/', 'a//')).toEqual(['a', 'a-1']);
+    });
+
+    it('compares routes without letter case and with "#" replaced', () => {
+      expect(routeIdsOf('Orders', 'orders/')).toEqual(['Orders', 'orders-1']);
+      expect(routeIdsOf('ride#requested', 'ride_requested/')).toEqual([
+        'ride#requested',
+        'ride_requested-1',
+      ]);
+    });
   });
 });

@@ -263,6 +263,15 @@ describe('graphql-samples', () => {
       });
     });
 
+    it('treats a negative expandLevel as 0 on a self-referencing type', () => {
+      expect(generateOperationResponseExample(operation, lookup, -1)).toEqual({
+        data: { item: { __typename: 'Widget' } },
+      });
+      expect(generateOperationExample('query', operation, lookup, -1)).toBe(
+        generateOperationExample('query', operation, lookup, 0),
+      );
+    });
+
     it('generateOperationVariablesExample respects expandLevel for nested input objects', () => {
       const { store: inputStore, lookup: inputLookup } = setup(`
         input Inner {

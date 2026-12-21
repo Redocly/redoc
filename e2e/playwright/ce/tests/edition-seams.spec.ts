@@ -23,3 +23,17 @@ test('code blocks render controls but no report button', async ({ page }) => {
   await expect(codeBlock.locator('[data-testid="copy-button"]').first()).toBeVisible();
   await expect(section.locator('[data-testid="report-button"]')).toHaveCount(0);
 });
+
+test('the gRPC request panel shows only the payload sample', async ({ page }) => {
+  const apiDocs = new StandalonePage(page);
+  await apiDocs.goto('/pages/options-attributes.html?spec-url=/specs/cafe-grpc/cafe.proto');
+  await apiDocs.clickThroughMenu('OrderService', 'PlaceOrder');
+
+  const request = apiDocs
+    .section('/cafe.v1.orderservice/placeorder')
+    .locator('.panel-request-samples');
+  await expect(request.locator('[data-testid="source-code"]')).toContainText('"card_token"');
+  await expect(request).toContainText('Payload');
+  await expect(request).not.toContainText('Node.js');
+  await expect(request.getByRole('button', { name: 'Payload' })).toHaveCount(0);
+});

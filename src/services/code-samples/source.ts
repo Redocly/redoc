@@ -86,9 +86,6 @@ export type CodeSampleSource = {
   /** Pre-authored code samples from the spec (x-codeSamples) */
   definitionSamples?: DefinitionCodeSample[];
 
-  /** Response status codes (for generators that include expected status) */
-  responseCodes?: string[];
-
   /** Raw pointer into the spec (for deep linking) */
   pointer?: string;
 

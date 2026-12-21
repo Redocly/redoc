@@ -20,7 +20,6 @@ import type {
 import type { ExampleType } from '../../../../types/schema.js';
 import type { ApiDocsOptions } from '../../../../types/options.js';
 import {
-  type Referenced,
   contentType,
   itemVariant,
   nodeTypes,
@@ -50,6 +49,7 @@ import {
   registerSchema,
   resolveContent,
   resolveRef,
+  resolveRefOrValue,
   withErrorHandling,
 } from '../../../helpers.js';
 import { sortedStatusCodes } from '../../../../utils/status-code.js';
@@ -57,6 +57,7 @@ import { usesItemSchema } from '../../../../utils/media-type.js';
 import { normalizeBadges } from '../../../../utils/normalize-badges.js';
 import { getExtensionsForDisplay } from '../../../../utils/extract-extensions.js';
 import { isRecord } from '../../../../utils/is-record.js';
+import { reportError } from '../../../../telemetry/reportError.js';
 import { openApiContext } from '../../buildContext.js';
 import { buildCodeSampleSource } from '../../build-code-sample-source.js';
 import { registerMediaTypeContent } from '../../register-media-type-content.js';
@@ -853,11 +854,17 @@ function buildResponsesSection(
   const doc = storeCtx?.document ?? {};
   const encodesResponses = allowsResponseEncoding(doc.openapi);
   const responses = operationInfo.responses as Record<string, unknown>;
-  const responsesList = sortedStatusCodes(responses).map((code) => {
+  const responsesList = sortedStatusCodes(responses).flatMap((code) => {
     const rawResponse = responses[code];
-    const response =
-      resolveRef<OpenAPIResponse>(doc, rawResponse as Referenced<OpenAPIResponse>) ??
-      (rawResponse as OpenAPIResponse);
+    if (!isRecord(rawResponse)) {
+      reportError(
+        'invalidValue',
+        new TypeError('Each response must be an object'),
+        `Skipped the invalid response "${code}" in "${getOperationLabel(operationInfo)}"`,
+      );
+      return [];
+    }
+    const response = resolveRefOrValue<OpenAPIResponse>(doc, rawResponse);
     const responseRbac = readRbacScope(rawResponse) ?? readRbacScope(response);
     const responseContent = resolveContent(doc, response);
     const allMediaTypes = responseContent ? Object.keys(responseContent) : [];

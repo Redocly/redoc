@@ -78,6 +78,25 @@ describe('standalone init()', () => {
     await waitFor(() => expect(host.textContent).toContain('Bespoke download'));
   });
 
+  it('renders when window is a proxy of the global scope, as in a micro-frontend sandbox', async () => {
+    const sandboxWindow = new Proxy(window, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === 'function' && !/^[A-Z]/.test(String(key))
+          ? value.bind(target)
+          : value;
+      },
+    });
+    vi.stubGlobal('window', sandboxWindow);
+    try {
+      mount(definition, { disableTelemetry: true }, host);
+
+      await waitFor(() => expect(host.textContent).toContain('Inline definition object'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('throws the directed error when no element is given and no <redoc> tag exists', () => {
     host.remove();
 

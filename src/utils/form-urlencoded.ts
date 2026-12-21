@@ -1,6 +1,6 @@
 import { isRecord } from './is-record.js';
 import { serializeParameter } from './serialize-parameter.js';
-import { jsonToXml } from './xml.js';
+import { jsonToXml, type JsonToXmlOptions } from './xml.js';
 
 export type FormFieldEncoding = {
   contentType?: string;
@@ -74,7 +74,9 @@ export function formUrlEncodeValue(
       );
       return items
         .map((item) => {
-          const text = serializeFormValue(item, contentType, fieldEncoding.xmlName ?? field);
+          const text = serializeFormValue(item, contentType, {
+            rootName: fieldEncoding.xmlName ?? field,
+          });
           return `${encodeURIComponent(field)}=${encodeURIComponent(text)}`;
         })
         .join('&');
@@ -97,10 +99,10 @@ function encodeItems(value: unknown): unknown {
 export function serializeFormValue(
   item: unknown,
   contentType: string | undefined,
-  xmlName: string,
+  xml: Omit<JsonToXmlOptions, 'compact'>,
 ): string {
   if (contentType && /xml/i.test(contentType) && isRecord(item)) {
-    return jsonToXml(item, xmlName, { compact: true });
+    return jsonToXml(item, { ...xml, compact: true });
   }
   if (contentType && /json/i.test(contentType)) {
     return typeof item === 'string' && isJsonDocument(item) ? item : (JSON.stringify(item) ?? '');

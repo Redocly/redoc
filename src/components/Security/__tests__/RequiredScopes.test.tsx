@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createStore, Provider as JotaiProvider } from 'jotai';
 
 import { globalStoreAtom } from '../../../jotai/store.js';
@@ -47,6 +47,42 @@ describe('RequiredScopes', () => {
 
     expect(screen.getByText('+2')).toBeInTheDocument();
     expect(screen.getByText('Show 2 more scopes')).toBeInTheDocument();
+  });
+
+  describe('overflow chip tooltip', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function hoverAndClickOverflowChip() {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderScopes(['s1', 's2', 's3', 's4', 's5']);
+      const chip = screen.getByText('+1');
+      fireEvent.mouseEnter(chip);
+      return chip;
+    }
+
+    it('still opens when the chip is clicked before the tooltip shows', async () => {
+      const chip = hoverAndClickOverflowChip();
+      fireEvent.click(chip);
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+
+      expect(await screen.findByText(/s5/)).toBeInTheDocument();
+    });
+
+    it('stays open when the chip is clicked', async () => {
+      const chip = hoverAndClickOverflowChip();
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      await screen.findByText(/s5/);
+
+      fireEvent.click(chip);
+
+      expect(screen.getByText(/s5/)).toBeInTheDocument();
+    });
   });
 
   it('renders nothing when there are no scopes', () => {

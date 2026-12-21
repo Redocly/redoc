@@ -9,7 +9,9 @@ import {
   convertSwaggerToOpenApi,
   normalizeAsyncApiDefinition,
 } from '../services/spec-convert/index.js';
+import { containsItself } from './contains-itself.js';
 import { isRecord } from './is-record.js';
+import { reportError } from '../telemetry/reportError.js';
 import { parseYaml } from './yaml.js';
 import { apiSpecType } from '../types/common.js';
 import { resolveProtoUrl } from './resolveProtoUrl.js';
@@ -137,6 +139,17 @@ async function fetchText(url: string): Promise<string> {
   return response.text();
 }
 
+/** Reports a document in which an object contains itself, and returns whether it does. */
+function reportObjectInItself(document: Record<string, unknown>): boolean {
+  if (!containsItself(document)) return false;
+  reportError(
+    'invalidValue',
+    new TypeError('An object in the API description contains itself without a $ref'),
+    'The API description has an invalid schema',
+  );
+  return true;
+}
+
 async function resolveDocument(
   document: Record<string, unknown>,
   skipBundle: boolean,
@@ -144,8 +157,9 @@ async function resolveDocument(
   if (isProtoDefinition(document)) {
     return { document, type: apiSpecType.GRPC };
   }
+  const isInvalid = reportObjectInItself(document);
   return convert({
-    document: skipBundle ? document : await bundle(document),
+    document: skipBundle || isInvalid ? document : await bundle(document),
     type: documentSpecType(document),
   });
 }
@@ -198,6 +212,7 @@ async function resolveUrl(url: string, skipBundle: boolean): Promise<ResolvedSpe
   }
   try {
     const document = await bundle(url);
+    reportObjectInItself(document);
     return convert({ document, type: documentSpecType(document) });
   } catch (bundleError) {
     const text = await fetchText(url);

@@ -5,6 +5,7 @@ import {
   getGeneratorKey,
   getLangKey,
   getSyntaxHighlightLang,
+  isPayloadLanguage,
 } from '../languages.js';
 
 describe('getLangKey', () => {
@@ -39,6 +40,17 @@ describe('getGeneratorKey', () => {
 
   it('lowercases an unknown language rather than dropping it', () => {
     expect(getGeneratorKey({ lang: 'Kotlin' })).toBe('kotlin');
+  });
+});
+
+describe('isPayloadLanguage', () => {
+  it('finds the Payload tab by lang, whatever its label', () => {
+    expect(isPayloadLanguage({ lang: 'Payload' })).toBe(true);
+    expect(isPayloadLanguage({ lang: 'payload' })).toBe(true);
+    const renamedPayload = { lang: 'Payload', label: 'Request body' };
+    const curlNamedPayload = { lang: 'curl', label: 'Payload' };
+    expect(isPayloadLanguage(renamedPayload)).toBe(true);
+    expect(isPayloadLanguage(curlNamedPayload)).toBe(false);
   });
 });
 

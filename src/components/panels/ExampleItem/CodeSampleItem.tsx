@@ -5,7 +5,7 @@ import type { CodeSamplePanelItem } from '../../../types/content.js';
 import { exampleName } from '../../../services/code-samples/example-key.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { CodeBlockPanel, StyledCodeBlock } from '../styled.js';
-import { getLangKey, getSyntaxHighlightLang } from '../../../utils/languages.js';
+import { getLangKey, getSyntaxHighlightLang, isPayloadLanguage } from '../../../utils/languages.js';
 
 import { useExamplePanel } from './hooks.js';
 import {
@@ -19,7 +19,7 @@ import { LanguageDropdown } from '../LanguageItem/LanguageDropdown.js';
 import { StyledPanelHeader } from './styled.js';
 import { ServerDropdown } from './ServerDropdown.js';
 import { useOperationEvents } from '../../../events/useOperationEvents.js';
-import { useCodeSampleLanguages, WEBHOOK_LANGUAGE_SAMPLES } from './useCodeSampleLanguages.js';
+import { useCodeSampleLanguages } from './useCodeSampleLanguages.js';
 import { usePanelWithDocumentServers } from './usePanelWithDocumentServers.js';
 
 export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }): ReactElement {
@@ -43,8 +43,12 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
 
   const hasPayloadData = (effectiveExampleIds?.length ?? 0) > 0 || !!effectiveSchemaId;
 
-  const { languages, filteredDefinitionSamples, activeLanguage, setLanguage } =
-    useCodeSampleLanguages(node, hasPayloadData);
+  const { languages, filteredDefinitionSamples, activeTab, setLanguage } = useCodeSampleLanguages(
+    node,
+    hasPayloadData,
+  );
+  const activeLanguage = activeTab.key;
+  const isPayloadView = isPayloadLanguage(activeTab);
 
   const activeExampleName = selectedExample && exampleName(selectedExample);
 
@@ -53,7 +57,7 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
   }, [payload]);
 
   const code = useMemo(() => {
-    if (activeLanguage === 'payload') return '';
+    if (isPayloadView) return '';
 
     const defSample = filteredDefinitionSamples?.find((ds) => getLangKey(ds) === activeLanguage);
     if (defSample) {
@@ -64,18 +68,17 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
     // oxlint-disable-next-line prefer-const -- CE strips the assignment below, leaving this undefined.
     let generated: string | undefined;
     return generated ?? `// ${translate('unsupportedLanguage', 'Language is not supported.')}`;
-  }, [activeLanguage, filteredDefinitionSamples, translate]);
+  }, [isPayloadView, activeLanguage, filteredDefinitionSamples, translate]);
 
-  const activeLang = languages.find((l) => l.key === activeLanguage) ?? languages[0];
   const defSampleForLang = node.definitionSamples?.find((ds) => getLangKey(ds) === activeLanguage);
-  const activeSampleLang = defSampleForLang?.lang ?? activeLang?.lang;
+  const activeSampleLang = defSampleForLang?.lang ?? activeTab.lang;
   const highlightLang = activeSampleLang && getSyntaxHighlightLang(activeSampleLang);
   const events = useOperationEvents(source);
   const onCopy = () =>
     events.sampleCopied({
       type: 'request',
       lang: activeSampleLang,
-      label: activeLang?.title,
+      label: activeTab.title,
       mediaType: activeMediaType,
       exampleId: activeExampleName,
     });
@@ -83,17 +86,14 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
   const onLanguageSelect = useCallback(
     (key: string) => {
       setLanguage(key);
-      const selected = (node.isWebhook ? WEBHOOK_LANGUAGE_SAMPLES : languages).find(
-        (l) => l.key === key,
-      );
+      const selected = languages.find((l) => l.key === key);
       if (selected) events.languageSwitched({ lang: selected.lang, label: selected.title });
     },
-    [setLanguage, languages, node.isWebhook, events],
+    [setLanguage, languages, events],
   );
 
   const method = source.method;
   const path = source.path;
-  const isPayloadView = activeLanguage === 'payload';
   // Custom `x-codeSamples` are static strings — the discriminator dropdown
   // can't influence them, so hide it to avoid misleading users into thinking
   // their selection is being applied.
@@ -114,7 +114,7 @@ export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }
             />
             <LanguageDropdown
               activeTab={activeLanguage}
-              samples={node.isWebhook ? WEBHOOK_LANGUAGE_SAMPLES : languages}
+              samples={languages}
               onChange={onLanguageSelect}
             />
           </StyledPanelHeader>

@@ -9,6 +9,7 @@ import type {
 
 import { createStoreContext } from '../../../../helpers.js';
 import { asyncApiContext } from '../../../buildContext.js';
+import { createRouteIds } from '../../../routes.js';
 import { buildChannelItem } from '../item.js';
 import { createUniqueSlugger } from '../../../../../utils/unique-slugger.js';
 import { createBuildContext } from '../../../build/context.js';
@@ -33,6 +34,8 @@ function withBuildContext<T>(document: AsyncApiDefinition, fn: () => T): T {
     descriptionItems: [],
     channelSummaries: new Map(),
     tagSlugger: createUniqueSlugger(),
+    channelRouteIds: createRouteIds(document.channels),
+    operationRouteIds: createRouteIds(document.operations),
     processContent: false,
   } as unknown as AsyncApiBuildContext;
   return asyncApiContext.run(ctx, fn);

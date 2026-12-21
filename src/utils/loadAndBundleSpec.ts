@@ -34,6 +34,13 @@ class DefinitionResolver extends BaseResolver {
 
   async loadExternalRef(absoluteRef: string): Promise<Source> {
     if (!IS_BROWSER) return super.loadExternalRef(absoluteRef);
+    // `resolveDefinitionRef` keeps a ref relative when its document URL cannot be a base;
+    // `fetch` would resolve it against the page instead.
+    try {
+      new URL(absoluteRef);
+    } catch {
+      throw new Error(`Cannot resolve ${absoluteRef}: its document URL cannot be a base URL`);
+    }
     const { body, mimeType } = await readFileFromUrl(absoluteRef, this.config.http);
     return new Source(absoluteRef, body, mimeType);
   }

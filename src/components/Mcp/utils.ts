@@ -6,6 +6,7 @@ import type { McpExampleNode } from '../../types/content.js';
 import type { McpResource, OpenAPISchema } from '../../types/openapi.js';
 
 import { panelKind } from '../../types/common.js';
+import { GENERATED_SAMPLES_MAX_NODES } from '../../options/constants.js';
 import { resolveMarkdocHeadingIds } from '../../adapters/utils/markdoc.js';
 import { useMarkdownAdapter } from '../../contexts/markdownAdapter.js';
 import { useHashItemId } from '../../hooks/useDeepLinkSection.js';
@@ -26,7 +27,10 @@ export function useMcpDescriptionAst(description: unknown): unknown {
 
 export function sampleSchema(schema: OpenAPISchema): unknown {
   try {
-    return Sampler.sample(schema as Record<string, unknown>, { quiet: true });
+    return Sampler.sample(schema as Record<string, unknown>, {
+      quiet: true,
+      maxSampleNodes: GENERATED_SAMPLES_MAX_NODES,
+    });
   } catch {
     return {};
   }

@@ -198,7 +198,7 @@ export const Description = styled.div`
 
 export const FieldDetail = styled.div`
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--spacing-xxs);
   margin-top: var(--spacing-xxs);
   flex-wrap: wrap;
@@ -224,13 +224,13 @@ export const PatternValue = styled(FieldDetailValue)`
 
 export const DefaultValueTag = styled(TagBase)`
   background-color: var(--schema-default-bg-color);
-  border-color: var(--schema-default-border-color);
   color: var(--schema-default-text-color);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 `;
 
 export const ExampleValueTag = styled(TagBase)`
   background-color: var(--schema-example-bg-color);
-  border: 1px solid var(--schema-example-border-color);
   color: var(--schema-example-text-color);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
