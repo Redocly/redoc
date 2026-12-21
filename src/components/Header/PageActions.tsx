@@ -20,6 +20,7 @@ import { CheckmarkFilledIcon } from '@redocly/theme/icons/CheckmarkFilledIcon/Ch
 import { ClipboardService } from '@redocly/theme/core/utils/clipboard-service';
 
 import { MenuScope } from '../common/BodyPortal.js';
+import { SrOnly } from '../common/SrOnly.js';
 import { useSpecTranslate } from '../../hooks/useTranslate.js';
 import { RESOURCES, useTelemetry } from '../../telemetry/index.js';
 import { useCopySpecSlice } from '../../hooks/useCopySpecSlice.js';
@@ -82,17 +83,19 @@ export function PageActions({ pageSlug }: { pageSlug: string }): JSX.Element | n
 
   const handleCopy = async (): Promise<void> => {
     if (state === 'processing') return;
+    clearTimeout(doneTimerRef.current);
     setState('processing');
     try {
       const text = wrapSliceForCopy(await specSlice.getText(), {
         ...specSlice,
         specUrl: resolveSpecUrl(specSlice.specUrl),
       });
-      ClipboardService.copyCustom(text);
-      setState('done');
-      report('copy', 'copied');
-      clearTimeout(doneTimerRef.current);
-      doneTimerRef.current = setTimeout(() => setState('idle'), DONE_DISPLAY_DURATION);
+      const copied = ClipboardService.copyCustom(text);
+      setState(copied ? 'done' : 'idle');
+      report('copy', copied ? 'copied' : 'failed');
+      if (copied) {
+        doneTimerRef.current = setTimeout(() => setState('idle'), DONE_DISPLAY_DURATION);
+      }
     } catch (error) {
       console.error(error);
       setState('idle');
@@ -176,8 +179,19 @@ export function PageActions({ pageSlug }: { pageSlug: string }): JSX.Element | n
     </Button>
   );
 
+  const copyStatus = actions.includes(copyAction) && (
+    <SrOnly role="status">
+      {state === 'done' ? translate('codeSnippet.copy.buttonText', 'Copied!') : null}
+    </SrOnly>
+  );
+
   if (actions.length === 1) {
-    return <PageActionsWrapper data-testid="page-actions">{primaryButton}</PageActionsWrapper>;
+    return (
+      <PageActionsWrapper data-testid="page-actions">
+        {primaryButton}
+        {copyStatus}
+      </PageActionsWrapper>
+    );
   }
 
   const menuItems = actions.map((action, index) => (
@@ -199,6 +213,7 @@ export function PageActions({ pageSlug }: { pageSlug: string }): JSX.Element | n
           <StyledDropdownMenu>{menuItems}</StyledDropdownMenu>
         </MenuScope>
       </SplitButton>
+      {copyStatus}
     </PageActionsWrapper>
   );
 }
