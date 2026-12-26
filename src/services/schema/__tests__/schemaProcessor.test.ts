@@ -615,10 +615,27 @@ describe('schemaProcessor object properties', () => {
     expect(requireProps(result)['<property name>'].isAdditionalProperty).toBe(true);
   });
 
+  it('uses inline and referenced propertyNames enums to label additional properties', () => {
+    const names = { enum: ['prepare', 'publish'] };
+    const doc = makeDocument({ StepName: names });
+    for (const propertyNames of [names, { $ref: '#/components/schemas/StepName' }]) {
+      const result = schemaProcessor(
+        { type: 'object', propertyNames, additionalProperties: { type: 'string' } },
+        doc,
+      );
+
+      expect(requireProps(result)['<"prepare" | "publish">']).toMatchObject({
+        isAdditionalProperty: true,
+        type: 'string',
+      });
+    }
+  });
+
   it('should use x-additionalPropertiesName for the label', () => {
     const result = schemaProcessor(
       {
         type: 'object',
+        propertyNames: { enum: ['a', 'b'] },
         additionalProperties: { type: 'string', 'x-additionalPropertiesName': 'header name' },
       },
       emptyDoc,

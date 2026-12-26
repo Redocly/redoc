@@ -409,25 +409,22 @@ function buildObjectProperties(
   }
 
   const additional = schema.additionalProperties ?? schema.unevaluatedProperties;
-  if (isSchemaNode(additional)) {
-    const label = `<${additional['x-additionalPropertiesName'] || 'property name'}>`;
+  if (additional === true || isSchemaNode(additional)) {
+    const valueSchema = additional === true ? {} : additional;
+    const names = isSchemaNode(schema.propertyNames) ? schema.propertyNames.enum : undefined;
+    const label =
+      valueSchema['x-additionalPropertiesName'] ||
+      (Array.isArray(names) && names.length
+        ? names.map((name) => JSON.stringify(name)).join(' | ')
+        : 'property name');
     const childPointer = `${parentPointer}/additionalProperties`;
-    result[label] = buildPropertyForNode(
-      additional,
+    result[`<${label}>`] = buildPropertyForNode(
+      valueSchema,
       propertyCtx,
       {
         isAdditionalProperty: true,
       },
       childPointer,
-    );
-  } else if (additional === true) {
-    result['<property name>'] = buildPropertyForNode(
-      {},
-      propertyCtx,
-      {
-        isAdditionalProperty: true,
-      },
-      `${parentPointer}/additionalProperties`,
     );
   }
 
