@@ -5760,3 +5760,35 @@ describe('schemaProcessor plain oneOf/anyOf host properties', () => {
     expect(Object.keys(requireProps(outer))).toEqual(['kind']);
   });
 });
+
+describe('schemaProcessor allOf with several patterns', () => {
+  const doc = { openapi: '3.1.0', info: { title: '', version: '1.0' }, paths: {} } as Document;
+  const cookie = {
+    allOf: [
+      { type: 'string', description: 'first', pattern: '_session_id=' },
+      { type: 'string', description: 'second', pattern: '_tracking_id=' },
+    ],
+  };
+
+  it('shows every pattern with its description', () => {
+    const result = schemaProcessor({ type: 'object', properties: { cookie } }, doc);
+
+    expect(requireProps(result).cookie).toMatchObject({
+      type: 'string',
+      description: 'first\n\nsecond',
+      pattern: '(?=_session_id=)(?=_tracking_id=)',
+    });
+  });
+
+  it('prefers the description next to allOf', () => {
+    const result = schemaProcessor({ description: 'own', ...cookie }, doc);
+
+    expect(result.description).toBe('own');
+  });
+
+  it('keeps the first description when only one part has a pattern', () => {
+    const allOf = [cookie.allOf[0], { type: 'string', description: 'second' }];
+
+    expect(schemaProcessor({ allOf }, doc).description).toBe('first');
+  });
+});

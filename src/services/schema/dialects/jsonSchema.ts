@@ -187,7 +187,19 @@ function resolveRefs(node: unknown, state: ResolveState, isAllOfPart = false): u
     ]),
   );
   state.openNodes.delete(node);
-  return resolved;
+  return joinPatternDescriptions(resolved);
+}
+
+// The merge keeps every `pattern` of an allOf but only the first description, so join those that explain a pattern.
+function joinPatternDescriptions(node: SchemaNode): SchemaNode {
+  if (!Array.isArray(node.allOf) || node.description !== undefined) return node;
+  const descriptions = new Set(
+    node.allOf
+      .filter((part) => isSchemaNode(part) && part.pattern !== undefined)
+      .map((part) => part.description)
+      .filter((description) => typeof description === 'string'),
+  );
+  return descriptions.size > 1 ? { ...node, description: [...descriptions].join('\n\n') } : node;
 }
 
 function prepareSchemaNode(
