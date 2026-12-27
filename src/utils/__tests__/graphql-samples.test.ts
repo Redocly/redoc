@@ -1,3 +1,4 @@
+import { buildSchema, parse, validate } from 'graphql';
 import { describe, expect, it } from 'vitest';
 
 import type { ApiStore } from '../../types/store.js';
@@ -290,6 +291,33 @@ describe('graphql-samples', () => {
 
       const deeper = generateOperationVariablesExample(op.args ?? [], inputLookup, 2);
       expect(deeper).toEqual({ o: { inner: { code: 'Example String' } } });
+    });
+  });
+
+  describe('generateOperationExample — union return types', () => {
+    const sdl = `
+      type Query {
+        search: [Result!]!
+      }
+      union Result = Book | Author
+      type Book {
+        title: String
+      }
+      type Author {
+        name: String
+      }
+    `;
+    const { store, lookup } = setup(sdl);
+
+    it.each([0, 1])('selects the first member through an inline fragment at depth %i', (depth) => {
+      const sample = generateOperationExample(
+        'query',
+        queryOperation(store, 'search'),
+        lookup,
+        depth,
+      );
+      expect(sample).toContain('... on Book {');
+      expect(validate(buildSchema(sdl), parse(sample))).toEqual([]);
     });
   });
 
