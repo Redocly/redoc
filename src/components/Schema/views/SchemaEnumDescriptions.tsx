@@ -7,6 +7,7 @@ import { Markdown as MarkdownWrapper } from '@redocly/theme/components/Markdown/
 
 import { ARRAY_TYPE_PREFIX } from '../../../types/schema.js';
 import { SchemaDescription } from '../SchemaDescription.js';
+import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 
 const EnumTableWrapper = styled(MarkdownWrapper)`
   table.md {
@@ -25,6 +26,7 @@ export function SchemaEnumDescriptions({
   values,
   type,
 }: SchemaEnumDescriptionsProps): ReactElement {
+  const translate = useSpecTranslate();
   const entries = Object.entries(values);
   const prefix = type?.startsWith(ARRAY_TYPE_PREFIX) ? 'Items ' : '';
   const heading = `${prefix}${entries.length === 1 ? 'Value' : 'Enum Value'}`;
@@ -35,7 +37,7 @@ export function SchemaEnumDescriptions({
         <thead>
           <tr>
             <th style={{ width: '30%' }}>{heading}</th>
-            <th>Description</th>
+            <th>{translate('description', 'Description')}</th>
           </tr>
         </thead>
         <tbody>

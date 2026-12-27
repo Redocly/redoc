@@ -11,9 +11,42 @@ import {
   normalizeScrollYOffset,
   normalizeCodeSamples,
   normalizeDownloadUrls,
+  normalizeLabels,
   normalizeNavigation,
 } from '../helpers.js';
 import { DEFAULT_LANGUAGES } from '../../utils/languages.js';
+
+describe('normalizeLabels', () => {
+  it.each([undefined, null, ''])('returns no labels for %j', (value) => {
+    expect(normalizeLabels(value)).toEqual({});
+  });
+
+  it('keeps an object of texts', () => {
+    expect(normalizeLabels({ 'openapi.responses': 'Antworten' })).toEqual({
+      'openapi.responses': 'Antworten',
+    });
+  });
+
+  it('parses JSON, as in an HTML attribute', () => {
+    expect(normalizeLabels('{"openapi.responses": "Antworten"}')).toEqual({
+      'openapi.responses': 'Antworten',
+    });
+  });
+
+  it.each(['{"openapi.responses"', '["Antworten"]', 5])('warns and ignores %j', (value) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(normalizeLabels(value)).toEqual({});
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it('warns and ignores entries that are not strings', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(normalizeLabels({ a: 'A', b: 1, c: null })).toEqual({ a: 'A' });
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+});
 
 describe('argValueToBoolean', () => {
   it('returns false when value is undefined and no default', () => {

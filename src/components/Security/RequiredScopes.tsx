@@ -35,7 +35,10 @@ export function RequiredScopes({ scopes }: { scopes?: string[] }): ReactElement 
               ))}
             </TooltipScopesList>
           }
-          ariaLabel={translate('showMoreScopes', `Show ${hiddenCount} more scopes`)}
+          ariaLabel={translate('showMoreScopes', {
+            defaultValue: `Show ${hiddenCount} more scopes`,
+            count: hiddenCount,
+          })}
         />
       )}
     </>

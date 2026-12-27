@@ -94,7 +94,7 @@ const RedoclyApiDocsStandalone = compose(
   const layoutStyle = useMemo(() => getStandaloneLayoutStyle(options), [options]);
 
   return (
-    <StandaloneThemeDataProvider>
+    <StandaloneThemeDataProvider labels={options.labels}>
       <TelemetryContext.Provider value={telemetry}>
         <PortalScope>
           <StandaloneLayout className={rootClassName} style={layoutStyle} suppressHydrationWarning>

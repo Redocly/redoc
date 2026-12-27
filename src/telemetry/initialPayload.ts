@@ -285,7 +285,6 @@ const REDOC_2_OPTION_KEYS: ReadonlySet<string> = new Set([
   'hideSecuritySection',
   'hideSingleRequestSampleTab',
   'jsonSampleExpandLevel',
-  'labels',
   'menuToggle',
   'minCharacterLengthToInitSearch',
   'nativeScrollbars',

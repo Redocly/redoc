@@ -41,7 +41,7 @@ export function SearchTrigger({
           variant="text"
           size="medium"
           icon={<SearchIcon />}
-          aria-label="Search trigger button"
+          aria-label={translate('search.label', 'Search trigger button')}
         />
       ) : (
         <SearchTriggerInput>

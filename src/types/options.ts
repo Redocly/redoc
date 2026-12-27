@@ -90,6 +90,7 @@ export type ApiDocsOptions = {
   downloadUrls?: NormalizedDownloadUrl[];
   layout: LayoutVariant;
   apiLogo?: SidebarLogo;
+  labels: Record<string, string>;
   jsonSamplesDepth: number;
   samplesMaxInlineArgs: number;
   fieldExpandLevel: number;
@@ -104,6 +105,11 @@ export type RawApiDocsOptions = EditionRedocConfig &
     basePath?: string;
     hideSchemaPattern?: boolean;
     disableTelemetry?: boolean;
+    /**
+     * Texts of the interface by translation key, for example `{ 'openapi.security': 'Sicherheit' }`.
+     * A text without a label stays in English.
+     */
+    labels?: Record<string, string>;
     requiredPropsFirst?: boolean; // alias of `sortRequiredPropsFirst`
     protocol?: ProtocolVariant;
     navigation?: { actions?: { hide?: boolean; items?: string[] } };

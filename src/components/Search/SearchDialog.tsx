@@ -24,6 +24,7 @@ import { Button } from '@redocly/theme/components/Button/Button';
 
 import { RESOURCES, uiResource, useTelemetry } from '../../telemetry/index.js';
 import { markNavigationCauseAtom } from '../../jotai/telemetry.js';
+import { useTranslate } from '../../hooks/useTranslate.js';
 import { BodyPortal } from '../common/BodyPortal.js';
 
 export type SearchDialogProps = {
@@ -39,6 +40,7 @@ function countWords(query: string): number {
 
 export function SearchDialog({ onClose, search, isReady }: SearchDialogProps) {
   const telemetry = useTelemetry();
+  const translate = useTranslate();
   const markNavigationCause = useSetAtom(markNavigationCauseAtom);
   const searchSessionId = useContext(SearchSessionContext)?.searchSessionId;
   const lastReportedQueryRef = useRef<string | null>(null);
@@ -158,7 +160,7 @@ export function SearchDialog({ onClose, search, isReady }: SearchDialogProps) {
                 ]);
               }
             }}
-            placeholder="Search docs..."
+            placeholder={translate('search.label', 'Search docs...')}
             isLoading={!isReady}
             inputRef={searchInputRef}
             onSubmit={() => {}}
@@ -169,7 +171,9 @@ export function SearchDialog({ onClose, search, isReady }: SearchDialogProps) {
         <SearchDialogBody ref={resultsRef}>
           {query ? (
             isSearching ? (
-              <SearchMessage data-testid="search-message">Searching...</SearchMessage>
+              <SearchMessage data-testid="search-message">
+                {translate('search.loading', 'Searching...')}
+              </SearchMessage>
             ) : searchResults.length ? (
               searchResults.map((item, index) => {
                 return (
@@ -195,11 +199,13 @@ export function SearchDialog({ onClose, search, isReady }: SearchDialogProps) {
                 );
               })
             ) : (
-              <SearchMessage data-testid="search-message">No results</SearchMessage>
+              <SearchMessage data-testid="search-message">
+                {translate('search.noResults.title', 'No results')}
+              </SearchMessage>
             )
           ) : (
             <SearchMessage data-testid="search-message">
-              Search endpoints, schemas, and more...
+              {translate('search.emptyMessage', 'Search endpoints, schemas, and more...')}
             </SearchMessage>
           )}
         </SearchDialogBody>
@@ -209,17 +215,17 @@ export function SearchDialog({ onClose, search, isReady }: SearchDialogProps) {
             <SearchShortcut
               data-translation-key="search.keys.navigate"
               combination="↑↓"
-              text="to navigate"
+              text={translate('search.keys.navigate', 'to navigate')}
             />
             <SearchShortcut
               data-translation-key="search.keys.select"
               combination="⏎"
-              text="to select"
+              text={translate('search.keys.select', 'to select')}
             />
             <SearchShortcut
               data-translation-key="search.keys.exit"
               combination="Esc"
-              text="to exit"
+              text={translate('search.keys.exit', 'to exit')}
             />
           </SearchShortcuts>
           <SearchCancelButton
@@ -228,7 +234,7 @@ export function SearchDialog({ onClose, search, isReady }: SearchDialogProps) {
             size="small"
             onClick={onClose}
           >
-            Cancel
+            {translate('search.cancel', 'Cancel')}
           </SearchCancelButton>
         </SearchDialogFooter>
       </SearchDialogWrapper>

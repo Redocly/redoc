@@ -78,6 +78,22 @@ describe('standalone init()', () => {
     await waitFor(() => expect(host.textContent).toContain('Bespoke download'));
   });
 
+  it('shows the labels from the options', async () => {
+    const labels = { 'search.navbar.label': 'Suche' };
+
+    mount(definition, { disableTelemetry: true, labels }, host);
+
+    await waitFor(() => expect(host.textContent).toContain('Suche'));
+  });
+
+  it('shows the labels from the element attribute', async () => {
+    host.setAttribute('labels', '{"search.navbar.label": "Suche"}');
+
+    mount(definition, { disableTelemetry: true }, host);
+
+    await waitFor(() => expect(host.textContent).toContain('Suche'));
+  });
+
   it('renders when window is a proxy of the global scope, as in a micro-frontend sandbox', async () => {
     const sandboxWindow = new Proxy(window, {
       get(target, key) {

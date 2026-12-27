@@ -127,6 +127,28 @@ _Pull requests to add your own API page to the list are welcome_
 
 Redoc is highly configurable, see the [configuration documentation](https://redocly.com/docs/redoc/v3.x/config) for details.
 
+### Labels
+
+Use the `labels` option to translate the interface or to change its texts:
+
+```tsx
+<RedocStandalone
+  specUrl="https://example.com/openapi.yaml"
+  options={{
+    labels: {
+      'openapi.required': 'erforderlich',
+      'openapi.responses': 'Antworten',
+      'openapi.showMoreScopes': '{{count}} weitere Scopes anzeigen',
+      'search.cancel': 'Abbrechen',
+    },
+  }}
+/>
+```
+
+In HTML, set it as JSON: `<redoc spec-url="..." labels='{"openapi.responses": "Antworten"}'></redoc>`.
+
+The keys are the ones that the source code passes to `translate()`. Texts that are only used for one type of API description start with `openapi.`, `asyncapi.` or `graphql.`. A text without a label stays in English. Texts from the API description itself are not translated.
+
 ### OpenAPI specification extensions
 Redoc uses the following [specification extensions](https://redocly.com/docs/platform/content/api-docs/openapi-extensions):
 

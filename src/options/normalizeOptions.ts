@@ -9,6 +9,7 @@ import {
   normalizeCodeSamples,
   normalizeDownloadUrls,
   normalizeIgnoreNamedSchemas,
+  normalizeLabels,
   normalizeLayout,
   normalizeNavigation,
   normalizePath,
@@ -94,6 +95,7 @@ export function normalizeOptions(rawOptions: RawApiDocsOptions): ApiDocsOptions 
     info: options.info,
     markdown: options.markdown,
     apiLogo: options.apiLogo,
+    labels: normalizeLabels(options.labels),
     protocol: options.protocol,
     navigation: normalizeNavigation(options.navigation),
   };

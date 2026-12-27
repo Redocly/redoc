@@ -8,6 +8,7 @@ import { SearchSessionContext } from '@redocly/theme/core/contexts/SearchContext
 
 import { TelemetryContext } from '../../../contexts/telemetry.js';
 import { SearchDialog } from '../SearchDialog.js';
+import { StandaloneThemeDataProvider } from '../../StandaloneThemeData.js';
 
 function makeResults(count: number): SearchItemData[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -22,14 +23,19 @@ const telemetry = {
   sendSearchInputResetClickedMessage: vi.fn(),
 };
 
-function renderDialog(search: (query: string) => SearchItemData[]) {
+function renderDialog(
+  search: (query: string) => SearchItemData[],
+  labels?: Record<string, string>,
+) {
   render(
     <MemoryRouter>
       <SearchSessionContext.Provider
         value={{ searchSessionId: 'session-abc', refreshSearchSessionId: () => {} }}
       >
         <TelemetryContext.Provider value={telemetry as never}>
-          <SearchDialog onClose={() => {}} search={search} isReady />
+          <StandaloneThemeDataProvider labels={labels}>
+            <SearchDialog onClose={() => {}} search={search} isReady />
+          </StandaloneThemeDataProvider>
         </TelemetryContext.Provider>
       </SearchSessionContext.Provider>
     </MemoryRouter>,
@@ -51,6 +57,24 @@ describe('SearchDialog empty states', () => {
 
     expect(screen.getByText(/Search endpoints, schemas, and more/)).toBeDefined();
     expect(screen.queryByText('No results')).toBeNull();
+  });
+
+  it('shows the labels', async () => {
+    renderDialog(() => [], {
+      'search.label': 'Dokumentation durchsuchen',
+      'search.emptyMessage': 'Suchbegriff eingeben',
+      'search.noResults.title': 'Keine Ergebnisse',
+      'search.cancel': 'Abbrechen',
+    });
+
+    expect(screen.getByText('Suchbegriff eingeben')).toBeDefined();
+    expect(screen.getByText('Abbrechen')).toBeDefined();
+
+    fireEvent.change(screen.getByPlaceholderText('Dokumentation durchsuchen'), {
+      target: { value: 'menu' },
+    });
+
+    await waitFor(() => expect(screen.getByText('Keine Ergebnisse')).toBeDefined());
   });
 
   it('replaces the prompt with results once a term matches', async () => {

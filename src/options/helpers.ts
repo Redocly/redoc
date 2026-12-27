@@ -173,6 +173,29 @@ function hasStringUrl(entry: unknown): entry is { url: string; [key: string]: un
   );
 }
 
+export function normalizeLabels(value: unknown): Record<string, string> {
+  if (value === undefined || value === null || value === '') return {};
+  let labels = value;
+  if (typeof value === 'string') {
+    try {
+      labels = JSON.parse(value);
+    } catch {
+      console.warn('Ignoring "labels": not valid JSON:', value);
+      return {};
+    }
+  }
+  if (!isRecord(labels)) {
+    console.warn('Ignoring "labels": expected an object of texts by translation key:', value);
+    return {};
+  }
+  const entries = Object.entries(labels);
+  const valid = entries.filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+  if (valid.length !== entries.length) {
+    console.warn('Ignoring "labels" entries that are not strings:', value);
+  }
+  return Object.fromEntries(valid);
+}
+
 function parseListOption(value: unknown, name: string): unknown[] {
   if (Array.isArray(value)) return value;
   if (typeof value === 'string') {

@@ -9,6 +9,7 @@ import { ArrayRenderer } from './ArrayRenderer.js';
 import { SwitcherRenderer } from './SwitcherRenderer.js';
 import { PrimitiveRenderer } from './PrimitiveRenderer.js';
 import { PropertyTypeLabel } from './PropertyTypeLabel.js';
+import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 
 export type PropertyRendererProps = {
   property: PropertyType;
@@ -32,11 +33,13 @@ function PropertyRendererComponent({
   onOneOfChange,
   isArrayItem,
 }: PropertyRendererProps): ReactElement {
+  const translate = useSpecTranslate();
+
   if (property.isCircular) {
     return (
       <Row>
         <PropertyTypeLabel property={property} />
-        <RecursiveLabel>Recursive</RecursiveLabel>
+        <RecursiveLabel>{translate('recursive', 'Recursive')}</RecursiveLabel>
       </Row>
     );
   }
