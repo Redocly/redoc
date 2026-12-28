@@ -1,3 +1,4 @@
+import { buildSchema, parse, validate } from 'graphql';
 import { describe, expect, it } from 'vitest';
 
 import type { ApiStore } from '../../types/store.js';
@@ -291,6 +292,65 @@ describe('graphql-samples', () => {
       const deeper = generateOperationVariablesExample(op.args ?? [], inputLookup, 2);
       expect(deeper).toEqual({ o: { inner: { code: 'Example String' } } });
     });
+  });
+
+  describe('generateOperationExample — union return types', () => {
+    const sdl = `
+      type Query {
+        search: [Result!]!
+      }
+      union Result = Book | Author
+      type Book {
+        title: String
+      }
+      type Author {
+        name: String
+      }
+    `;
+    const { store, lookup } = setup(sdl);
+
+    it.each([0, 1])('selects the first member through an inline fragment at depth %i', (depth) => {
+      const sample = generateOperationExample(
+        'query',
+        queryOperation(store, 'search'),
+        lookup,
+        depth,
+      );
+      expect(sample).toContain('... on Book {');
+      expect(validate(buildSchema(sdl), parse(sample))).toEqual([]);
+    });
+  });
+
+  describe('generateOperationExample — connection field arguments', () => {
+    const { store, lookup } = setup(`
+      type Query {
+        relay(scope: String): Relay
+      }
+      type Relay {
+        node(id: ID!): Item
+        nodes(ids: [ID!]!): [Item]!
+      }
+      type Item {
+        id: ID!
+      }
+    `);
+
+    it.each([false, true])(
+      'uses only declared variables when multilineArguments is %s',
+      (multiline) => {
+        const sample = generateOperationExample(
+          'query',
+          queryOperation(store, 'relay'),
+          lookup,
+          1,
+          multiline,
+        );
+        expect(sample).toContain('scope: $scope');
+        expect(sample).not.toContain('$id');
+        expect(sample).toContain('    node(\n      # Arguments Here\n    ) {');
+        expect(sample).toContain('    nodes(\n      # Arguments Here\n    ) {');
+      },
+    );
   });
 
   describe('cycles made only of connection fields', () => {

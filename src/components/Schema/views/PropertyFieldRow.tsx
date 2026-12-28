@@ -80,6 +80,7 @@ export function PropertyFieldRow({
     return [...fieldParentsName, name].join('/');
   }, [fieldParentsName, name]);
   const propertyDeepLink = useSchemaFieldDeepLink(fieldPath);
+  const displayName = property.displayName ?? name;
 
   const enumValues = property.enum;
   const enumDescriptions = enumValues && !Array.isArray(enumValues) ? enumValues : undefined;
@@ -150,21 +151,25 @@ export function PropertyFieldRow({
       <Row>
         <NameWrapper>
           {propertyDeepLink && (
-            <DeepLinkAnchor to={propertyDeepLink} label={`link to ${name}`} variant="field" />
+            <DeepLinkAnchor
+              to={propertyDeepLink}
+              label={`link to ${displayName}`}
+              variant="field"
+            />
           )}
           {!hidePropertiesPrefix &&
             fieldParentsName.map((parentName, index) => {
-              const displayName = stripVariantMarkers(parentName);
-              if (!displayName) return null;
+              const parentDisplayName = stripVariantMarkers(parentName);
+              if (!parentDisplayName) return null;
               return (
                 <ParentPrefix key={index}>
-                  {displayName}.{'\u200B'}
+                  {parentDisplayName}.{'\u200B'}
                 </ParentPrefix>
               );
             })}
           {beforeBadges.map(renderPropertyBadge)}
           <PropertyName $deprecated={property.isDeprecated} className="schema-name">
-            {name}
+            {displayName}
           </PropertyName>
         </NameWrapper>
         <PropertyTypeLabel property={property} />
