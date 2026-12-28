@@ -53,6 +53,7 @@ export type SchemaTreeContext = {
 
 const MAX_REF_DEPTH = 10;
 const MAX_TREE_DEPTH = 200;
+const MAX_PROPERTY_NAMES_LABEL_LENGTH = 60;
 
 type ImplicitDiscriminatorChild = { ref: string; value: string };
 
@@ -184,12 +185,13 @@ const deferredTargets = new WeakMap<
 /**
  * Another occurrence of a cached ref: the cached fields with this occurrence's shell on top,
  * without building the cached level until this one is read. Flags that belong to the
- * position (`isRequired`, …) come from this occurrence only.
+ * position (`isRequired`, `displayName`, …) come from this occurrence only.
  */
 function reuseNestedStructure(cached: PropertyType, shell: PropertyType): PropertyType {
   const source = deferredTargets.get(cached);
   if (!source) return { ...cached, ...shell };
   const {
+    displayName: _displayName,
     isRequired: _isRequired,
     isAdditionalProperty: _isAdditionalProperty,
     isPatternProperty: _isPatternProperty,
@@ -364,6 +366,14 @@ function sortPropertiesByRequired(
   return Object.fromEntries([...requiredInOrder, ...requiredRest, ...optional]);
 }
 
+/** The allowed keys as a row label, or undefined when there are none or they are too long to fit. */
+function propertyNamesLabel(propertyNames: SchemaNode['propertyNames']): string | undefined {
+  const names = isSchemaNode(propertyNames) ? propertyNames.enum : undefined;
+  if (!Array.isArray(names) || !names.length) return undefined;
+  const label = `<${names.map((name) => JSON.stringify(name)).join(' | ')}>`;
+  return label.length <= MAX_PROPERTY_NAMES_LABEL_LENGTH ? label : undefined;
+}
+
 function buildObjectProperties(
   schema: SchemaNode,
   ctx: SchemaTreeContext,
@@ -411,17 +421,13 @@ function buildObjectProperties(
   const additional = schema.additionalProperties ?? schema.unevaluatedProperties;
   if (additional === true || isSchemaNode(additional)) {
     const valueSchema = additional === true ? {} : additional;
-    const names = isSchemaNode(schema.propertyNames) ? schema.propertyNames.enum : undefined;
-    const label =
-      valueSchema['x-additionalPropertiesName'] ||
-      (Array.isArray(names) && names.length
-        ? names.map((name) => JSON.stringify(name)).join(' | ')
-        : 'property name');
+    const customName = valueSchema['x-additionalPropertiesName'];
     const childPointer = `${parentPointer}/additionalProperties`;
-    result[`<${label}>`] = buildPropertyForNode(
+    result[`<${customName || 'property name'}>`] = buildPropertyForNode(
       valueSchema,
       propertyCtx,
       {
+        displayName: customName ? undefined : propertyNamesLabel(schema.propertyNames),
         isAdditionalProperty: true,
       },
       childPointer,
