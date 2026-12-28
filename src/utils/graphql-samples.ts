@@ -199,16 +199,20 @@ function getSelectionSetExample(
   if (data.variant === 'union') {
     const firstMember = data.possibleTypes?.[0];
     if (!firstMember) return '';
-    return getSelectionSetExample(
+    const selectionSet = getSelectionSetExample(
       firstMember,
       lookup,
       multiline,
-      indentLevel,
+      indentLevel + 1,
       maxLevel,
       level,
       labels,
       pathAtThisDepth,
     );
+    // A union has no fields of its own, so the member's fields need an inline fragment.
+    return selectionSet
+      ? `{\n${indent(indentLevel + 1)}... on ${firstMember} ${selectionSet}\n${indent(indentLevel)}}`
+      : '';
   }
   return '';
 }
