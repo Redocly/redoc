@@ -154,11 +154,12 @@ function getArgumentsStr(
   args: GraphqlStoreFieldData[],
   multiline: boolean,
   indentLevel: number,
-  level: number,
   labels: SampleLabels,
 ): string {
   if (args.length === 0) return '';
-  if (level > 0) {
+  // Only the operation's own arguments are declared as variables. Connection fields below it
+  // keep its expand level, so the check is on indentation.
+  if (indentLevel > 1) {
     const child = indent(indentLevel + 1);
     const own = indent(indentLevel);
     return `(\n${child}# ${labels.argumentsHere}\n${own})`;
@@ -264,7 +265,7 @@ function getFieldExample(
   labels: SampleLabels,
   pathAtThisDepth: ReadonlySet<string>,
 ): string {
-  const argsStr = getArgumentsStr(field.args ?? [], multiline, indentLevel, level, labels);
+  const argsStr = getArgumentsStr(field.args ?? [], multiline, indentLevel, labels);
   const selectionSet = getSelectionSetExample(
     field.type.name,
     lookup,

@@ -321,6 +321,38 @@ describe('graphql-samples', () => {
     });
   });
 
+  describe('generateOperationExample — connection field arguments', () => {
+    const { store, lookup } = setup(`
+      type Query {
+        relay(scope: String): Relay
+      }
+      type Relay {
+        node(id: ID!): Item
+        nodes(ids: [ID!]!): [Item]!
+      }
+      type Item {
+        id: ID!
+      }
+    `);
+
+    it.each([false, true])(
+      'uses only declared variables when multilineArguments is %s',
+      (multiline) => {
+        const sample = generateOperationExample(
+          'query',
+          queryOperation(store, 'relay'),
+          lookup,
+          1,
+          multiline,
+        );
+        expect(sample).toContain('scope: $scope');
+        expect(sample).not.toContain('$id');
+        expect(sample).toContain('    node(\n      # Arguments Here\n    ) {');
+        expect(sample).toContain('    nodes(\n      # Arguments Here\n    ) {');
+      },
+    );
+  });
+
   describe('cycles made only of connection fields', () => {
     const { store, lookup } = setup(`
       type Query {
