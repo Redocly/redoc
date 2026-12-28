@@ -615,10 +615,60 @@ describe('schemaProcessor object properties', () => {
     expect(requireProps(result)['<property name>'].isAdditionalProperty).toBe(true);
   });
 
+  it('shows short propertyNames enums on the row and keeps the property key', () => {
+    const names = { enum: ['prepare', 'publish'] };
+    const doc = makeDocument({ StepName: names });
+    for (const propertyNames of [names, { $ref: '#/components/schemas/StepName' }]) {
+      const result = schemaProcessor(
+        { type: 'object', propertyNames, additionalProperties: { type: 'string' } },
+        doc,
+      );
+
+      expect(requireProps(result)['<property name>']).toMatchObject({
+        displayName: '<"prepare" | "publish">',
+        isAdditionalProperty: true,
+        type: 'string',
+      });
+    }
+  });
+
+  it('keeps the generic label for a propertyNames enum that is too long for the row', () => {
+    const names = Array.from({ length: 30 }, (_, i) => `step-${i}`);
+    const result = schemaProcessor(
+      { type: 'object', propertyNames: { enum: names }, additionalProperties: true },
+      emptyDoc,
+    );
+
+    expect(requireProps(result)['<property name>'].displayName).toBeUndefined();
+  });
+
+  it('labels each use of a recursive schema with its own propertyNames', () => {
+    const doc = makeDocument({
+      Node: {
+        type: 'object',
+        properties: { next: { $ref: '#/components/schemas/Node' }, id: { type: 'string' } },
+      },
+    });
+    const map = (propertyNames?: { enum: string[] }) => ({
+      type: 'object',
+      propertyNames,
+      additionalProperties: { $ref: '#/components/schemas/Node' },
+    });
+    const result = schemaProcessor(
+      { type: 'object', properties: { named: map({ enum: ['a'] }), generic: map() } },
+      doc,
+    );
+
+    const row = (name: string) => requireProps(result)[name].properties?.['<property name>'];
+    expect(row('named')?.displayName).toBe('<"a">');
+    expect(row('generic')?.displayName).toBeUndefined();
+  });
+
   it('should use x-additionalPropertiesName for the label', () => {
     const result = schemaProcessor(
       {
         type: 'object',
+        propertyNames: { enum: ['a', 'b'] },
         additionalProperties: { type: 'string', 'x-additionalPropertiesName': 'header name' },
       },
       emptyDoc,
@@ -626,6 +676,7 @@ describe('schemaProcessor object properties', () => {
 
     expect(requireProps(result)['<header name>']).toBeDefined();
     expect(requireProps(result)['<header name>'].isAdditionalProperty).toBe(true);
+    expect(requireProps(result)['<header name>'].displayName).toBeUndefined();
   });
 
   it('should handle additionalProperties: true', () => {

@@ -102,6 +102,8 @@ export type PropertyType = {
   type: string;
   title?: string;
   schemaName?: string;
+  /** Shown on the row instead of the property key, which stays the stable part of deep links. */
+  displayName?: string;
   isAdditionalProperty?: boolean;
   isAdditionalItems?: boolean;
   isTupleItem?: boolean;

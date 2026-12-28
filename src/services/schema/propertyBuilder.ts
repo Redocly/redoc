@@ -486,6 +486,7 @@ export function getDiscriminatorObject(schema: SchemaNode): DiscriminatorObject 
 }
 
 export type PropertyShellOptions = {
+  displayName?: string;
   isRequired?: boolean;
   isAdditionalProperty?: boolean;
   isPatternProperty?: boolean;
@@ -498,6 +499,7 @@ export function buildPropertyShell(
   options: PropertyShellOptions = {},
 ): PropertyType {
   const {
+    displayName,
     isRequired = false,
     isAdditionalProperty = false,
     isPatternProperty = false,
@@ -521,6 +523,7 @@ export function buildPropertyShell(
   if (title) property.title = title;
   if (schemaName) property.schemaName = schemaName;
   if (options.protobuf) property.protoType = protoTypeOf(schema);
+  if (displayName) property.displayName = displayName;
   if (isAdditionalProperty) property.isAdditionalProperty = true;
   if (isPatternProperty) property.isPatternProperty = true;
   if (schema['x-circular-ref']) property.isCircular = true;
