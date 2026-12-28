@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import type { PropertyType } from '../../../types/schema.js';
 
 import { AccessLabel, DeprecatedBadge, PrimitiveWrapper, Row } from '../styled.js';
-import { SchemaDescription } from '../SchemaDescription.js';
+import { PropertyDescription } from './PropertyDescription.js';
 import { SchemaExternalDocs } from '../SchemaExternalDocs.js';
 import { SchemaEnumValues } from './SchemaEnumValues.js';
 import { SchemaEnumDescriptions } from './SchemaEnumDescriptions.js';
@@ -27,7 +27,7 @@ export function PrimitiveRenderer({ property }: { property: PropertyType }): Rea
         <Pattern pattern={property.pattern} />
         {afterBadges.map(renderPropertyBadge)}
       </Row>
-      <SchemaDescription value={property.description} />
+      <PropertyDescription property={property} />
       <SchemaExternalDocs externalDocs={property.externalDocs} />
       {enumDescriptions ? (
         <SchemaEnumDescriptions values={enumDescriptions} />

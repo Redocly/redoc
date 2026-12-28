@@ -5814,32 +5814,75 @@ describe('schemaProcessor plain oneOf/anyOf host properties', () => {
 
 describe('schemaProcessor allOf with several patterns', () => {
   const doc = { openapi: '3.1.0', info: { title: '', version: '1.0' }, paths: {} } as Document;
-  const cookie = {
-    allOf: [
-      { type: 'string', description: 'first', pattern: '_session_id=' },
-      { type: 'string', description: 'second', pattern: '_tracking_id=' },
-    ],
-  };
+  const first = { type: 'string', description: 'first', pattern: '_session_id=' };
+  const second = { type: 'string', description: 'second', pattern: '_tracking_id=' };
+  const firstRow = { pattern: '_session_id=', description: 'first' };
+  const secondRow = { pattern: '_tracking_id=', description: 'second' };
 
-  it('shows every pattern with its description', () => {
+  it('keeps every pattern with its own description', () => {
+    const cookie = { allOf: [first, second] };
     const result = schemaProcessor({ type: 'object', properties: { cookie } }, doc);
 
-    expect(requireProps(result).cookie).toMatchObject({
-      type: 'string',
-      description: 'first\n\nsecond',
-      pattern: '(?=_session_id=)(?=_tracking_id=)',
-    });
+    expect(requireProps(result).cookie.patterns).toEqual([firstRow, secondRow]);
+    expect(requireProps(result).cookie.pattern).toBeUndefined();
   });
 
-  it('prefers the description next to allOf', () => {
-    const result = schemaProcessor({ description: 'own', ...cookie }, doc);
+  // a parameter row wraps the schema of the parameter in one more allOf
+  it.each([
+    ['schema', (allOf: object[]) => ({ allOf })],
+    ['parameter', (allOf: object[]) => ({ allOf: [{}, { allOf }, {}] })],
+  ])('keeps a general description from a part without a pattern in a %s', (_, wrap) => {
+    const general = { type: 'string', description: 'General' };
+    const result = schemaProcessor(wrap([general, first, second]), doc);
+
+    expect(result.description).toBe('General');
+    expect(result.patterns).toEqual([firstRow, secondRow]);
+  });
+
+  it('keeps the description next to allOf', () => {
+    const result = schemaProcessor({ description: 'own', allOf: [first, second] }, doc);
 
     expect(result.description).toBe('own');
+    expect(result.patterns).toEqual([firstRow, secondRow]);
+  });
+
+  it.each(['3.0.3', '3.1.0'])('covers a property that two object parts define in %s', (openapi) => {
+    const allOf = [first, second].map((c) => ({ type: 'object', properties: { c } }));
+    const result = schemaProcessor({ allOf }, { ...doc, openapi } as Document);
+
+    expect(requireProps(result).c.patterns).toEqual([firstRow, secondRow]);
+  });
+
+  it('covers a nested allOf', () => {
+    const third = { type: 'string', description: 'third', pattern: '_third=' };
+    const result = schemaProcessor({ allOf: [{ allOf: [first, second] }, third] }, doc);
+
+    expect(result.patterns).toEqual([
+      firstRow,
+      secondRow,
+      { pattern: '_third=', description: 'third' },
+    ]);
+  });
+
+  it('does not touch an example that contains an allOf key', () => {
+    const example = { allOf: [first, second] };
+    const result = schemaProcessor({ type: 'object', example }, doc);
+
+    expect(result.example).toEqual(example);
+  });
+
+  it('combines patterns when none has a description', () => {
+    const allOf = [{ pattern: 'a' }, { pattern: 'b' }];
+    const result = schemaProcessor({ description: 'own', allOf }, doc);
+
+    expect(result.pattern).toBe('(?=a)(?=b)');
+    expect(result.patterns).toBeUndefined();
   });
 
   it('keeps the first description when only one part has a pattern', () => {
-    const allOf = [cookie.allOf[0], { type: 'string', description: 'second' }];
+    const result = schemaProcessor({ allOf: [first, { description: 'second' }] }, doc);
 
-    expect(schemaProcessor({ allOf }, doc).description).toBe('first');
+    expect(result).toMatchObject({ description: 'first', pattern: '_session_id=' });
+    expect(result.patterns).toBeUndefined();
   });
 });

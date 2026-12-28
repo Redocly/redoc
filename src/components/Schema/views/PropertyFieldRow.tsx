@@ -23,7 +23,7 @@ import {
   PropertyItem,
   ExampleJsonViewer,
 } from '../styled.js';
-import { SchemaDescription } from '../SchemaDescription.js';
+import { PropertyDescription } from './PropertyDescription.js';
 import { SchemaExternalDocs } from '../SchemaExternalDocs.js';
 import { SchemaEnumValues } from './SchemaEnumValues.js';
 import { SchemaEnumDescriptions } from './SchemaEnumDescriptions.js';
@@ -197,7 +197,7 @@ export function PropertyFieldRow({
         {afterBadges.map(renderPropertyBadge)}
       </Row>
 
-      {switcherPrintsDescription ? null : <SchemaDescription value={property.description} />}
+      {switcherPrintsDescription ? null : <PropertyDescription property={property} />}
 
       <VendorExtensions extensions={extensionsRecord} />
 

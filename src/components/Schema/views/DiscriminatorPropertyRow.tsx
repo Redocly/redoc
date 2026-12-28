@@ -21,7 +21,7 @@ import {
   ParentPrefix,
 } from '../styled.js';
 import { isStructuredExample } from '../../../types/schema.js';
-import { SchemaDescription } from '../SchemaDescription.js';
+import { PropertyDescription } from './PropertyDescription.js';
 import { SchemaExternalDocs } from '../SchemaExternalDocs.js';
 import { SchemaEnumValues } from './SchemaEnumValues.js';
 import { SchemaEnumDescriptions } from './SchemaEnumDescriptions.js';
@@ -93,7 +93,7 @@ export function DiscriminatorPropertyRow({
         ) : null}
         {afterBadges.map(renderPropertyBadge)}
       </Row>
-      <SchemaDescription value={prop.description} />
+      <PropertyDescription property={prop} />
       <SchemaExternalDocs externalDocs={prop.externalDocs} />
       {prop.default !== undefined ? (
         <FieldDetail>
