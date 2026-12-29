@@ -8,17 +8,6 @@ export function asString(value: unknown): string | undefined {
   return undefined;
 }
 
-let graphemeSegmenter: Intl.Segmenter | undefined;
-
-export function strikethroughText(text: string): string {
-  // Segment by grapheme so surrogate pairs, combining marks and emoji
-  // sequences stay intact instead of getting a mark between their parts.
-  graphemeSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-  return [...graphemeSegmenter.segment(text)]
-    .map(({ segment }) => segment + '\u0335')
-    .join('');
-}
-
 /** A spec name or id as a URL path segment: lowercased, `#` becomes `_` so no part of it lands in
  *  the fragment, and `\` becomes `%5C`. */
 export function sanitizeItemId(id: string): string {

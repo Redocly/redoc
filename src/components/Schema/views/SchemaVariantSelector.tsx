@@ -6,7 +6,6 @@ import type { SwitcherOptionType } from '../../../types/schema.js';
 import { isUndefined } from '@redocly/theme/core/utils/type-guards';
 import { Segmented } from '@redocly/theme/components/Segmented/Segmented';
 
-import { strikethroughText } from '../../../utils/string.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { VariantOptionDivider } from '../styled.js';
 import { DefaultMappingOptionLabel } from './DefaultMappingOptionLabel.js';
@@ -18,7 +17,7 @@ const DEFAULT_MAPPING_LABEL = 'Default mapping';
 
 function formatVariantLabel(displayKey: string, opt: SwitcherOptionType): string {
   if (opt.isDeprecated) {
-    return `${strikethroughText(displayKey)} (deprecated)`;
+    return `${displayKey} (deprecated)`;
   }
   return displayKey;
 }
@@ -39,7 +38,22 @@ function buildVariantSegmentedOptions(
       };
     }
 
-    return { label: formatVariantLabel(key, opt), value: idx };
+    return {
+      label: formatVariantLabel(key, opt),
+      value: idx,
+      // Strike through with CSS rather than combining marks in the label text,
+      // so emoji and scripts like Hindi keep their shaping and the plain
+      // label stays searchable in the dropdown.
+      ...(opt.isDeprecated
+        ? {
+            element: (
+              <>
+                <s>{key}</s> (deprecated)
+              </>
+            ),
+          }
+        : {}),
+    };
   });
 }
 
