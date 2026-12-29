@@ -8,7 +8,12 @@ import type {
 } from '../../types/schema.js';
 
 import { pickRenderableDescription } from '../../adapters/helpers.js';
-import { ARRAY_TYPE_PREFIX, isSchemaNode, isStructuredExample } from '../../types/schema.js';
+import {
+  ARRAY_TYPE_PREFIX,
+  isPatternParts,
+  isSchemaNode,
+  isStructuredExample,
+} from '../../types/schema.js';
 import { normalizeBadges } from '../../utils/normalize-badges.js';
 import { isRecord } from '../../utils/is-record.js';
 import { protoTypeOf } from './protoProperties.js';
@@ -532,7 +537,8 @@ export function buildPropertyShell(
   if (schema.deprecated) property.isDeprecated = true;
 
   if (schema.description) property.description = schema.description;
-  if (schema.pattern) property.pattern = schema.pattern;
+  if (isPatternParts(schema.pattern)) property.patterns = schema.pattern;
+  else if (schema.pattern) property.pattern = schema.pattern;
   const listExample = Array.isArray(schema.examples) ? schema.examples[0] : undefined;
   const example = schema.example !== undefined ? schema.example : listExample;
   if (example !== undefined) {

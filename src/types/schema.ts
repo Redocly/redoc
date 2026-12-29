@@ -16,12 +16,16 @@ export function isLimitedToMapping(discriminator: DiscriminatorObject): boolean 
   );
 }
 
+/** One of several patterns that an `allOf` combines, with the description of its own part. */
+export type PatternPart = { pattern: string; description?: string | Node | Node[] };
+
 export type SchemaNode = {
   type?: string | string[];
   format?: string;
   title?: string;
   description?: string | Node | Node[];
-  pattern?: string;
+  // parts only after the allOf merge, when a combined pattern has a description
+  pattern?: string | PatternPart[];
   default?: unknown;
   example?: unknown;
   const?: unknown;
@@ -94,6 +98,13 @@ export function isSchemaNode(value: unknown): value is SchemaNode {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+export function isPatternParts(value: unknown): value is PatternPart[] {
+  return (
+    Array.isArray(value) &&
+    value.every((part) => isSchemaNode(part) && typeof part.pattern === 'string')
+  );
+}
+
 export function isStructuredExample(example: unknown): example is object {
   return typeof example === 'object' && example !== null;
 }
@@ -115,6 +126,8 @@ export type PropertyType = {
   isDeprecated?: boolean;
   description?: string | Node | Node[];
   pattern?: string;
+  /** Set instead of `pattern` when `allOf` combines several patterns and at least one is described. */
+  patterns?: PatternPart[];
   example?: string | object;
   badges?: BadgeType[];
   default?: string;

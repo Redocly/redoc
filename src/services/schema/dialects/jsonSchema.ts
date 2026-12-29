@@ -1,8 +1,16 @@
-import { merge, openApiJsonSchemaMergeRules } from '@redocly/allof-merge';
+import {
+  jsonSchemaMergeRules,
+  last,
+  merge,
+  mergePattern as joinPatterns,
+  openApiJsonSchemaMergeRules,
+} from '@redocly/allof-merge';
 
+import type { MergeResolver, MergeRules } from '@redocly/allof-merge';
 import type {
   SchemaProcessorDialect,
   SchemaNode,
+  PatternPart,
   Document,
   PropertyType,
   SchemaProcessorOptions,
@@ -10,7 +18,7 @@ import type {
 import type { SchemaTreeContext } from '../propertyTreeBuilder.js';
 
 import { schemaKind } from '../../../types/common.js';
-import { isSchemaNode } from '../../../types/schema.js';
+import { isPatternParts, isSchemaNode } from '../../../types/schema.js';
 import { encodeJsonPointerSegment } from '../../../utils/refPointer.js';
 import { reportError } from '../../../telemetry/reportError.js';
 import { buildPropertyTree, SUBSCHEMA_KEYWORDS } from '../propertyTreeBuilder.js';
@@ -190,6 +198,54 @@ function resolveRefs(node: unknown, state: ResolveState, isAllOfPart = false): u
   return resolved;
 }
 
+type MergeRulesVersion = Parameters<typeof openApiJsonSchemaMergeRules>[0];
+
+/** The different patterns of an `allOf`, when there are several and at least one has a description. */
+function describedPatterns(allOfItems: SchemaNode[]): PatternPart[] | undefined {
+  const parts: PatternPart[] = [];
+  for (const { pattern, description } of allOfItems) {
+    const next = typeof pattern === 'string' ? [{ pattern, description }] : pattern;
+    if (!isPatternParts(next)) continue;
+    for (const part of next) {
+      const isKnown = parts.some(
+        (known) => known.pattern === part.pattern && known.description === part.description,
+      );
+      if (!isKnown) parts.push(part);
+    }
+  }
+  return parts.length > 1 && parts.some((part) => part.description) ? parts : undefined;
+}
+
+// The merge joins patterns into one regex, which says nothing about whose description is whose.
+const mergePattern: MergeResolver = (args, ctx) =>
+  describedPatterns(ctx.allOfItems) ?? joinPatterns(args, ctx);
+
+// Next to described patterns, the description of a part without a pattern is the general one.
+const mergeDescription: MergeResolver = (args, ctx) => {
+  const general = describedPatterns(ctx.allOfItems)
+    ? ctx.allOfItems.filter((item: SchemaNode) => item.description && !item.pattern).at(-1)
+    : undefined;
+  return general?.description ?? last(args, ctx);
+};
+
+// `openApiJsonSchemaMergeRules` takes no custom rules, so its own ones are passed on here.
+function createMergeRules(version: MergeRulesVersion): MergeRules {
+  const openApiRules = openApiJsonSchemaMergeRules(version);
+  const rules: MergeRules = jsonSchemaMergeRules(version === '3.0.x' ? 'draft-04' : 'draft-06', {
+    '/discriminator': openApiRules['/discriminator'],
+    '/oneOf': { ...openApiRules['/oneOf'], '/*': () => rules },
+    '/anyOf': { ...openApiRules['/anyOf'], '/*': () => rules },
+    '/pattern': { $: mergePattern },
+    '/description': { $: mergeDescription },
+  });
+  return rules;
+}
+
+const MERGE_RULES = {
+  '3.0.x': createMergeRules('3.0.x'),
+  '3.1.x': createMergeRules('3.1.x'),
+};
+
 function prepareSchemaNode(
   node: SchemaNode,
   document: Document,
@@ -213,12 +269,12 @@ function prepareSchemaNode(
 }
 
 // A schema the merge cannot handle renders unmerged.
-function mergeOrUnmerged(resolved: SchemaNode, mergeRulesVersion: '3.0.x' | '3.1.x'): SchemaNode {
+function mergeOrUnmerged(resolved: SchemaNode, mergeRulesVersion: MergeRulesVersion): SchemaNode {
   try {
     const merged = merge(resolved, {
       mergeCombinarySibling: true,
       applyAdditionalPropertiesToSiblings: false,
-      rules: openApiJsonSchemaMergeRules(mergeRulesVersion),
+      rules: MERGE_RULES[mergeRulesVersion],
     });
     // An allOf with a `false` part merges to `false`, which renders as allowing no value.
     if (merged === false) return merged as unknown as SchemaNode;

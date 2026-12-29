@@ -8,7 +8,7 @@ import { Markdown as MarkdownWrapper } from '@redocly/theme/components/Markdown/
 import { ARRAY_TYPE_PREFIX } from '../../../types/schema.js';
 import { SchemaDescription } from '../SchemaDescription.js';
 
-const EnumTableWrapper = styled(MarkdownWrapper)`
+export const DescriptionTableWrapper = styled(MarkdownWrapper)`
   table.md {
     margin: var(--spacing-xs) 0 0;
   }
@@ -30,7 +30,7 @@ export function SchemaEnumDescriptions({
   const heading = `${prefix}${entries.length === 1 ? 'Value' : 'Enum Value'}`;
 
   return (
-    <EnumTableWrapper as="div">
+    <DescriptionTableWrapper as="div">
       <table className="md">
         <thead>
           <tr>
@@ -49,6 +49,6 @@ export function SchemaEnumDescriptions({
           ))}
         </tbody>
       </table>
-    </EnumTableWrapper>
+    </DescriptionTableWrapper>
   );
 }
