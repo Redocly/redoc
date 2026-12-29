@@ -5,6 +5,7 @@ import {
   safeSlugify,
   sanitizeItemId,
   slugifyHeading,
+  strikethroughText,
   tryDecodeURIComponent,
 } from '../string.js';
 
@@ -92,5 +93,14 @@ describe('slugifyHeading', () => {
     ['हिन्दी', 'हिन्दी'],
   ])('keeps the Unicode letters of %s', (heading, slug) => {
     expect(slugifyHeading(heading)).toBe(slug);
+  });
+});
+
+describe('strikethroughText', () => {
+  it('strikes through each grapheme without splitting it', () => {
+    expect(strikethroughText('abc')).toBe('a\u0335b\u0335c\u0335');
+    expect(strikethroughText('a\u{1F600}b')).toBe('a\u0335\u{1F600}\u0335b\u0335');
+    expect(strikethroughText('e\u0301')).toBe('e\u0301\u0335');
+    expect(strikethroughText('\u{1F1EF}\u{1F1F5}')).toBe('\u{1F1EF}\u{1F1F5}\u0335');
   });
 });

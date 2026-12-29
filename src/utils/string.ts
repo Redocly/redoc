@@ -8,10 +8,14 @@ export function asString(value: unknown): string | undefined {
   return undefined;
 }
 
+let graphemeSegmenter: Intl.Segmenter | undefined;
+
 export function strikethroughText(text: string): string {
-  return text
-    .split('')
-    .map((char) => char + '\u0335')
+  // Segment by grapheme so surrogate pairs, combining marks and emoji
+  // sequences stay intact instead of getting a mark between their parts.
+  graphemeSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  return [...graphemeSegmenter.segment(text)]
+    .map(({ segment }) => segment + '\u0335')
     .join('');
 }
 
