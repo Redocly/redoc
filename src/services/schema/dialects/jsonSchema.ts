@@ -251,13 +251,253 @@ function prepareSchemaNode(
   return mergeOrUnmerged(resolved, mergeRulesVersion);
 }
 
+const SCHEMA_CHILD_KEYS = [
+  'not',
+  'additionalProperties',
+  'unevaluatedProperties',
+  'additionalItems',
+  'contains',
+  'propertyNames',
+  'if',
+  'then',
+  'else',
+] as const;
+
+const SCHEMA_ARRAY_KEYS = ['allOf', 'oneOf', 'anyOf', 'prefixItems'] as const;
+
+const SCHEMA_MAP_KEYS = [
+  'properties',
+  'patternProperties',
+  '$defs',
+  'definitions',
+  'dependencies',
+  'dependentSchemas',
+] as const;
+
+function isConditionalNode(node: SchemaNode): boolean {
+  return node.if !== undefined && (node.then !== undefined || node.else !== undefined);
+}
+
+function isVariantNode(node: SchemaNode): boolean {
+  return node.oneOf !== undefined || node.anyOf !== undefined;
+}
+
+function conditionalBranchTitle(branch: unknown, fallback: string): string {
+  if (isSchemaNode(branch)) {
+    if (typeof branch['x-displayName'] === 'string' && branch['x-displayName']) {
+      return branch['x-displayName'];
+    }
+    if (typeof branch.title === 'string' && branch.title) {
+      return branch.title;
+    }
+  }
+  return fallback;
+}
+
+function isFalseSchema(value: unknown): value is false {
+  return value === false;
+}
+
+function conditionalToOneOfNode(node: SchemaNode): SchemaNode {
+  const { if: ifSchema, then: thenSchema, else: elseSchema } = node;
+  const case1Title = conditionalBranchTitle(ifSchema, 'case 1');
+  const case2Title = conditionalBranchTitle(elseSchema, 'case 2');
+
+  let case1: SchemaNode | boolean;
+  if (isFalseSchema(thenSchema) || isFalseSchema(ifSchema)) {
+    case1 = false;
+  } else {
+    const layers = [thenSchema, ifSchema].filter(isSchemaNode);
+    case1 =
+      layers.length > 1
+        ? { title: case1Title, allOf: layers }
+        : { ...(layers[0] ?? {}), title: case1Title };
+  }
+
+  const case2: SchemaNode | boolean = isFalseSchema(elseSchema)
+    ? false
+    : { ...(isSchemaNode(elseSchema) ? elseSchema : {}), title: case2Title };
+
+  return { oneOf: [case1 as SchemaNode, case2 as SchemaNode] };
+}
+
+function splitConditionalFromNode(node: SchemaNode): SchemaNode {
+  const { if: _if, then: _then, else: _else, ...rest } = node;
+  const condOneOf = conditionalToOneOfNode(node);
+  if (Object.keys(rest).length === 0) return condOneOf;
+  if (rest.oneOf === undefined && rest.anyOf === undefined && !Array.isArray(rest.allOf)) {
+    return { ...rest, ...condOneOf };
+  }
+  const { allOf: existingAllOf, ...withoutAllOf } = rest;
+  if (Array.isArray(existingAllOf)) {
+    return Object.keys(withoutAllOf).length === 0
+      ? { allOf: [...existingAllOf, condOneOf] }
+      : { ...withoutAllOf, allOf: [...existingAllOf, condOneOf] };
+  }
+  return { allOf: [withoutAllOf, condOneOf] };
+}
+
+function countAllOfChainFeatures(
+  node: SchemaNode,
+  active = new Set<object>(),
+): { conditionals: number; variants: number; hasDiscriminator: boolean } {
+  if (active.has(node)) return { conditionals: 0, variants: 0, hasDiscriminator: false };
+  active.add(node);
+  try {
+    let conditionals = isConditionalNode(node) ? 1 : 0;
+    let variants = isVariantNode(node) ? 1 : 0;
+    let hasDiscriminator =
+      node.discriminator !== undefined || node['x-discriminator'] !== undefined;
+    if (Array.isArray(node.allOf)) {
+      for (const part of node.allOf) {
+        if (!isSchemaNode(part)) continue;
+        const counts = countAllOfChainFeatures(part, active);
+        conditionals += counts.conditionals;
+        variants += counts.variants;
+        hasDiscriminator ||= counts.hasDiscriminator;
+      }
+    }
+    return { conditionals, variants, hasDiscriminator };
+  } finally {
+    active.delete(node);
+  }
+}
+
+function expandConditionalsInAllOfChain(
+  node: SchemaNode,
+  active = new Set<object>(),
+  memo = new WeakMap<object, SchemaNode>(),
+): SchemaNode {
+  const cached = memo.get(node);
+  if (cached !== undefined) return cached;
+  if (active.has(node)) return node;
+  active.add(node);
+  try {
+    let next: SchemaNode = node;
+    if (Array.isArray(node.allOf)) {
+      const nextAllOf = node.allOf.map((part) =>
+        isSchemaNode(part) ? expandConditionalsInAllOfChain(part, active, memo) : part,
+      );
+      if (nextAllOf.some((part, index) => part !== node.allOf?.[index])) {
+        next = { ...next, allOf: nextAllOf };
+      }
+    }
+    const result = isConditionalNode(next) ? splitConditionalFromNode(next) : next;
+    memo.set(node, result);
+    return result;
+  } finally {
+    active.delete(node);
+  }
+}
+
+function mapSchemaArray(
+  list: unknown[],
+  active: Set<object>,
+  memo: WeakMap<object, SchemaNode>,
+): unknown[] | undefined {
+  const next = list.map((item) =>
+    isSchemaNode(item) ? normalizeAllOfConditionals(item, active, memo) : item,
+  );
+  return next.some((item, i) => item !== list[i]) ? next : undefined;
+}
+
+function mapSchemaRecord(
+  record: SchemaNode,
+  active: Set<object>,
+  memo: WeakMap<object, SchemaNode>,
+): Record<string, unknown> | undefined {
+  let next: Record<string, unknown> | undefined;
+  for (const [key, val] of Object.entries(record)) {
+    if (!isSchemaNode(val)) continue;
+    const normalized = normalizeAllOfConditionals(val, active, memo);
+    if (normalized !== val) {
+      next ??= { ...record };
+      next[key] = normalized;
+    }
+  }
+  return next;
+}
+
+/**
+ * Lowers `if`/`then`/`else` branches to `oneOf` pairs before `allof-merge` when an `allOf` chain
+ * has multiple conditionals or combines conditionals with `oneOf`/`anyOf`, so earlier branches
+ * are not overwritten by the last-wins fallback rule.
+ */
+function normalizeAllOfConditionals(
+  node: SchemaNode,
+  active = new Set<object>(),
+  memo = new WeakMap<object, SchemaNode>(),
+): SchemaNode {
+  if (!isSchemaNode(node)) return node;
+  const cached = memo.get(node);
+  if (cached !== undefined) return cached;
+  if (active.has(node)) return node;
+  active.add(node);
+
+  try {
+    let next: SchemaNode | undefined;
+    const ensureCopy = (): SchemaNode => (next ??= { ...node });
+
+    for (const key of SCHEMA_CHILD_KEYS) {
+      const child = node[key];
+      if (!isSchemaNode(child)) continue;
+      const normalizedChild = normalizeAllOfConditionals(child, active, memo);
+      if (normalizedChild !== child) ensureCopy()[key] = normalizedChild;
+    }
+
+    const items = node.items;
+    if (Array.isArray(items)) {
+      const normalizedItems = mapSchemaArray(items, active, memo);
+      if (normalizedItems) ensureCopy().items = normalizedItems as SchemaNode['items'];
+    } else if (isSchemaNode(items)) {
+      const normalizedItems = normalizeAllOfConditionals(items, active, memo);
+      if (normalizedItems !== items) ensureCopy().items = normalizedItems;
+    }
+
+    for (const key of SCHEMA_ARRAY_KEYS) {
+      const list = node[key];
+      if (!Array.isArray(list)) continue;
+      const normalizedList = mapSchemaArray(list, active, memo);
+      if (normalizedList) ensureCopy()[key] = normalizedList as SchemaNode[];
+    }
+
+    for (const key of SCHEMA_MAP_KEYS) {
+      const map = node[key];
+      if (!isSchemaNode(map)) continue;
+      const nextMap = mapSchemaRecord(map, active, memo);
+      if (nextMap) (ensureCopy() as Record<string, unknown>)[key] = nextMap;
+    }
+
+    const current = next ?? node;
+    let result = current;
+    if (Array.isArray(current.allOf)) {
+      const { conditionals, variants, hasDiscriminator } = countAllOfChainFeatures(current);
+      if (!hasDiscriminator && (conditionals > 1 || (conditionals >= 1 && variants >= 1))) {
+        result = expandConditionalsInAllOfChain(current);
+      }
+    } else if (
+      isConditionalNode(current) &&
+      isVariantNode(current) &&
+      current.discriminator === undefined &&
+      current['x-discriminator'] === undefined
+    ) {
+      result = splitConditionalFromNode(current);
+    }
+
+    memo.set(node, result);
+    return result;
+  } finally {
+    active.delete(node);
+  }
+}
+
 // A schema the merge cannot handle renders unmerged.
 function mergeOrUnmerged(
   resolved: SchemaNode,
   mergeRulesVersion: keyof typeof MERGE_RULES,
 ): SchemaNode {
   try {
-    const merged = merge(resolved, {
+    const merged = merge(normalizeAllOfConditionals(resolved), {
       mergeCombinarySibling: true,
       applyAdditionalPropertiesToSiblings: false,
       rules: MERGE_RULES[mergeRulesVersion],
