@@ -8,13 +8,6 @@ export function asString(value: unknown): string | undefined {
   return undefined;
 }
 
-export function strikethroughText(text: string): string {
-  return text
-    .split('')
-    .map((char) => char + '\u0335')
-    .join('');
-}
-
 /** A spec name or id as a URL path segment: lowercased, `#` becomes `_` so no part of it lands in
  *  the fragment, and `\` becomes `%5C`. */
 export function sanitizeItemId(id: string): string {

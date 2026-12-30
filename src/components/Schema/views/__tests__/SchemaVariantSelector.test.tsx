@@ -83,6 +83,20 @@ describe('SchemaVariantSelector', () => {
     expect(onChange).toHaveBeenCalledWith(1);
   });
 
+it('keeps a deprecated emoji label as plain text struck through with CSS', () => {
+    const entries: [string, SwitcherOptionType][] = [
+      ['Dog', { isDeprecated: false, isDefaultMapping: false }],
+      ['Cat \u{1F600}', { isDeprecated: true, isDefaultMapping: false }],
+    ];
+    const { container } = render(
+      <SchemaVariantSelector optionEntries={entries} activeIndex={0} onChange={vi.fn()} />,
+    );
+
+    const struck = container.querySelector('s');
+    expect(struck?.textContent).toBe('Cat \u{1F600}');
+    expect(screen.getByRole('tab', { name: 'Cat \u{1F600} (deprecated)' })).toBeInTheDocument();
+  });
+
   it('switches to the dropdown and stays there across resizes when items are truncated (no flicker)', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
       configurable: true,
@@ -151,5 +165,18 @@ describe('SchemaVariantSelector', () => {
 
     addEventListenerSpy.mockRestore();
     removeEventListenerSpy.mockRestore();
+  });
+
+
+  it('finds a deprecated variant through dropdown search', () => {
+    const entries = makeOptionEntries(7);
+    entries[3] = ['Cat', { isDeprecated: true, isDefaultMapping: false }];
+    render(<SchemaVariantSelector optionEntries={entries} activeIndex={0} onChange={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'variant-0' }));
+    fireEvent.change(screen.getByPlaceholderText('Search items'), { target: { value: 'cat' } });
+
+    expect(screen.getByText('Cat')).toBeInTheDocument();
+    expect(screen.queryByText('variant-1')).not.toBeInTheDocument();
   });
 });
