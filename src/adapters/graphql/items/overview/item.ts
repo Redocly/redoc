@@ -1,26 +1,14 @@
-import type { ApiItem } from '../../../../types/store.js';
+import type { ApiItem, ApiItemContent } from '../../../../types/store.js';
 import type { ContentNode } from '../../../../types/content.js';
 import type { GraphqlBuildContext as BuildContext } from '../../../../types/graphql.js';
 
+import { contentType } from '../../../../types/common.js';
 import { extractContentUntilFirstHeading } from '../../../utils/markdoc.js';
 import { buildOverviewContent } from './content.js';
+import { emptyContent } from '../../../helpers.js';
 
 export function buildOverviewItem(context: BuildContext, sectionChildren: ContentNode[]): ApiItem {
   const { info } = context.options;
-
-  if (!context.processContent) {
-    return {
-      type: 'link',
-      label: info?.title || 'Overview',
-      labelTranslationKey: info?.title ? undefined : 'graphql.info.title',
-      link: context.basePath,
-      routeSlug: context.basePath,
-      content: null,
-    };
-  }
-
-  const description = info?.description || '';
-  const markdoc = extractContentUntilFirstHeading(description, context.options);
 
   return {
     type: 'link',
@@ -28,10 +16,20 @@ export function buildOverviewItem(context: BuildContext, sectionChildren: Conten
     labelTranslationKey: info?.title ? undefined : 'graphql.info.title',
     link: context.basePath,
     routeSlug: context.basePath,
-    content: buildOverviewContent({
-      options: context.options,
-      markdoc: markdoc?.length ? markdoc : undefined,
-      sectionChildren,
-    }),
+    content: context.processContent ? overviewContent(context, sectionChildren) : null,
   };
+}
+
+function overviewContent(context: BuildContext, sectionChildren: ContentNode[]): ApiItemContent {
+  if (context.options.hideInfoSection) return emptyContent(contentType.OVERVIEW);
+
+  const markdoc = extractContentUntilFirstHeading(
+    context.options.info?.description || '',
+    context.options,
+  );
+  return buildOverviewContent({
+    options: context.options,
+    markdoc: markdoc?.length ? markdoc : undefined,
+    sectionChildren,
+  });
 }

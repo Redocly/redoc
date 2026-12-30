@@ -18,7 +18,7 @@ export function SchemaPatternDescriptions({ patterns }: { patterns: PatternPart[
         <tbody>
           {patterns.map(({ pattern, description }, index) => (
             <tr key={index}>
-              <td>
+              <td translate="no">
                 <PatternValue>{pattern}</PatternValue>
               </td>
               <td>

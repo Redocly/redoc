@@ -6,7 +6,10 @@ import { schemaDialect, schemaKind } from '../../types/common.js';
 import { createStoreContext, registerSchema } from '../helpers.js';
 import { enumSchema, grpcSchemaId, messageSchema } from './toJsonSchema.js';
 
-export function populateGrpcStore(definition: ProtoDefinition, servers?: ServerData[]): ApiStore {
+export function populateGrpcStore(
+  definition: ProtoDefinition,
+  { servers, jsonNames }: { servers?: ServerData[]; jsonNames?: boolean } = {},
+): ApiStore {
   const { schemaStore, exampleStore, securitySchemeStore, hashIndex } = createStoreContext({});
 
   for (const message of definition.messages) {
@@ -14,7 +17,7 @@ export function populateGrpcStore(definition: ProtoDefinition, servers?: ServerD
       id: grpcSchemaId(message.fullName),
       kind: schemaKind.JSON_SCHEMA,
       dialect: schemaDialect.PROTOBUF,
-      data: messageSchema(message, definition.package),
+      data: messageSchema(message, definition.package, jsonNames),
     });
   }
   for (const protoEnum of definition.enums) {

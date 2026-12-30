@@ -28,6 +28,7 @@ import { useNavigationUrlNormalizer } from '../../hooks/useNormalizeUrl.js';
 import { useHeadingTag } from '../../hooks/useHeadingTag.js';
 import { ItemIdContext } from '../../hooks/useDeepLinkSection.js';
 import { ArgsCollapsed } from '../graphql/styled.js';
+import { buildSchemaSectionKey } from '../Schema/hooks/useSchemaFieldDeepLink.js';
 import { ResponsesDeepLinkAnchor } from './ResponseDeepLinkAnchor.js';
 import { HeaderResponseCodeTabs } from './HeaderResponseCodeTabs.js';
 import { HeaderPageActions } from './HeaderPageActions.js';
@@ -57,6 +58,7 @@ function HeaderItemComponent({ node, path, parentNode }: HeaderItemProps): React
     graphqlOperationType,
     showPageActions = false,
     deepLinkSuffix,
+    expandableSchemaId,
     protocolTag,
     isWebhook,
   } = node;
@@ -86,8 +88,10 @@ function HeaderItemComponent({ node, path, parentNode }: HeaderItemProps): React
   const isResponsesHeader =
     deepLinkSuffix === 'responses' && !!responseCodes && responseCodes.length > 0 && !!path;
 
-  const expandableKeys = useHeaderExpandableKeys(deepLinkSuffix);
-  const hasRenderedCollapsibles = useHeaderHasRenderedCollapsibles(deepLinkSuffix);
+  const expandableSection =
+    deepLinkSuffix ?? (expandableSchemaId && buildSchemaSectionKey(expandableSchemaId));
+  const expandableKeys = useHeaderExpandableKeys(expandableSection);
+  const hasRenderedCollapsibles = useHeaderHasRenderedCollapsibles(expandableSection);
   const badgesBefore = useMemo(
     () => badges?.filter((b) => b.position === 'before') ?? [],
     [badges],

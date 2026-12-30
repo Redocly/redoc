@@ -101,4 +101,18 @@ describe('mapChannelToOperations', () => {
 
     expect(result).toEqual({ 'light/measured': ['onLight'] });
   });
+
+  it('skips an operation whose channel $ref is not a pointer into the document', () => {
+    const result = mapChannelToOperations(
+      createAsyncApiDoc({
+        channels: { orders: { address: 'orders.created' } },
+        operations: {
+          otherFile: { channel: { $ref: './missing.yaml#/channels/orders' } },
+          publishOrder: { channel: { $ref: '#/channels/orders' } },
+        },
+      }),
+    );
+
+    expect(result).toEqual({ orders: ['publishOrder'] });
+  });
 });

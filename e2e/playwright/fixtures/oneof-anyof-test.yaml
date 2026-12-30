@@ -8,6 +8,8 @@ tags:
     description: Operations for managing plans (anyOf example)
   - name: Documents
     description: Operations for managing documents (oneOf example)
+  - name: People
+    description: Operations for managing people (several oneOf groups in one allOf)
 paths:
   /plans:
     post:
@@ -49,8 +51,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UploadDocumentResponse'
+  /people:
+    post:
+      tags:
+        - People
+      summary: Create a person
+      operationId: createPerson
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Person'
+        required: true
+      responses:
+        '200':
+          description: OK
 components:
   schemas:
+    Person:
+      allOf:
+        - type: object
+          properties:
+            id:
+              type: string
+        - oneOf:
+            - $ref: '#/components/schemas/Woman'
+            - $ref: '#/components/schemas/Man'
+        - oneOf:
+            - $ref: '#/components/schemas/Young'
+            - $ref: '#/components/schemas/Old'
+    Woman:
+      type: object
+      properties:
+        haircolor:
+          type: string
+    Man:
+      type: object
+      properties:
+        weight:
+          type: string
+    Young:
+      type: object
+      properties:
+        schoolName:
+          type: string
+    Old:
+      type: object
+      properties:
+        employerName:
+          type: string
     Plan:
       type: object
       title: Plan

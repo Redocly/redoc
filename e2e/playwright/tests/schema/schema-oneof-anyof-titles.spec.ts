@@ -41,6 +41,6 @@ test.describe('OneOf/AnyOf Titles', () => {
     await expect(requestTablist.getByRole('tab', { name: 'SubscriptionPlan' })).toBeVisible();
     await expect(requestTablist.getByRole('tab', { name: 'TrialOnlyPlan' })).toBeVisible();
 
-    await expect(page.getByText('Recursive')).not.toBeVisible();
+    await expect(page.getByText('Recursive')).toBeHidden();
   });
 });

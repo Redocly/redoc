@@ -145,7 +145,7 @@ export function ChannelBindingPanelItem({ node }: { node: ChannelBindingNode }):
           <Row>
             <Label>Group ID</Label>
             <ValueCell>
-              <BindingTag borderless>
+              <BindingTag borderless $isType={!kafka.groupId.enum}>
                 {kafka.groupId.enum ? kafka.groupId.enum.join(', ') : kafka.groupId.type}
               </BindingTag>
             </ValueCell>
@@ -155,7 +155,7 @@ export function ChannelBindingPanelItem({ node }: { node: ChannelBindingNode }):
           <Row>
             <Label>Client ID</Label>
             <ValueCell>
-              <BindingTag borderless>
+              <BindingTag borderless $isType={!kafka.clientId.enum}>
                 {kafka.clientId.enum ? kafka.clientId.enum.join(', ') : kafka.clientId.type}
               </BindingTag>
             </ValueCell>

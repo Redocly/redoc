@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { afterEach, describe, it, expect, beforeAll } from 'vitest';
 import { render, fireEvent, within, screen } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import { MemoryRouter } from 'react-router';
@@ -160,6 +160,9 @@ function renderFixture(fixture: Fixture) {
     </Provider>,
   );
 }
+
+// A pick puts a deep link in the URL, which the next render would follow.
+afterEach(() => window.history.replaceState(null, '', '/'));
 
 describe('request/response example sync', () => {
   let fixture: Fixture;

@@ -51,3 +51,10 @@ export function splitRbacSection<T>(map: Record<string, T> | undefined): {
 } {
   return { sectionRbac: undefined, entries: map ? Object.entries(map) : [] };
 }
+
+export function refPathRbacScope(
+  _document: Record<string, unknown>,
+  _value: unknown,
+): RbacScope | undefined {
+  return undefined;
+}

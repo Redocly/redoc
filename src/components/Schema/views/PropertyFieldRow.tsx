@@ -3,8 +3,8 @@ import { useAtomValue } from 'jotai';
 
 import type { ReactElement } from 'react';
 import type { OneOfChangeParams, PropertyType } from '../../../types/schema.js';
+import type { BodyEncoding } from './FieldEncoding.js';
 
-import { isStructuredExample } from '../../../types/schema.js';
 import { getSchemaEnumRowLabel } from '../utils.js';
 import {
   Row,
@@ -21,7 +21,6 @@ import {
   DefaultValueTag,
   FieldDetailValue,
   PropertyItem,
-  ExampleJsonViewer,
 } from '../styled.js';
 import { PropertyDescription } from './PropertyDescription.js';
 import { SchemaExternalDocs } from '../SchemaExternalDocs.js';
@@ -40,7 +39,14 @@ import { CollapsibleNestedFields } from './CollapsibleNestedFields.js';
 import { useSchemaFieldDeepLink } from '../hooks/useSchemaFieldDeepLink.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { Examples } from './Examples.js';
-import { ExpandableExample } from './ExpandableExample.js';
+import { FieldExample } from './FieldExample.js';
+import {
+  FieldContentTypes,
+  FieldHeaders,
+  nestedBodyEncoding,
+  nestedPartsWithHeaders,
+  useLinksToPartHeaders,
+} from './FieldEncoding.js';
 import { Pattern } from './Pattern.js';
 
 type PropertyFieldRowProps = {
@@ -53,6 +59,7 @@ type PropertyFieldRowProps = {
   skipReadOnly?: boolean;
   skipWriteOnly?: boolean;
   onOneOfChange?: (params: OneOfChangeParams) => void;
+  bodyEncoding?: BodyEncoding;
 };
 
 export function PropertyFieldRow({
@@ -65,9 +72,9 @@ export function PropertyFieldRow({
   skipReadOnly,
   skipWriteOnly,
   onOneOfChange,
+  bodyEncoding,
 }: PropertyFieldRowProps): ReactElement {
-  const { hidePropertiesPrefix, showExtensions, jsonSamplesExpandLevel } =
-    useAtomValue(globalOptionsAtom);
+  const { hidePropertiesPrefix, showExtensions } = useAtomValue(globalOptionsAtom);
   const translate = useSpecTranslate();
 
   const hasSwitcher = Boolean(property.switcher);
@@ -88,6 +95,15 @@ export function PropertyFieldRow({
 
   const extensionsRecord = getExtensionsForDisplay(property.extensions ?? {}, showExtensions);
 
+  const childEncoding = useMemo(
+    () => bodyEncoding && nestedBodyEncoding(bodyEncoding, name),
+    [bodyEncoding, name],
+  );
+
+  const isLinkedIntoNestedPart = useLinksToPartHeaders(
+    useMemo(() => nestedPartsWithHeaders(childEncoding), [childEncoding]),
+  );
+
   const nestedSchemaRenderer = useMemo(() => {
     if (hasSwitcher && property.switcher?.type !== 'discriminator') {
       return (
@@ -99,6 +115,7 @@ export function PropertyFieldRow({
           skipReadOnly={skipReadOnly}
           skipWriteOnly={skipWriteOnly}
           onOneOfChange={onOneOfChange}
+          bodyEncoding={childEncoding}
         />
       );
     }
@@ -112,6 +129,7 @@ export function PropertyFieldRow({
           skipWriteOnly={skipWriteOnly}
           property={property}
           fieldPath={fieldPath}
+          isLinkedInto={isLinkedIntoNestedPart}
         >
           <PropertyRenderer
             property={property}
@@ -120,6 +138,7 @@ export function PropertyFieldRow({
             skipReadOnly={skipReadOnly}
             skipWriteOnly={skipWriteOnly}
             onOneOfChange={onOneOfChange}
+            bodyEncoding={childEncoding}
           />
         </CollapsibleNestedFields>
       );
@@ -138,6 +157,8 @@ export function PropertyFieldRow({
     skipReadOnly,
     skipWriteOnly,
     onOneOfChange,
+    childEncoding,
+    isLinkedIntoNestedPart,
   ]);
 
   const { before: beforeBadges, after: afterBadges } = splitBadgesByPosition(property.badges);
@@ -174,6 +195,7 @@ export function PropertyFieldRow({
         </NameWrapper>
         <PropertyTypeLabel property={property} />
         <Pattern pattern={property.pattern} />
+        {bodyEncoding ? <FieldContentTypes name={name} bodyEncoding={bodyEncoding} /> : null}
         {property.accessMode ? <AccessLabel>{property.accessMode}</AccessLabel> : null}
         {property.isRequired ? (
           <RequiredLabel>{translate('required', 'required')}</RequiredLabel>
@@ -222,29 +244,18 @@ export function PropertyFieldRow({
         />
       ) : null}
 
-      {property.example !== undefined ? (
-        <FieldDetail>
-          <FieldDetailLabel>{translate('example', 'Example')}:</FieldDetailLabel>
-          {isStructuredExample(property.example) ? (
-            <ExampleJsonViewer
-              data={property.example}
-              expandLevel={jsonSamplesExpandLevel}
-              controls={false}
-            />
-          ) : (
-            <ExpandableExample value={property.example} />
-          )}
-        </FieldDetail>
-      ) : null}
+      <FieldExample example={property.example} otherExamples={property.otherExamples} />
 
       <Examples examples={property.examples} />
 
       {property.const !== undefined ? (
         <FieldDetail>
           <FieldDetailLabel>{translate('value', 'Value')}:</FieldDetailLabel>
-          <FieldDetailValue>{property.const}</FieldDetailValue>
+          <FieldDetailValue translate="no">{property.const}</FieldDetailValue>
         </FieldDetail>
       ) : null}
+
+      {bodyEncoding ? <FieldHeaders name={name} level={level} bodyEncoding={bodyEncoding} /> : null}
 
       {nestedSchemaRenderer}
     </PropertyItem>

@@ -47,7 +47,27 @@ export function getParameterExampleSerializer(
 function ParameterRow({ param }: { param: ParameterData }): ReactElement {
   const schemaEntry = useAtomValue(schemaEntryAtom(param.schemaId));
   const paramSchema = schemaEntry?.data;
+  const schema = useMemo(() => buildParameterSchema(param, paramSchema), [param, paramSchema]);
+  const exampleSerializer = useMemo(() => getParameterExampleSerializer(param), [param]);
+  const contentType = useMemo(
+    () =>
+      param.serializationMime
+        ? { encoding: { [param.name]: { contentType: param.serializationMime } } }
+        : undefined,
+    [param],
+  );
 
+  return (
+    <SchemaView
+      schema={schema}
+      level={1}
+      exampleSerializer={exampleSerializer}
+      bodyEncoding={contentType}
+    />
+  );
+}
+
+function buildParameterSchema(param: ParameterData, paramSchema: unknown): Record<string, unknown> {
   const paramHead = {
     ...(param.deprecated !== undefined ? { deprecated: param.deprecated } : {}),
     ...(param.description != null ? { description: param.description } : {}),
@@ -65,21 +85,13 @@ function ParameterRow({ param }: { param: ParameterData }): ReactElement {
     ...param.extensions,
   };
 
-  const schema = {
+  return {
     type: 'object',
     required: param.required ? [param.name] : [],
     properties: {
       [param.name]: propertyDef,
     },
-  } as Record<string, unknown>;
-
-  return (
-    <SchemaView
-      schema={schema}
-      level={1}
-      exampleSerializer={getParameterExampleSerializer(param)}
-    />
-  );
+  };
 }
 
 const ParameterList = styled.div`

@@ -1,0 +1,38 @@
+openapi: 3.1.0
+info:
+  title: Security tabs
+  version: 1.0.0
+  description: An operation that accepts more schemes than fit in one row of tabs.
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      tags:
+        - Orders
+      summary: List orders
+      security:
+        - customerAuthorizationKey: []
+        - warehouseAuthorizationKey: []
+        - administratorAuthorizationKey: []
+        - partnerAuthorizationKey: []
+      responses:
+        '200':
+          description: The orders.
+components:
+  securitySchemes:
+    customerAuthorizationKey:
+      type: apiKey
+      in: header
+      name: X-Customer-Key
+    warehouseAuthorizationKey:
+      type: apiKey
+      in: header
+      name: X-Warehouse-Key
+    administratorAuthorizationKey:
+      type: apiKey
+      in: header
+      name: X-Administrator-Key
+    partnerAuthorizationKey:
+      type: apiKey
+      in: header
+      name: X-Partner-Key

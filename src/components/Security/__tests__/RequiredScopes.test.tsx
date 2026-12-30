@@ -72,6 +72,16 @@ describe('RequiredScopes', () => {
       expect(await screen.findByText(/s5/)).toBeInTheDocument();
     });
 
+    it('marks the hidden scopes translate="no", and not the label of the chip', async () => {
+      hoverAndClickOverflowChip();
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+
+      expect((await screen.findByText('s5')).closest('[translate="no"]')).not.toBeNull();
+      expect(screen.getByText('Show 1 more scopes').closest('[translate]')).toBeNull();
+    });
+
     it('stays open when the chip is clicked', async () => {
       const chip = hoverAndClickOverflowChip();
       act(() => {
@@ -83,6 +93,23 @@ describe('RequiredScopes', () => {
 
       expect(screen.getByText(/s5/)).toBeInTheDocument();
     });
+  });
+
+  it('marks every copy of a truncated scope translate="no"', async () => {
+    const scope = 'https://www.example.com/auth/calendar.readonly';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderScopes([scope]);
+    fireEvent.mouseEnter(screen.getByText(/\.\.\.$/));
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    vi.useRealTimers();
+
+    const copies = await screen.findAllByText(scope);
+    expect(copies).toHaveLength(2);
+    for (const copy of [screen.getByText(/\.\.\.$/), ...copies]) {
+      expect(copy.closest('[translate="no"]')).not.toBeNull();
+    }
   });
 
   it('renders nothing when there are no scopes', () => {

@@ -8,7 +8,7 @@ export function omitBindingVersion(value: Record<string, unknown>): Record<strin
   return rest;
 }
 
-export const BindingPanel = styled(Panel)`
+export const BindingPanel = styled(Panel).attrs({ className: 'table-panel' })`
   [data-component-name='Panel/PanelBody'] {
     background-color: var(--layer-color-ontonal);
     padding: 0;
@@ -63,7 +63,11 @@ export const ValueCell = styled.span`
   align-items: center;
 `;
 
-export const BindingTag = styled(Tag)`
+export const BindingTag = styled(Tag).attrs<{ $isType?: boolean; translate?: 'no' }>(
+  ({ $isType }) => ({
+    translate: $isType ? undefined : 'no',
+  }),
+)`
   text-transform: none;
 `;
 

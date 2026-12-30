@@ -76,6 +76,67 @@ describe('AsyncAPI message examples', () => {
     expect(Object.keys(store.exampleStore)).toEqual(ids);
   });
 
+  it('offers the examples list of the payload schema for a message without examples', async () => {
+    const { items, store } = await build({
+      rides: {
+        address: 'rides',
+        messages: {
+          rideRequested: { payload: { ...RIDE_PAYLOAD, examples: [{ id: 'r-1' }, { id: 'r-2' }] } },
+        },
+      },
+    });
+    const ids = [
+      'channels/rides/messages/rideRequested/payload/examples/0',
+      'channels/rides/messages/rideRequested/payload/examples/1',
+    ];
+
+    const [channel] = filterByItemVariant(items, itemVariant.CHANNEL);
+
+    expect(messageEntries(channel)[0]?.exampleIds).toEqual(ids);
+    expect(ids.map((id) => store.exampleStore[id]?.value)).toEqual([{ id: 'r-1' }, { id: 'r-2' }]);
+  });
+
+  it('offers the examples list of a payload schema that the message references', async () => {
+    const { items, store } = await build(
+      {
+        rides: {
+          address: 'rides',
+          messages: { rideRequested: { payload: { $ref: '#/components/schemas/Ride' } } },
+        },
+      },
+      {
+        components: {
+          schemas: { Ride: { ...RIDE_PAYLOAD, examples: [{ id: 'r-1' }, { id: 'r-2' }] } },
+        },
+      },
+    );
+
+    const [channel] = filterByItemVariant(items, itemVariant.CHANNEL);
+    const ids = messageEntries(channel)[0]?.exampleIds ?? [];
+
+    expect(ids.map((id) => store.exampleStore[id]?.value)).toEqual([{ id: 'r-1' }, { id: 'r-2' }]);
+  });
+
+  it('keeps the examples of the message over the examples list of its payload schema', async () => {
+    const { items } = await build({
+      rides: {
+        address: 'rides',
+        messages: {
+          rideRequested: {
+            payload: { ...RIDE_PAYLOAD, examples: [{ id: 'r-1' }, { id: 'r-2' }] },
+            examples: [{ name: 'own', payload: { id: 'own' } }],
+          },
+        },
+      },
+    });
+
+    const [channel] = filterByItemVariant(items, itemVariant.CHANNEL);
+
+    expect(messageEntries(channel)[0]?.exampleIds).toEqual([
+      'channels/rides/messages/rideRequested/examples/0',
+    ]);
+  });
+
   it('references the component examples with a payload or headers from every channel that $refs the message, named by summary or name', async () => {
     const ref = { $ref: '#/components/messages/RideRequested' };
     const { items, store } = await build(

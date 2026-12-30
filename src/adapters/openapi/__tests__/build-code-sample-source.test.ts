@@ -112,6 +112,28 @@ describe('buildCodeSampleSource', () => {
       expect(source.parameters.query[0]?.example).toEqual({ status: 'open' });
     });
 
+    it('links a parameter to the component example whose serialized text it reads', () => {
+      const storeCtx = createOpenApiStoreContext({
+        ...spec,
+        components: { examples: { Ids: { serializedValue: 'ids=1&ids=2' } } },
+      });
+      const operationInfo = makeOperation({
+        parameters: [
+          {
+            name: 'ids',
+            in: 'query',
+            schema: { type: 'array' },
+            examples: { some: { $ref: '#/components/examples/Ids' } },
+          },
+        ],
+      });
+
+      const [entry] = buildCodeSampleSource(operationInfo, storeCtx).parameters.query;
+
+      expect(entry.example).toEqual(['1', '2']);
+      expect(storeCtx.componentExampleOf.get(entry)).toBe('components/examples/Ids');
+    });
+
     it('prefers the media type example of a content parameter over its schema example', () => {
       const storeCtx = createOpenApiStoreContext(spec);
       const operationInfo = makeOperation({

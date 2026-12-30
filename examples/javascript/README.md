@@ -24,7 +24,7 @@ That opens http://localhost:8080. Any static server works (nginx, S3, GitHub Pag
 ```
 
 The tag renders as soon as the module loads. Redoc works out whether the document is OpenAPI,
-AsyncAPI or GraphQL from the document itself.
+AsyncAPI, GraphQL or gRPC from the document itself.
 Any other attribute becomes an option too — `router="history"`, for instance. To decide yourself
 when and where Redoc renders, import `init` from the same module instead:
 `init(specUrl, options, element)`.

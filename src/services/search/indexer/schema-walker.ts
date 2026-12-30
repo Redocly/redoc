@@ -9,6 +9,12 @@ import type { AccessFilter } from '../../../utils/access-filter.js';
 
 import { schemaKind } from '../../../types/common.js';
 import { appendArraySuffix, appendVariantSuffix } from '../../../utils/deep-link.js';
+import {
+  afterVariantPick,
+  MAX_EXPANDED_VARIANT_OPTIONS,
+  nextVariantGroupKind,
+} from '../../../utils/variant-groups.js';
+import type { VariantGroupKind, VariantGroupQueue } from '../../../utils/variant-groups.js';
 import { buildAsyncMessageDeepLink, buildFieldDeepLink } from './deep-links.js';
 import { truncateIndexedExample } from './param.js';
 import { asyncSubsectionOf, responseCodeOf } from './places.js';
@@ -67,6 +73,18 @@ export type SchemaFieldUse = {
 
 type SchemaWalkFrame = {
   linkPath: string[];
+  innerMarkers?: string;
+  /** The groups waiting when the walk entered an option of the first group of `kind`. */
+  pick?: {
+    queue: VariantGroups;
+    kind: VariantGroupKind;
+    openRefs: ReadonlySet<string>;
+    /** The schemas the option is inside: `openRefs` and the `$ref`s that brought its group. */
+    optionRefs: ReadonlySet<string>;
+    /** The option refers to a schema the walk is inside, so no group follows it. */
+    circular: boolean;
+  };
+  expansionsLeft?: number;
   depth: number;
   inDiscriminatorVariant?: boolean;
   discriminatorPropertyName?: string;
@@ -90,6 +108,8 @@ type GroupWalkContext = GroupFilter & {
   rowIds: Map<string, number>;
   visited: Set<string>;
   entries: string[];
+  /** The `$ref` of the schema the group's walk starts from, when known. */
+  ref?: string;
 };
 
 export type SchemaFieldsArgs = {
@@ -103,6 +123,30 @@ export type SchemaFieldsArgs = {
   accessFilter?: AccessFilter;
   linkType?: string;
 };
+
+type MergedPart = {
+  schema: SchemaNode;
+  /** The `$ref`s the part is inside. */
+  openRefs: ReadonlySet<string>;
+  /** The group walk entered the part before, so its options are walked already. */
+  repeated: boolean;
+};
+
+type VariantGroup = { variants: SchemaNode[]; openRefs: ReadonlySet<string>; repeated: boolean };
+
+type VariantGroups = VariantGroupQueue<VariantGroup>;
+
+const NO_REFS: ReadonlySet<string> = new Set();
+
+function variantGroupsOf(parts: MergedPart[]): VariantGroups {
+  const groups = (key: VariantGroupKind): VariantGroup[] =>
+    parts.flatMap(({ schema, openRefs, repeated }) => {
+      const variants = schema[key];
+      if ((schema.discriminator ?? schema['x-discriminator'])?.propertyName) return [];
+      return Array.isArray(variants) ? [{ variants, openRefs, repeated }] : [];
+    });
+  return { anyOf: groups('anyOf'), oneOf: groups('oneOf') };
+}
 
 /**
  * Walks raw JSON schemas from the schema store into shared field groups: each schema's fields
@@ -120,9 +164,11 @@ export class SchemaWalker {
     inheritingSchema?: SchemaNode;
     root: boolean;
     filter: GroupFilter;
+    ref?: string;
   }[] = [];
   #nodeIds = new WeakMap<object, number>();
   #nextNodeId = 0;
+  readonly #mergedParts = new WeakMap<SchemaNode, MergedPart[]>();
 
   constructor(deps: {
     schemaStore?: Record<string, SchemaEntry>;
@@ -146,10 +192,13 @@ export class SchemaWalker {
     const entry = this.#schemaStore?.[schemaId];
     if (!entry || entry.kind !== schemaKind.JSON_SCHEMA) return undefined;
     if (hasRbacScope(entry)) return undefined;
-    return this.extractSchemaNodeFields(entry.data, args, scope);
+    return this.extractSchemaNodeFields(entry.data, args, scope, `#/${schemaId}`);
   }
 
-  /** Walks a schema that is not in the store (MCP input/output schemas, prompt arguments). */
+  /**
+   * Walks a schema that is not in the store (MCP input/output schemas, prompt arguments). `ref` is
+   * the `$ref` of `schema` when it has one.
+   */
   extractSchemaNodeFields(
     schema: SchemaNode,
     {
@@ -162,11 +211,15 @@ export class SchemaWalker {
       linkType,
     }: Omit<SchemaFieldsArgs, 'schemaId'>,
     scope: WalkScope = {},
+    ref?: string,
   ): Omit<SchemaFieldUse, 'at'> {
-    const group = this.#groupOf(schema, undefined, true, {
-      accessFilter,
-      pathOnly: !!scope.pathOnly,
-    });
+    const group = this.#groupOf(
+      schema,
+      undefined,
+      true,
+      { accessFilter, pathOnly: !!scope.pathOnly },
+      ref,
+    );
     this.#buildPending();
     const asyncSubsection = asyncSubsectionOf(place);
     const contentType = hasMultipleMediaTypes ? mediaType : undefined;
@@ -195,20 +248,13 @@ export class SchemaWalker {
   }
 
   resolveEffectiveSchema(schema: SchemaNode): SchemaNode {
-    if (schema.allOf) {
-      const merged = this.#mergeAllOf(schema.allOf);
-      if (schema.description) merged.description = schema.description;
-      return merged;
-    }
-    if (schema.$ref) {
-      const resolved = this.#resolveRef(schema.$ref);
-      if (resolved) {
-        const merged = { ...resolved };
-        if (schema.description) merged.description = schema.description;
-        return merged;
-      }
-    }
-    return schema;
+    const resolved = schema.$ref && !schema.allOf ? this.#resolveRef(schema.$ref) : undefined;
+    const merged = schema.allOf ? this.#mergeAllOf(schema.allOf) : resolved && { ...resolved };
+    if (!merged) return schema;
+    if (schema.description) merged.description = schema.description;
+    if (schema.readOnly) merged.readOnly = true;
+    if (schema.writeOnly) merged.writeOnly = true;
+    return merged;
   }
 
   /**
@@ -221,6 +267,7 @@ export class SchemaWalker {
     inheritingSchema: SchemaNode | undefined,
     root: boolean,
     filter: GroupFilter,
+    ref?: string,
   ): number {
     const { accessFilter, pathOnly } = filter;
     const key = [
@@ -236,7 +283,7 @@ export class SchemaWalker {
       id = this.#groups.length;
       this.#groups.push({ rows: [], entries: [] });
       this.#groupIds.set(key, id);
-      this.#pending.push({ id, schema, inheritingSchema, root, filter });
+      this.#pending.push({ id, schema, inheritingSchema, root, filter, ref });
     }
     return id;
   }
@@ -249,6 +296,7 @@ export class SchemaWalker {
         rowIds: new Map(),
         visited: new Set(),
         entries: [],
+        ref: next.ref,
       };
       this.#walkSchemaNode(
         next.root ? next.schema : this.resolveEffectiveSchema(next.schema),
@@ -351,12 +399,33 @@ export class SchemaWalker {
 
     if (schema.allOf) {
       const propertyEntries: Record<string, number> = {};
-      walk(this.#mergeAllOf(schema.allOf, { ctx, propertyEntries }), {
+      const openRefs = frame.pick?.optionRefs ?? this.#openRefsOf(frame, ctx);
+      walk(this.#mergeAllOf(schema.allOf, openRefs, { ctx, propertyEntries }), {
         ...frame,
         inheritingSchema: this.#inheritingSchemaOf(schema),
         propertyEntries,
       });
       return;
+    }
+
+    let groups = this.#groupsOf(schema, frame.pick?.optionRefs ?? this.#openRefsOf(frame, ctx));
+    if (frame.pick?.circular) {
+      const { pick: _pick, ...rest } = frame;
+      frame = rest;
+      groups = { anyOf: [], oneOf: [] };
+    } else if (frame.pick) {
+      const { pick, ...rest } = frame;
+      const queue = afterVariantPick(pick.queue, pick.kind, groups);
+      if (nextVariantGroupKind(groups)) {
+        this.#walkVariantGroups(schema, queue, walk, rest, ctx, groups, pick.openRefs);
+        return;
+      }
+      const budget = { left: rest.expansionsLeft ?? MAX_EXPANDED_VARIANT_OPTIONS };
+      frame = {
+        ...rest,
+        innerMarkers:
+          this.#defaultMarkersOf(queue, budget, pick.openRefs) + (rest.innerMarkers ?? ''),
+      };
     }
 
     const declaresVariants = Array.isArray(schema.oneOf ?? schema.anyOf);
@@ -368,9 +437,8 @@ export class SchemaWalker {
       return;
     }
 
-    const variants = schema.oneOf ?? schema.anyOf;
-    if (variants) {
-      this.#walkVariants(schema, variants, walk, frame, ctx);
+    if (nextVariantGroupKind(groups)) {
+      this.#walkVariantGroups(schema, groups, walk, frame, ctx);
       return;
     }
 
@@ -391,6 +459,20 @@ export class SchemaWalker {
     if (ctx.visited.has(ref)) return undefined;
     ctx.visited.add(ref);
     return ctx.entries.push(ref) - 1;
+  }
+
+  /** The `$ref`s of the schemas the walk is inside. */
+  #openRefsOf(frame: SchemaWalkFrame, ctx: GroupWalkContext): ReadonlySet<string> {
+    return new Set([
+      ...(ctx.ref ? [ctx.ref] : []),
+      ...(frame.via ?? []).map((entry) => ctx.entries[entry]),
+    ]);
+  }
+
+  #groupsOf(schema: SchemaNode, openRefs: ReadonlySet<string> = NO_REFS): VariantGroups {
+    return variantGroupsOf(
+      this.#mergedParts.get(schema) ?? [{ schema, openRefs, repeated: false }],
+    );
   }
 
   /** The frame for a schema entered through entry `entry` (when given). */
@@ -414,25 +496,60 @@ export class SchemaWalker {
   }
 
   /**
-   * Spread-merges `allOf` parts. With `walk`, a `$ref` part the group walk entered already is
-   * skipped, and `propertyEntries` gets the entry of the part each property came from.
+   * Spread-merges `allOf` parts. With `walk`, a `$ref` part the group walk entered already brings
+   * only its variant groups, and `propertyEntries` gets the entry of the part each property came
+   * from. A `$ref` part in `openRefs` is circular: the panel shows no variant group of it.
    */
   #mergeAllOf(
     subschemas: SchemaNode[],
+    openRefs: ReadonlySet<string> = NO_REFS,
     walk?: { ctx: GroupWalkContext; propertyEntries: Record<string, number> },
+    depth = 0,
+    seen = new Set<string>(),
   ): SchemaNode {
     const merged: SchemaNode = {};
+    const parts: MergedPart[] = [];
     for (const sub of subschemas) {
       let resolved: SchemaNode | undefined = sub;
       let entry: number | undefined;
+      let partRefs = openRefs;
+      let repeated = false;
+      const circular = !!sub.$ref && openRefs.has(sub.$ref);
       if (sub.$ref) {
+        if (seen.has(sub.$ref)) continue;
+        seen.add(sub.$ref);
         if (walk) {
           entry = this.#enter(sub.$ref, walk.ctx);
-          if (entry === undefined) continue;
+          repeated = entry === undefined;
         }
+        partRefs = new Set([...openRefs, sub.$ref]);
         resolved = this.#resolveRef(sub.$ref);
       }
-      if (!resolved) continue;
+      if (!resolved || (repeated && circular)) continue;
+      const own: MergedPart = { schema: resolved, openRefs: partRefs, repeated };
+      const ownParts = [own];
+      if (resolved.allOf && depth < MAX_SCHEMA_DEPTH) {
+        const { allOf, ...rest } = resolved;
+        const inner = this.#mergeAllOf(
+          allOf,
+          partRefs,
+          repeated ? undefined : walk,
+          depth + 1,
+          seen,
+        );
+        own.schema = rest;
+        const innerParts = this.#mergedParts.get(inner) ?? [];
+        for (const part of innerParts) part.repeated ||= repeated;
+        ownParts.unshift(...innerParts);
+        resolved = {
+          ...inner,
+          ...rest,
+          properties: { ...inner.properties, ...rest.properties },
+          required: [...(inner.required ?? []), ...(rest.required ?? [])],
+        };
+      }
+      if (!circular) parts.push(...ownParts);
+      if (repeated) continue;
       if (walk) {
         for (const name of Object.keys(resolved.properties ?? {})) {
           if (entry === undefined) delete walk.propertyEntries[name];
@@ -450,37 +567,142 @@ export class SchemaWalker {
       }
     }
     delete merged.allOf;
+    this.#mergedParts.set(merged, parts);
     return merged;
   }
 
-  #walkVariants(
-    schema: SchemaNode,
-    variants: SchemaNode[],
+  /**
+   * The marker that follows `&oneof=N` for a picked option, the variant groups the option brings,
+   * and the `$ref`s it goes through. An option that refers to a schema in `openRefs` is circular:
+   * the panel shows no group after it.
+   */
+  #pickOption(
+    option: SchemaNode | undefined,
+    budget: { left: number },
+    openRefs: ReadonlySet<string>,
+    groupRefs: ReadonlySet<string>,
+  ): { marker: string; groups: VariantGroups; refs: string[]; circular?: boolean } {
+    const refs: string[] = [];
+    const none = { marker: '', groups: { anyOf: [], oneOf: [] }, refs };
+    let node = option;
+    while (node?.$ref) {
+      if (openRefs.has(node.$ref) || refs.includes(node.$ref)) return { ...none, circular: true };
+      refs.push(node.$ref);
+      node = this.#resolveRef(node.$ref);
+    }
+    if (!node || budget.left <= 0) return none;
+    budget.left--;
+    const optionRefs = new Set([...groupRefs, ...refs]);
+    const merged = node.allOf ? this.#mergeAllOf(node.allOf, optionRefs) : node;
+    if ((merged.discriminator ?? merged['x-discriminator'])?.propertyName) {
+      return { ...none, marker: '&d=0' };
+    }
+    return { ...none, groups: this.#groupsOf(merged, optionRefs) };
+  }
+
+  /**
+   * Each group in the order the reader picks it, with the markers of the default picks before it.
+   * After a circular first option, the path goes on through the first option that is not circular,
+   * as the panel shows the later groups inside it.
+   */
+  *#defaultPath(
+    queue: VariantGroups,
+    budget: { left: number },
+    openRefs: ReadonlySet<string>,
+  ): Generator<{
+    group: VariantGroup;
+    kind: VariantGroupKind;
+    pending: VariantGroups;
+    openRefs: ReadonlySet<string>;
+    markers: string;
+    after: string;
+    circular: boolean;
+  }> {
+    let pending = queue;
+    let open = openRefs;
+    let markers = '';
+    for (let kind = nextVariantGroupKind(pending); kind; kind = nextVariantGroupKind(pending)) {
+      const [group] = pending[kind];
+      let index = 0;
+      let pick = this.#pickOption(group.variants[0], budget, open, group.openRefs);
+      const circular = !!pick.circular;
+      yield {
+        group,
+        kind,
+        pending,
+        openRefs: open,
+        markers,
+        after: `${markers}&oneof=0${pick.marker}`,
+        circular,
+      };
+      while (pick.circular && ++index < group.variants.length) {
+        pick = this.#pickOption(group.variants[index], budget, open, group.openRefs);
+      }
+      if (pick.circular) return;
+      markers += `&oneof=${index}${pick.marker}`;
+      open = new Set([...open, ...pick.refs]);
+      pending = afterVariantPick(pending, kind, pick.groups);
+    }
+  }
+
+  #defaultMarkersOf(
+    queue: VariantGroups,
+    budget: { left: number },
+    openRefs: ReadonlySet<string>,
+  ): string {
+    let markers = '';
+    for (const step of this.#defaultPath(queue, budget, openRefs)) {
+      markers = step.after;
+      if (step.circular) break;
+    }
+    return markers;
+  }
+
+  /** Walks the options of each group of `queue`, or only of the groups in `own` when given. */
+  #walkVariantGroups(
+    { oneOf: _oneOf, anyOf: _anyOf, ...host }: SchemaNode,
+    queue: VariantGroups,
     walk: SchemaWalkFn,
     frame: SchemaWalkFrame,
     ctx: GroupWalkContext,
+    own?: VariantGroups,
+    openRefs: ReadonlySet<string> = this.#openRefsOf(frame, ctx),
   ): void {
-    if (schema.properties) {
-      walk(
-        { ...schema, oneOf: undefined, anyOf: undefined },
-        {
-          ...frame,
-          linkPath: appendVariantSuffix(frame.linkPath, '&oneof=0'),
-        },
-      );
+    const expansionsLeft = frame.expansionsLeft ?? MAX_EXPANDED_VARIANT_OPTIONS;
+    if (host.properties) {
+      const markers = this.#defaultMarkersOf(queue, { left: expansionsLeft }, openRefs);
+      walk(host, {
+        ...frame,
+        linkPath: appendVariantSuffix(frame.linkPath, markers),
+      });
     }
-    variants.forEach((variant, index) => {
-      const entry = variant.$ref ? this.#enter(variant.$ref, ctx) : undefined;
-      if (variant.$ref && entry === undefined) return;
-      const resolved = variant.$ref ? this.#resolveRef(variant.$ref) : variant;
-      if (resolved) {
-        walk(resolved, {
-          ...this.#under(frame, entry),
-          linkPath: appendVariantSuffix(frame.linkPath, `&oneof=${index}`),
-          depth: frame.depth + 1,
-        });
-      }
-    });
+    const budget = { left: expansionsLeft };
+    for (const step of this.#defaultPath(queue, budget, openRefs)) {
+      const { group, kind, pending, openRefs: open, markers } = step;
+      if (group.repeated || (own && !own[kind].includes(group))) continue;
+      group.variants.forEach((variant, index) => {
+        if (!variant) return;
+        const ref = variant.$ref ? [variant.$ref] : [];
+        const entry = variant.$ref ? this.#enter(variant.$ref, ctx) : undefined;
+        if (variant.$ref && entry === undefined) return;
+        const resolved = variant.$ref ? this.#resolveRef(variant.$ref) : variant;
+        if (resolved) {
+          walk(resolved, {
+            ...this.#under(frame, entry),
+            linkPath: appendVariantSuffix(frame.linkPath, `${markers}&oneof=${index}`),
+            pick: {
+              queue: pending,
+              kind,
+              openRefs: new Set([...open, ...ref]),
+              optionRefs: new Set([...group.openRefs, ...ref]),
+              circular: !!variant.$ref && open.has(variant.$ref),
+            },
+            expansionsLeft: budget.left,
+            depth: frame.depth + 1,
+          });
+        }
+      });
+    }
   }
 
   #walkConditional(schema: SchemaNode, walk: SchemaWalkFn, frame: SchemaWalkFrame): void {
@@ -510,7 +732,7 @@ export class SchemaWalker {
       if (!resolved) continue;
 
       const effective = this.resolveEffectiveSchema(resolved);
-      if (!this.#isIndexableProperty(resolved, effective, ctx)) continue;
+      if (!this.#isIndexableProperty([prop, resolved, effective], ctx)) continue;
       const isFreeFormMap = resolved.additionalProperties !== undefined && !resolved.properties;
 
       const isDiscriminatorRow = name === frame.discriminatorPropertyName;
@@ -546,7 +768,13 @@ export class SchemaWalker {
 
       if (prop.$ref && !storeTarget) row.ref = prop.$ref;
       if (!storeTarget && !isDiscriminatorRow && !isFreeFormMap && this.#mayHaveFields(effective)) {
-        row.child = this.#groupOf(resolved, this.#inheritingSchemaOf(resolved), false, ctx);
+        row.child = this.#groupOf(
+          resolved,
+          this.#inheritingSchemaOf(resolved),
+          false,
+          ctx,
+          prop.$ref,
+        );
         const gate = this.#gateOf(resolved);
         if (gate.length) row.gate = gate;
       }
@@ -587,13 +815,13 @@ export class SchemaWalker {
     return prop.$ref ? this.#resolveRef(prop.$ref) : prop;
   }
 
-  #isIndexableProperty(resolved: SchemaNode, effective: SchemaNode, filter: GroupFilter): boolean {
-    if (hasRbacScope(resolved) || hasRbacScope(effective)) return false;
+  /** `nodes` are the property as declared and as resolved: the panel applies the flags of each. */
+  #isIndexableProperty(nodes: SchemaNode[], { accessFilter, pathOnly }: GroupFilter): boolean {
+    if (nodes.some((node) => hasRbacScope(node))) return false;
     // Schema pages render both readOnly and writeOnly fields.
-    const respectsDirection = !filter.pathOnly;
-    if (respectsDirection && effective.readOnly && filter.accessFilter.skipReadOnly) return false;
-    if (respectsDirection && effective.writeOnly && filter.accessFilter.skipWriteOnly) return false;
-    return true;
+    if (pathOnly) return true;
+    if (accessFilter.skipReadOnly && nodes.some((node) => node.readOnly)) return false;
+    return !(accessFilter.skipWriteOnly && nodes.some((node) => node.writeOnly));
   }
 
   #resolveFieldLinkPath(
@@ -606,7 +834,9 @@ export class SchemaWalker {
       ? outer.linkPath
       : isDiscriminatorRow && frame.discriminatorLinkPath
         ? frame.discriminatorLinkPath
-        : frame.linkPath;
+        : frame.innerMarkers
+          ? appendVariantSuffix(frame.linkPath, frame.innerMarkers)
+          : frame.linkPath;
     return [...parentLinkPath, name];
   }
 

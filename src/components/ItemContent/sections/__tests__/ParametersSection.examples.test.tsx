@@ -57,4 +57,17 @@ describe('ParametersSection named examples', () => {
     expect(withoutMap).toContain('LIST-VALUE');
     expect(withEmptyMap).toBe(withoutMap);
   });
+
+  it('writes each named example in the style of the parameter', () => {
+    const { container } = renderParameter({
+      style: 'deepObject',
+      examples: {
+        rock: { value: { category: { genre: 'rock' } } },
+        jazz: { value: { category: { genre: 'jazz' } } },
+      },
+    });
+
+    expect(container.textContent).toContain('trace[category][genre]=rock');
+    expect(container.textContent).toContain('trace[category][genre]=jazz');
+  });
 });

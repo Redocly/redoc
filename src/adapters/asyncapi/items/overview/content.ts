@@ -14,7 +14,7 @@ import { contentType, nodeTypes } from '../../../../types/common.js';
 import { buildDownloadPanelContent } from '../../panels/download.js';
 import { buildOverviewPanelContent } from '../../panels/overview.js';
 import { buildBrokersPanelContent } from '../../panels/brokers.js';
-import { withErrorHandling } from '../../../helpers.js';
+import { emptyContent, withErrorHandling } from '../../../helpers.js';
 import { asString } from '../../../../utils/string.js';
 
 function _buildOverviewContent({
@@ -28,6 +28,8 @@ function _buildOverviewContent({
   protocol: string | null;
   sectionChildren: ContentNode[];
 }): ApiItemContent {
+  if (options.hideInfoSection) return emptyContent(contentType.OVERVIEW);
+
   const info = document.info;
   const ast = extractContentUntilFirstHeading(info?.description, options);
 

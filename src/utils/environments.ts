@@ -1,6 +1,3 @@
-import type { Node } from '@redocly/markdoc';
-import type { OpenAPIServer } from '../types/openapi.js';
-
 export type EnvironmentData = Record<string, Record<string, string>>;
 
 export function mergeEnvData(env1: EnvironmentData, env2?: EnvironmentData): EnvironmentData {
@@ -10,12 +7,6 @@ export function mergeEnvData(env1: EnvironmentData, env2?: EnvironmentData): Env
     acc[key] = { ...env1[key], ...env2[key] };
     return acc;
   }, {});
-}
-
-export function getServerEnvName(
-  server: Pick<OpenAPIServer, 'name' | 'description' | 'url'>,
-): string | Node[] | Node {
-  return server.name || server.description || server.url;
 }
 
 export const IS_BROWSER = typeof window !== 'undefined' && 'HTMLElement' in window;

@@ -584,6 +584,27 @@ describe('EntryPage', () => {
     });
   });
 
+  it('with hideInfoSection, shows the first entry as the active route at the base path, also before hydration', () => {
+    useIsHydratedMock.mockReturnValue(false);
+    const root = makeRoute('/', { content: { contentType: contentType.OVERVIEW, children: [] } });
+    const routeIndex = [
+      root,
+      asGroup(makeRoute('/pets'), [makeRoute('/pets/get-pets')]),
+      makeRoute('/stores'),
+    ];
+    renderEntry(routeIndex, '/', '/', { hideInfoSection: true });
+
+    expect(screen.queryByTestId('not-found-page')).not.toBeInTheDocument();
+    const slugs = lazySectionsBySlug();
+    expect(Object.keys(slugs)).toEqual(['/pets', '/pets/get-pets', '/stores']);
+    expect(slugs['/pets'].getAttribute('data-eager')).toBe('true');
+    expect(slugs['/pets/get-pets'].getAttribute('data-eager')).toBe('true');
+    expect(slugs['/stores'].getAttribute('data-eager')).toBe('false');
+    expect(useApiDocsScrollSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ activeRoute: expect.objectContaining({ path: '/pets' }) }),
+    );
+  });
+
   it('renders the 404 page when the URL does not match any route', () => {
     const routeIndex = makeFlatRouteIndex([makeRoute('/pets')]);
     renderEntry(routeIndex, '/does-not-exist');

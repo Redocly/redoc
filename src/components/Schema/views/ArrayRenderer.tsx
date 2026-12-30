@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai';
 
 import type { ReactElement } from 'react';
 import type { OneOfChangeParams, PropertyType } from '../../../types/schema.js';
+import type { BodyEncoding } from './FieldEncoding.js';
 
 import {
   ArrayWrapper,
@@ -31,6 +32,7 @@ type ArrayRendererProps = {
   skipReadOnly?: boolean;
   skipWriteOnly?: boolean;
   onOneOfChange?: (params: OneOfChangeParams) => void;
+  bodyEncoding?: BodyEncoding;
 };
 
 export function ArrayRenderer({
@@ -40,6 +42,7 @@ export function ArrayRenderer({
   skipReadOnly,
   skipWriteOnly,
   onOneOfChange,
+  bodyEncoding,
 }: ArrayRendererProps): ReactElement {
   const { schemasExpansionLevel, showExtensions } = useAtomValue(globalOptionsAtom);
   const items = property.items;
@@ -149,6 +152,7 @@ export function ArrayRenderer({
             skipReadOnly={skipReadOnly}
             skipWriteOnly={skipWriteOnly}
             onOneOfChange={onOneOfChange}
+            bodyEncoding={bodyEncoding}
           />
         ))}
       </PropertyList>

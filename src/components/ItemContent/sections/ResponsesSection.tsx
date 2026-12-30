@@ -7,6 +7,7 @@ import type { ItemContentNode } from '../../../types/content.js';
 import type { DeepLinkSectionValue } from '../../../hooks/useDeepLinkSection.js';
 
 import { SchemaView } from '../../Schema/SchemaView.js';
+import { bodyEncodingOf } from '../../Schema/views/FieldEncoding.js';
 import { Markdown } from '../../common/Markdown.js';
 import { DeepLinkAnchor, deepLinkHoverReveal } from '../../common/DeepLinkAnchor.js';
 import { getDeepLinkId } from '../../../utils/deep-link.js';
@@ -48,8 +49,12 @@ export function ResponsesSection({ node }: { node: ItemContentNode }): ReactElem
 
   const bodyDeepLink = useResponseSectionDeepLink(activeCode, 'body');
   const headersDeepLink = useResponseSectionDeepLink(activeCode, 'headers');
-  const { mediaTypeContent, summary, description, headers, headerSchemaId } =
+  const { mediaTypeContent, summary, description, headers, headerSchemaId, headerEncoding } =
     responses?.find((r) => r.code === activeCode) ?? responses?.[0] ?? {};
+  const headerBodyEncoding = useMemo(
+    () => headerEncoding && { encoding: headerEncoding },
+    [headerEncoding],
+  );
 
   const { skipReadOnly, skipWriteOnly } = accessFilterOf(node);
 
@@ -60,7 +65,8 @@ export function ResponsesSection({ node }: { node: ItemContentNode }): ReactElem
   const currentMediaType =
     activeMediaType && mediaTypes.includes(activeMediaType) ? activeMediaType : mediaTypes[0];
 
-  const activeSchemaId = mediaTypeContent?.[currentMediaType]?.schemaId;
+  const activeBody = mediaTypeContent?.[currentMediaType];
+  const activeSchemaId = activeBody?.schemaId;
 
   const callbackScope = useCallbackScope();
   const sectionData = useMemo<DeepLinkSectionValue>(
@@ -104,7 +110,12 @@ export function ResponsesSection({ node }: { node: ItemContentNode }): ReactElem
                 <BodyLabel>{translate('header', 'Headers')}</BodyLabel>
               </BodyHeading>
               {headerSchemaId ? (
-                <SchemaView schemaId={headerSchemaId} expandByDefault level={1} />
+                <SchemaView
+                  schemaId={headerSchemaId}
+                  expandByDefault
+                  level={1}
+                  bodyEncoding={headerBodyEncoding}
+                />
               ) : (
                 <SchemaView schema={headers} expandByDefault level={1} />
               )}
@@ -126,6 +137,7 @@ export function ResponsesSection({ node }: { node: ItemContentNode }): ReactElem
               level={1}
               skipReadOnly={skipReadOnly}
               skipWriteOnly={skipWriteOnly}
+              bodyEncoding={bodyEncodingOf(activeBody)}
             />
           )}
         </DeepLinkSectionContext.Provider>

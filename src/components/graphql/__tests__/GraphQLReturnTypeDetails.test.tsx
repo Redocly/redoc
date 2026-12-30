@@ -87,6 +87,17 @@ describe('GraphQLReturnTypeDetails', () => {
     );
   });
 
+  it('keeps a space between the type and the deprecated label', () => {
+    mocks.useAtomValue.mockReturnValue({});
+
+    render(<GraphQLReturnTypeDetails typeRef={typeRef('String')} deprecated />);
+
+    expect(screen.getByTestId('deprecated')).toHaveStyleRule(
+      'margin-left',
+      'var(--spacing-xxs, 4px)',
+    );
+  });
+
   it('renders plain text without a link when the type has no slug (hidden built-in scalar)', () => {
     mocks.useAtomValue.mockImplementation((atom: unknown) => {
       if (atom === mocks.graphqlTypeSlugMapAtom) return {};

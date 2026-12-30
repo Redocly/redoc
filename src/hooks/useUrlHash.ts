@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { subscribeUrlHash } from '../utils/url-channel.js';
+import { isUrlSilentlyReplaced, subscribeUrlHash } from '../utils/url-channel.js';
 import { deepLinkHash } from '../utils/deepLinkHash.js';
 
 type Options = {
@@ -20,6 +20,11 @@ function subscribeHashWithSilentReplaces(callback: () => void): () => void {
 }
 
 function getHashSnapshot(): string {
+  if (typeof window === 'undefined' || isUrlSilentlyReplaced()) return '';
+  return deepLinkHash(window.location.hash);
+}
+
+function getHashSnapshotWithSilentReplaces(): string {
   if (typeof window === 'undefined') return '';
   return deepLinkHash(window.location.hash);
 }
@@ -33,8 +38,9 @@ function subscribeNothing(): () => void {
 }
 
 /** Current URL hash. Under Redoc standalone's hash router (`#/route#deep-link`) only the
- *  trailing deep-link part, or `''` when the fragment holds a route alone. Ignores scroll-spy's
- *  silent hash clears (so hash-driven state survives) unless `trackSilentReplaces` is set. */
+ *  trailing deep-link part, or `''` when the fragment holds a route alone. `''` after
+ *  `replaceUrlSilently`, whose hash is no link the reader followed, unless `trackSilentReplaces`
+ *  is set. */
 export function useUrlHash(options?: Options): string {
   const enabled = options?.enabled ?? true;
   return useSyncExternalStore(
@@ -43,7 +49,11 @@ export function useUrlHash(options?: Options): string {
       : options?.trackSilentReplaces
         ? subscribeHashWithSilentReplaces
         : subscribeHash,
-    enabled ? getHashSnapshot : getHashServerSnapshot,
+    !enabled
+      ? getHashServerSnapshot
+      : options?.trackSilentReplaces
+        ? getHashSnapshotWithSilentReplaces
+        : getHashSnapshot,
     getHashServerSnapshot,
   );
 }

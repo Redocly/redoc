@@ -131,7 +131,17 @@ const Title = styled(Typography)`
 `;
 
 const Tabs = styled.div`
+  max-width: 100%;
+  overflow-x: auto;
   padding-bottom: var(--spacing-base);
+
+  [role='tablist'] {
+    max-width: none;
+  }
+
+  [role='tab'] {
+    flex-shrink: 0;
+  }
 `;
 
 const Body = styled.div<{ $afterTabs: boolean }>`

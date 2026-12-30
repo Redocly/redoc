@@ -67,11 +67,11 @@ export const NameWrapper = styled.span`
   white-space: pre-wrap;
 `;
 
-export const ParentPrefix = styled.span`
+export const ParentPrefix = styled.span.attrs({ translate: 'no' })`
   color: var(--text-color-description);
 `;
 
-export const PropertyName = styled.span<{ $deprecated?: boolean }>`
+export const PropertyName = styled.span.attrs({ translate: 'no' })<{ $deprecated?: boolean }>`
   font-family: var(--font-family-monospaced);
   font-weight: var(--font-weight-semibold);
   font-size: var(--schemas-property-name-font-size);
@@ -222,14 +222,14 @@ export const PatternValue = styled(FieldDetailValue)`
   border: none;
 `;
 
-export const DefaultValueTag = styled(TagBase)`
+export const DefaultValueTag = styled(TagBase).attrs({ translate: 'no' })`
   background-color: var(--schema-default-bg-color);
   color: var(--schema-default-text-color);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 `;
 
-export const ExampleValueTag = styled(TagBase)`
+export const ExampleValueTag = styled(TagBase).attrs({ translate: 'no' })`
   background-color: var(--schema-example-bg-color);
   color: var(--schema-example-text-color);
   white-space: pre-wrap;
@@ -280,7 +280,7 @@ export const EnumRow = styled.div`
   margin-top: var(--spacing-xxs);
 `;
 
-export const EnumValue = styled(TagBase)`
+export const EnumValue = styled(TagBase).attrs({ translate: 'no' })`
   background-color: var(--schema-enum-bg-color);
   color: var(--schema-enum-text-color);
   padding: 0 var(--spacing-unit);
@@ -399,6 +399,10 @@ export const PrimitiveOptionWrapper = styled(PrimitiveWrapper)`
     padding-bottom: 0;
     border-bottom: none;
   }
+`;
+
+export const OptionSwitcherWrapper = styled.div`
+  padding-top: calc(var(--schema-property-details-spacing) - var(--spacing-xxs));
 `;
 
 export const SwitcherWrapper = styled.div`

@@ -5,6 +5,7 @@ import type { ApiItem } from '../../../types/store.js';
 import { panelKind } from '../../../types/common.js';
 import { componentLabelsByProtocol } from '../utils/get-protocol-labels.js';
 import { relativeLink } from '../routes.js';
+import { rbacFrom } from '../../rbac.js';
 
 export function buildGroupItemsPanel({
   group,
@@ -38,15 +39,18 @@ export function buildGroupItemsPanel({
     title: panelTitle,
     items: visibleItems.map((item, index) => {
       const channelLabel = itemLabels[index]?.channel ?? fallbackLabels.channel;
-      return {
-        title: item.label ?? item.link,
-        summary: channelSummaries.get(item.link),
-        link: relativeLink(item.link, basePath),
-        prefix: {
-          name: channelLabel,
-          color: channelLabel.toLowerCase(),
+      return Object.assign(
+        {
+          title: item.label ?? item.link,
+          summary: channelSummaries.get(item.link),
+          link: relativeLink(item.link, basePath),
+          prefix: {
+            name: channelLabel,
+            color: channelLabel.toLowerCase(),
+          },
         },
-      };
+        rbacFrom(channelByLink.get(item.link)),
+      );
     }),
   };
 }

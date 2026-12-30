@@ -10,6 +10,7 @@ import {
   isRequiredInputField,
   isScalarType,
   isUnionType,
+  print,
 } from 'graphql';
 
 import type {
@@ -22,6 +23,7 @@ import type {
   GraphQLType,
 } from 'graphql';
 import type {
+  GraphqlAppliedDirective,
   GraphqlDescription,
   GraphqlDirectiveData,
   GraphqlEnumValueData,
@@ -71,6 +73,20 @@ function serializeRequiresScopes(target: DirectiveTarget): GraphqlRequiresScopes
   return directive ? { scopes: directive.scopes } : undefined;
 }
 
+const DIRECTIVES_WITH_OWN_FIELD: ReadonlySet<string> = new Set(['deprecated', 'requiresScopes']);
+
+export function serializeAppliedDirectives(
+  field: GraphQLField<unknown, unknown>,
+): GraphqlAppliedDirective[] | undefined {
+  const directives = (field.astNode?.directives ?? [])
+    .filter((directive) => !DIRECTIVES_WITH_OWN_FIELD.has(directive.name.value))
+    .map((directive) => ({
+      name: directive.name.value,
+      argsDisplay: (directive.arguments ?? []).map(print).join(', '),
+    }));
+  return directives.length > 0 ? directives : undefined;
+}
+
 export type GraphqlTypeSerializer = {
   serializeNamedType(type: GraphQLNamedType): GraphqlTypeData;
   serializeDirective(directive: GraphQLDirective): GraphqlDirectiveData;
@@ -85,7 +101,7 @@ export function createGraphqlTypeSerializer(
     name: arg.name,
     type: toTypeRef(arg.type),
     description: describe(arg.description),
-    deprecationReason: arg.deprecationReason ?? undefined,
+    deprecationReason: describe(arg.deprecationReason),
     defaultValue: arg.defaultValue,
     required: isRequiredArgument(arg) || undefined,
     requiresScopes: serializeRequiresScopes(arg),
@@ -95,16 +111,17 @@ export function createGraphqlTypeSerializer(
     name: field.name,
     type: toTypeRef(field.type),
     description: describe(field.description),
-    deprecationReason: field.deprecationReason ?? undefined,
+    deprecationReason: describe(field.deprecationReason),
     args: field.args.length > 0 ? field.args.map(serializeArgument) : undefined,
     requiresScopes: serializeRequiresScopes(field),
+    directives: serializeAppliedDirectives(field),
   });
 
   const serializeInputField = (field: GraphQLInputField): GraphqlStoreFieldData => ({
     name: field.name,
     type: toTypeRef(field.type),
     description: describe(field.description),
-    deprecationReason: field.deprecationReason ?? undefined,
+    deprecationReason: describe(field.deprecationReason),
     defaultValue: field.defaultValue,
     required: isRequiredInputField(field) || undefined,
     requiresScopes: serializeRequiresScopes(field),
@@ -113,7 +130,7 @@ export function createGraphqlTypeSerializer(
   const serializeEnumValue = (value: GraphQLEnumValue): GraphqlEnumValueData => ({
     name: value.name,
     description: describe(value.description),
-    deprecationReason: value.deprecationReason ?? undefined,
+    deprecationReason: describe(value.deprecationReason),
     requiresScopes: serializeRequiresScopes(value),
   });
 

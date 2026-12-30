@@ -26,7 +26,8 @@ export function ScopeTagWithTooltip({
   large = false,
 }: ScopeTagWithTooltipProps): ReactElement {
   const label = getVisibleScopeLabel(text, maxChars);
-  const resolvedTip = tip ?? (isScopeTruncated(text, maxChars) ? text : undefined);
+  const resolvedTip =
+    tip ?? (isScopeTruncated(text, maxChars) ? <span translate="no">{text}</span> : undefined);
 
   if (!resolvedTip) {
     return (
@@ -50,7 +51,7 @@ export function ScopeTagWithTooltip({
           <ScopeTag aria-hidden>
             <TruncatedText $large={large}>{label}</TruncatedText>
           </ScopeTag>
-          <SrOnly>{ariaLabel ?? text}</SrOnly>
+          <SrOnly translate={ariaLabel ? undefined : 'no'}>{ariaLabel ?? text}</SrOnly>
         </FocusableWrapper>
       </Tooltip>
     </InlineItem>

@@ -31,7 +31,7 @@ test.describe('Theme', () => {
   test('should apply styles to right panel headers', async ({ page }) => {
     await page.goto('/theme#tag/cafe');
 
-    await page.waitForSelector('.api-content', { state: 'visible' });
+    await page.locator('.api-content').first().waitFor({ state: 'visible' });
 
     await page.evaluate(() => {
       const styleEl = document.createElement('style');

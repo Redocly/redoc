@@ -36,4 +36,20 @@ test.describe('Security details modal', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(opener).toBeFocused();
   });
+
+  test('scrolls tabs that are wider than the dialog sideways', async ({ page }) => {
+    await goto(page, '/security-tabs/orders/listorders');
+    await page
+      .locator('[id="orders/listorders"]')
+      .getByRole('button', { name: 'View security details' })
+      .click();
+
+    const tabs = page.getByRole('dialog', { name: 'Security' }).getByRole('tab');
+    await expect(tabs.last()).not.toBeInViewport({ ratio: 1 });
+
+    await tabs.first().hover();
+    await page.mouse.wheel(1000, 0);
+
+    await expect(tabs.last()).toBeInViewport({ ratio: 1 });
+  });
 });

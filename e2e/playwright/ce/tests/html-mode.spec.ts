@@ -73,7 +73,9 @@ test.describe('navigation attribute', () => {
     await expect(button).toBeFocused();
   });
 
-  test('copy status is accessible while the actions menu is open', async ({ page }) => {
+  test('keyboard copy from the actions menu announces success and gives focus back to the toggle', async ({
+    page,
+  }) => {
     const apiDocs = new StandalonePage(page);
     await apiDocs.goto(optionsUrl({ navigation: '{"actions":{"items":["claude","copy"]}}' }));
     await page.evaluate(() => {
@@ -81,11 +83,13 @@ test.describe('navigation attribute', () => {
     });
 
     const actions = apiDocs.section('/').first().locator(PAGE_ACTIONS);
-    await actions.getByRole('button', { name: 'More actions' }).press('Enter');
+    const toggle = actions.getByRole('button', { name: 'More actions' });
+    await toggle.press('Enter');
     const copy = page.getByRole('menuitem', { name: /Copy for LLM/ });
     await copy.press('Enter');
     await expect(actions.getByRole('status')).toHaveText('Copied!');
-    await expect(copy).toBeFocused();
+    await expect(copy).toBeHidden();
+    await expect(toggle).toBeFocused();
   });
 
   test('a JSON value with hide removes the page actions', async ({ page }) => {

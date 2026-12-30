@@ -1,7 +1,7 @@
 import type { ProtocolVariant, AsyncApiDefinition, AsyncApiOperations } from '../../../types/asyncapi.js';
 
-import { JsonPointer } from '../../openapi/utils/JsonPointer.js';
 import { isRecord } from '../../../utils/is-record.js';
+import { localRefPath } from '../../../utils/refPointer.js';
 import { reportError } from '../../../telemetry/reportError.js';
 import { resolveInDoc } from '../utils/resolveInDoc.js';
 
@@ -86,7 +86,7 @@ export function mapChannelToOperations(
     let channelId: string | undefined;
 
     if (typeof channel.$ref === 'string') {
-      channelId = JsonPointer.baseName(channel.$ref);
+      channelId = localRefPath(channel.$ref)?.at(-1);
     } else if (typeof channel.address === 'string') {
       channelId = addressToChannelId[channel.address];
     }

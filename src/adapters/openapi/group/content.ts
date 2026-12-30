@@ -16,12 +16,8 @@ import { contentType, nodeTypes, panelKind } from '../../../types/common.js';
 import { normalizePath, toRelativePath } from '../../../utils/url.js';
 import { parseMarkdown } from '../../utils/parseMarkdown.js';
 import { extractDescriptionSegments } from '../../utils/markdoc.js';
-import {
-  getOperationColor,
-  getOperationData,
-  getOperationSummary,
-  getUniqueOperationSlugs,
-} from '../utils/operation.js';
+import { getOperationColor, getOperationData, getOperationSummary } from '../utils/operation.js';
+import { getUniqueOperationSlugs } from '../utils/operation-slug.js';
 import { operationRbacScope, rbacProp } from '../../rbac.js';
 import { withErrorHandling } from '../../helpers.js';
 

@@ -100,6 +100,19 @@ describe('withStoreProvider server environment seeding', () => {
     expect(env.server).toBe('https://rest.test.example.com');
   });
 
+  it('starts on the first of two servers with the same description', () => {
+    const store = renderDocs(
+      makeStore([
+        { url: 'https://eu.example.com', description: 'Production' },
+        { url: 'https://us.example.com', description: 'Production' },
+      ]),
+    );
+
+    const [env, envName] = store.get(environmentAtom);
+    expect(envName).toBe('Production');
+    expect(env.server).toBe('https://eu.example.com');
+  });
+
   it('keeps the environment values the reader edited when the docs build a new store', () => {
     const apiStore = makeStore(SERVERS);
     const { rerender } = render(

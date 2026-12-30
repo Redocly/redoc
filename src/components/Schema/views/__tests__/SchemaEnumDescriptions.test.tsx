@@ -90,6 +90,13 @@ describe('SchemaEnumDescriptions', () => {
     expect(descriptions[2]).toHaveAttribute('data-kind', 'object');
   });
 
+  it('marks the enum values translate="no", and not their descriptions', () => {
+    render(<SchemaEnumDescriptions values={{ draft: 'Draft cancellation.' }} />);
+
+    expect(screen.getByText('draft')).toHaveAttribute('translate', 'no');
+    expect(screen.getByText('Draft cancellation.').closest('[translate]')).toBeNull();
+  });
+
   it('uses singular "Value" header when only one entry is present', () => {
     render(<SchemaEnumDescriptions values={{ only: 'Only value.' }} />);
     expect(screen.getByRole('columnheader', { name: 'Value' })).toBeInTheDocument();

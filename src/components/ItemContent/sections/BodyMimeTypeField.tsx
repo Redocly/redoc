@@ -108,7 +108,7 @@ const BodyTitle = styled.div`
   }
 `;
 
-const Label = styled.span`
+const Label = styled.span.attrs({ translate: 'no' })`
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -138,7 +138,7 @@ const RequiredLabel = styled.span`
   font-weight: var(--font-weight-regular);
 `;
 
-const BodyMediaType = styled.span`
+const BodyMediaType = styled.span.attrs({ translate: 'no' })`
   margin-right: var(--spacing-unit);
   cursor: default;
   background: none;

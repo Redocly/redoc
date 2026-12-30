@@ -1,5 +1,5 @@
 ---
-'redoc': patch
+"redoc": patch
 ---
 
-Fixed generated GraphQL query samples that passed undeclared variables to the arguments of `node`, `nodes` and `edges` fields directly below the operation.
+Fixed GraphQL query samples that used undeclared variables.

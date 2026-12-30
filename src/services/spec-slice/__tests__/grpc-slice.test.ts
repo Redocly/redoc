@@ -507,6 +507,38 @@ message Order {
     );
     await expectSameDeclarations(slice, definition);
   });
+
+  it('prints the visibility keywords of messages and enums', async () => {
+    const definition = await parseFiles(
+      {
+        'orders.proto': `edition = "2024";
+package orders.v1;
+
+export message Order {
+  Status status = 1;
+  Note note = 2;
+  export enum Status {
+    STATUS_UNKNOWN = 0;
+  }
+  local message Note {
+    string text = 1;
+  }
+}
+`,
+      },
+      'orders.proto',
+    );
+
+    const slice = await buildSpecSlice('grpc', definition, {
+      kind: 'grpc-type',
+      name: 'orders.v1.Order',
+    });
+
+    expect(slice).toContain('\nexport message Order {');
+    expect(slice).toContain('\n  export enum Status {');
+    expect(slice).toContain('\n  local message Note {');
+    await expectSameDeclarations(slice, definition);
+  });
 });
 
 /** The slice of a single-file API parsed again: it rejects text that is not valid `.proto`. */

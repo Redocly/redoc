@@ -30,44 +30,64 @@ function findExamplesMap(root: unknown, key: string): ExamplesMap | undefined {
   return undefined;
 }
 
-describe('parameter example descriptions', () => {
+function buildContent(parameter: Record<string, unknown>): unknown {
+  const operationInfo = {
+    pointer: '/paths/~1test/get',
+    pathName: '/test',
+    httpVerb: 'get',
+    tags: ['Test'],
+    parameters: [{ name: 'mode', in: 'query', schema: {}, ...parameter }],
+    responses: { '200': { description: 'OK' } },
+  } as unknown as OperationInfo;
+  const context: BuildContext = {
+    storeCtx: createOpenApiStoreContext(document),
+    document,
+    options: { markdownParser: markdocParser } as ApiDocsOptions,
+    basePath: '/',
+    downloadUrls: [],
+    languages: [],
+    tagsMap: new Map(),
+    collectedTagOrder: [],
+    schemaNamesByTag: new Map(),
+    badgeTags: [],
+  };
+
+  return openApiContext.run(context, () => buildItemContent(operationInfo, '/test/op'));
+}
+
+describe('named parameter examples', () => {
   it('keeps a parsed (AST) example description, not only a string one', () => {
     const ast = markdocParser('Use `manual-review` first.');
-    const operationInfo = {
-      pointer: '/paths/~1test/get',
-      pathName: '/test',
-      httpVerb: 'get',
-      tags: ['Test'],
-      parameters: [
-        {
-          name: 'mode',
-          in: 'query',
-          schema: { type: 'string' },
-          examples: {
-            parsed: { description: ast, value: 'a' },
-            plain: { description: 'Plain text', value: 'b' },
-          },
-        },
-      ],
-      responses: { '200': { description: 'OK' } },
-    } as unknown as OperationInfo;
-    const context: BuildContext = {
-      storeCtx: createOpenApiStoreContext(document),
-      document,
-      options: { markdownParser: markdocParser } as ApiDocsOptions,
-      basePath: '/',
-      downloadUrls: [],
-      languages: [],
-      tagsMap: new Map(),
-      collectedTagOrder: [],
-      schemaNamesByTag: new Map(),
-      badgeTags: [],
-    };
-
-    const content = openApiContext.run(context, () => buildItemContent(operationInfo, '/test/op'));
+    const content = buildContent({
+      examples: {
+        parsed: { description: ast, value: 'a' },
+        plain: { description: 'Plain text', value: 'b' },
+      },
+    });
 
     const examples = findExamplesMap(content, 'parsed');
     expect(examples?.parsed.description).toBe(ast);
     expect(examples?.plain.description).toBe('Plain text');
+  });
+
+  it('keeps structured values as they are and a null value as text', () => {
+    const content = buildContent({
+      examples: { object: { value: { a: [1] } }, list: { value: [1, 2] }, unset: { value: null } },
+    });
+
+    expect(findExamplesMap(content, 'object')).toEqual({
+      object: { value: { a: [1] } },
+      list: { value: [1, 2] },
+      unset: { value: 'null' },
+    });
+  });
+
+  it('keeps an empty object and an empty array as text, so the example is not blank', () => {
+    const content = buildContent({ examples: { object: { value: {} }, list: { value: [] } } });
+
+    expect(findExamplesMap(content, 'object')).toEqual({
+      object: { value: '{}' },
+      list: { value: '[]' },
+    });
   });
 });

@@ -11,6 +11,36 @@ describe('sanitizeErrorDetails', () => {
     expect(sanitizeErrorDetails(custom).name).toBe('other');
   });
 
+  it('reports the class of an unlisted error that has no message as the message', () => {
+    const unlisted = Object.assign(new Error(''), { name: 'NS_ERROR_FILE_CORRUPTED' });
+    expect(sanitizeErrorDetails(unlisted)).toMatchObject({
+      name: 'other',
+      message: 'NS_ERROR_FILE_CORRUPTED',
+    });
+    expect(sanitizeErrorDetails(new TypeError('')).message).toBe('');
+    expect(sanitizeErrorDetails({ message: '' } as Error).message).toBe('');
+  });
+
+  it('reports the first cause of an error group that has no message', () => {
+    const cause = Object.assign(new Error('The operation is insecure.'), { name: 'SecurityError' });
+    expect(sanitizeErrorDetails(new AggregateError([cause, new Error('second')]))).toMatchObject({
+      name: 'other',
+      message: 'AggregateError: SecurityError: The operation is insecure.',
+    });
+    expect(sanitizeErrorDetails(new AggregateError(['not an error'])).message).toBe(
+      'AggregateError',
+    );
+    expect(
+      sanitizeErrorDetails(
+        new AggregateError([{ name: 'NS_ERROR_FILE_ACCESS_DENIED', message: '' }]),
+      ).message,
+    ).toBe('AggregateError: NS_ERROR_FILE_ACCESS_DENIED');
+    expect(sanitizeErrorDetails(new AggregateError([null])).message).toBe('AggregateError');
+    expect(sanitizeErrorDetails(new AggregateError([cause], 'own message')).message).toBe(
+      'own message',
+    );
+  });
+
   it('strips URLs and file paths from the message and stack', () => {
     const error = new Error(
       'Failed to fetch https://docs.example.com/openapi.yaml from /Users/me/site/spec.yaml',
@@ -33,6 +63,13 @@ describe('sanitizeErrorDetails', () => {
       ),
     );
     expect(message).toBe('Import "<path>" in "<path>" was not found (looked for <path>, <path>).');
+  });
+
+  it('strips every folder of a relative .proto path', () => {
+    const { message } = sanitizeErrorDetails(
+      new Error('Import "acme/billing/v1/not-there.proto" in "main.proto" was not found.'),
+    );
+    expect(message).toBe('Import "<path>" in "<path>" was not found.');
   });
 
   it('counts frames and caps lengths', () => {

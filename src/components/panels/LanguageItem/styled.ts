@@ -6,7 +6,11 @@ import { Button } from '@redocly/theme/components/Button/Button';
 import { DropdownMenu } from '@redocly/theme/components/Dropdown/DropdownMenu';
 import { DropdownMenuItem } from '@redocly/theme/components/Dropdown/DropdownMenuItem';
 
+import { panelDropdownMenuColors } from '../panel-dropdown-menu-colors.js';
+
 export const RightAlignedDropdownMenu = styled(DropdownMenu)`
+  ${panelDropdownMenuColors}
+
   position: absolute;
   right: 0;
 `;

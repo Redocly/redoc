@@ -28,6 +28,7 @@ const DARK_TOKENS = `:where(:root:has(${DARK_ROOT}))`;
 const DESCENDANT_SCOPES: [string, string][] = [
   [`${LIGHT_TOKENS} `, `${ROOT} `],
   [`${DARK_TOKENS} `, `${DARK_ROOT} `],
+  [`:where(${LIGHT_TOKENS} `, `:where(${ROOT} `],
 ];
 
 function scopeSelector(selector: string): string {

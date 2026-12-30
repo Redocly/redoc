@@ -25,6 +25,8 @@ export type RouteIndex = {
   routeIndexByPath: Map<string, number>;
   /** The overview: the first route, which every adapter emits with content. */
   rootPage: RouteItem | undefined;
+  /** The entry that the base path shows in place of a hidden overview; unset while the overview shows. */
+  landingPage?: RouteItem;
   tags: RouteItem[];
 };
 
@@ -126,6 +128,26 @@ export function resolveRouteByPathname(
   return undefined;
 }
 
+/** The route that `pathname` shows: its own route, or `routeIndex.landingPage` at the base path. */
+export function resolveShownRoute(routeIndex: RouteIndex, pathname: string): RouteItem | undefined {
+  const route = resolveRouteByPathname(routeIndex, pathname);
+  if (route !== routeIndex.rootPage) return route;
+  return routeIndex.landingPage ?? route;
+}
+
+/**
+ * `items` without the overview entry, the one that links to `basePath`, when `hideInfoSection`
+ * is `true` in `options`, whether normalized or as configured; otherwise `items` itself.
+ */
+export function withoutHiddenOverview<T extends { link?: string }>(
+  items: T[],
+  basePath: string,
+  options: { hideInfoSection?: unknown },
+): T[] {
+  if (options.hideInfoSection !== true) return items;
+  return items.filter((item) => item.link !== basePath);
+}
+
 function collectRoutes(
   apiItems: ApiItem[],
   parentTag: TagWithItems | null,
@@ -209,6 +231,7 @@ export function buildTopLevelEntries(routeIndex: RouteIndex): TopLevelEntry[] {
   const entries: TopLevelEntry[] = [];
   const entryKeyOf = createSiblingKeys();
   for (const route of routeIndex.allRoutes) {
+    if (routeIndex.landingPage && route === routeIndex.rootPage) continue;
     // Section pointers live inside the root page's overview, not as their own section.
     if (route.content === null) continue;
     // Children of tags get rendered inside their owning top-level tag's LazySection.

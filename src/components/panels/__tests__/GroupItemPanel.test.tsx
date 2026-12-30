@@ -322,3 +322,31 @@ it.each([
     expect(screen.getByText('(...args)').getAttribute('data-text-transform')).toBe(textTransform);
   },
 );
+
+it('marks a path row translate="no", and leaves rows titled by a name or a title translatable', () => {
+  const badge = (name: string) => ({ name, color: name });
+  renderInRouter(
+    <GroupPanelItem
+      {...createNode({
+        children: [
+          {
+            kind: panelKind.GROUP_ITEMS,
+            title: 'Operations',
+            items: [
+              { ...createItem('/pets/{petId}', '/get-pet'), prefix: badge('get') },
+              { ...createItem('petSold'), prefix: badge('event') },
+              { ...createItem('Search pets'), prefix: badge('tool') },
+              { ...createItem('Ride Requests Topic'), prefix: badge('topic') },
+              createItem('Pet details'),
+            ],
+          },
+        ],
+      })}
+    />,
+  );
+
+  expect(screen.getByText('/pets/{petId}')).toHaveAttribute('translate', 'no');
+  for (const title of ['petSold', 'Search pets', 'Ride Requests Topic', 'Pet details']) {
+    expect(screen.getByText(title).closest('[translate]')).toBeNull();
+  }
+});

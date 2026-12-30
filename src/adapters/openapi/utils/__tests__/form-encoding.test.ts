@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  NESTING_LIMIT,
   pickFormFieldEncoding,
   pickPositionalEncoding,
   pickStoredFormEncoding,
@@ -70,6 +71,18 @@ describe('pickFormFieldEncoding', () => {
     ).toEqual({
       file: { headers: { 'X-Checksum': 'sha256', 'X-Retries': '0', 'X-Mode': 'fast' } },
     });
+  });
+
+  it('takes only the file name from the Content-Disposition header of a named field', () => {
+    const headers = {
+      'content-disposition': { example: 'form-data; name="other"; filename="me.png"' },
+    };
+    expect(pickFormFieldEncoding('multipart/form-data', { file: { headers } })).toEqual({
+      file: { fileName: 'me.png' },
+    });
+    expect(pickFormFieldEncoding('application/x-www-form-urlencoded', { file: { headers } })).toBe(
+      undefined,
+    );
   });
 
   it('keeps every part header sample on one line', () => {
@@ -199,7 +212,7 @@ describe('pickFormFieldEncoding', () => {
     expect(pickStoredFormEncoding('application/json', media, {})).toBeUndefined();
   });
 
-  it('keeps the nested Encoding Objects of a multipart field one level deep', () => {
+  it('keeps the nested Encoding Objects only of a multipart field that declares a multipart type', () => {
     expect(
       pickFormFieldEncoding('multipart/form-data', {
         bundle: {
@@ -253,6 +266,22 @@ describe('pickFormFieldEncoding', () => {
         },
       }),
     ).toEqual({ query: { contentType: 'application/x-www-form-urlencoded' } });
+  });
+
+  it('nests named parts as deep as positional parts, down to NESTING_LIMIT', () => {
+    const part = (depth: number): Record<string, unknown> => ({
+      contentType: 'multipart/form-data',
+      headers: { [`X-${depth}`]: { schema: { type: 'string', example: `v${depth}` } } },
+      ...(depth < NESTING_LIMIT + 1 && { encoding: { next: part(depth + 1) } }),
+    });
+    let entry = pickFormFieldEncoding('multipart/form-data', { next: part(0) })?.next;
+    const depths: number[] = [];
+    for (let depth = 0; entry; depth++) {
+      expect(entry.headers).toEqual({ [`X-${depth}`]: `v${depth}` });
+      depths.push(depth);
+      entry = entry.encoding?.next;
+    }
+    expect(depths).toEqual([0, 1, 2, 3, 4]);
   });
 
   it('returns undefined for a non-form media type or when nothing survives', () => {

@@ -96,6 +96,10 @@ vi.mock('../../../../jotai/itemStore.js', () => ({
   itemStoreFieldAtom: ({ key }: { key: string }) => ({ id: `itemStoreField:${key}` }),
 }));
 
+vi.mock('../../../../hooks/usePartContentTypes.js', () => ({
+  usePanelWithPartContentTypes: (node: unknown) => node,
+}));
+
 vi.mock('../../../../jotai/examples.js', () => ({
   exampleStoreAtom: mocks.atoms.exampleStoreAtom,
 }));

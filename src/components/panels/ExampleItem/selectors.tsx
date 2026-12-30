@@ -153,7 +153,7 @@ export function MediaTypeSelector({
 
   if (mediaTypes.length === 1) {
     return (
-      <MediaTypeRow>
+      <MediaTypeRow translate="no">
         <DisabledMimeSelect value={mediaTypes[0]} aria-label={label} disabled>
           <option value={mediaTypes[0]}>{mediaTypes[0]}</option>
         </DisabledMimeSelect>
@@ -167,7 +167,11 @@ export function MediaTypeSelector({
         value={value}
         onChange={onChange}
         label={label}
-        options={mediaTypes.map((mt) => ({ value: mt, label: mt }))}
+        options={mediaTypes.map((mt) => ({
+          value: mt,
+          label: mt,
+          labelNode: <span translate="no">{mt}</span>,
+        }))}
       />
     </MediaTypeRow>
   );
@@ -266,6 +270,7 @@ export function PayloadDisplay({
   snippetType = 'response',
   operation,
   exampleId,
+  isRequestText = false,
 }: {
   payload: unknown;
   emptyMessage?: string;
@@ -277,6 +282,7 @@ export function PayloadDisplay({
   snippetType?: CodeSamplesCopiedEvent['type'];
   operation?: EventOperation;
   exampleId?: string;
+  isRequestText?: boolean;
 }): ReactElement {
   const { jsonSamplesExpandLevel } = useAtomValue(globalOptionsAtom);
   const schemaStore = useAtomValue(schemaStoreAtom);
@@ -320,7 +326,9 @@ export function PayloadDisplay({
   const isJsonLike = isJsonLikeMediaType(mediaType);
 
   if (isJsonLike && !isSequential) {
-    const data = typeof payload === 'string' ? (tryParseJson(payload) ?? payload) : payload;
+    const jsonStart = isRequestText ? /^[{["]/ : /^[{[]/;
+    const data =
+      typeof payload === 'string' ? (tryParseJson(payload, jsonStart) ?? payload) : payload;
     return (
       <StyledJsonViewer
         data={data}
@@ -430,9 +438,9 @@ export function PayloadDisplay({
   );
 }
 
-function tryParseJson(value: string): unknown {
+function tryParseJson(value: string, jsonStart: RegExp): unknown {
   const trimmed = value.trim();
-  if (!trimmed || !/^[{[]/.test(trimmed)) return undefined;
+  if (!jsonStart.test(trimmed)) return undefined;
   try {
     return JSON.parse(trimmed);
   } catch {

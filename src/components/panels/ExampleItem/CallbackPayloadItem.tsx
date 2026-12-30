@@ -19,6 +19,7 @@ import { LanguageDropdown } from '../LanguageItem/LanguageDropdown.js';
 import { itemStoreFieldAtom } from '../../../jotai/itemStore.js';
 import { ItemIdContext } from '../../../hooks/useDeepLinkSection.js';
 import { getSyntaxHighlightLang } from '../../../utils/languages.js';
+import { usePanelWithPartContentTypes } from '../../../hooks/usePartContentTypes.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { useOperationEvents } from '../../../events/useOperationEvents.js';
 import { exampleName } from '../../../services/code-samples/example-key.js';
@@ -32,11 +33,12 @@ const ServerDropdownWrap = styled.div`
 `;
 
 export function CallbackPayloadItem({
-  node,
+  node: specNode,
 }: {
   node: CallbackPayloadPanelItem;
 }): ReactElement | null {
   const translate = useSpecTranslate();
+  const node = usePanelWithPartContentTypes(specNode);
   const itemId = useContext(ItemIdContext) ?? '';
   const selectedCallback = useAtomValue(itemStoreFieldAtom({ itemId, key: 'selectedCallback' }));
   const callbackName = node.callbackName;

@@ -33,7 +33,7 @@ export const ExternalDocumentationWrapper = styled.div`
   line-height: var(--line-height-base);
 `;
 
-export const HostList = styled.span`
+export const HostList = styled.span.attrs({ translate: 'no' })`
   display: flex;
   flex-direction: column;
 `;

@@ -44,13 +44,17 @@ function buildBreadcrumbLinks(
   }));
 }
 
+const GROUP_NAVIGATION_KINDS: string[] = [panelKind.GROUP_ITEMS];
+
 function hasGroupNavigation(content: ApiItemContent | undefined): boolean {
   for (const node of content?.children ?? []) {
     const panels = (node as { panels?: Array<{ children?: Array<{ kind?: string }> }> })?.panels;
     if (!Array.isArray(panels)) continue;
     if (
       panels.some((panel) =>
-        panel?.children?.some((child) => child?.kind === panelKind.GROUP_ITEMS),
+        panel?.children?.some(
+          (child) => child?.kind !== undefined && GROUP_NAVIGATION_KINDS.includes(child.kind),
+        ),
       )
     ) {
       return true;

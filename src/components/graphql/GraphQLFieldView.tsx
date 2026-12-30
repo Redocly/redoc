@@ -4,8 +4,6 @@ import { useAtomValue } from 'jotai';
 import type { ReactElement } from 'react';
 import type { GraphqlRequiresScopes, GraphqlStoreFieldData } from '../../types/graphql-store.js';
 
-import { Admonition } from '@redocly/theme/components/Admonition/Admonition';
-
 import {
   FieldWrapper,
   FieldNameBox,
@@ -18,10 +16,11 @@ import { ViewNested } from './ViewNested.js';
 import { LazyMount } from '../common/LazyMount.js';
 import { GraphQLTypeViewByName } from './GraphQLTypeView.js';
 import { GraphQLReturnTypeDetails } from './GraphQLReturnTypeDetails.js';
+import { GraphQLAppliedDirective } from './GraphQLAppliedDirective.js';
 import { GraphQLArgumentsSection } from './GraphQLArgumentsSection.js';
 import { RequiresScopesButton } from './RequiresScopesButton.js';
 import { renderDescription } from './renderDescription.js';
-import { Markdown } from '../common/Markdown.js';
+import { DeprecationReason } from './DeprecationReason.js';
 import { DeepLinkAnchor } from '../common/DeepLinkAnchor.js';
 import {
   buildGraphqlSuffix,
@@ -40,7 +39,6 @@ import {
   isGraphqlFieldExpandable,
 } from '../../utils/graphql-type-expansion.js';
 import { isWithinExpansionLevel } from '../../utils/expansion.js';
-import { useMarkdownAdapter } from '../../contexts/markdownAdapter.js';
 import { useUrlHash } from '../../hooks/useUrlHash.js';
 
 const ESTIMATED_FIELD_ROW_HEIGHT = 72;
@@ -67,7 +65,6 @@ function GraphQLFieldViewComponent({
   const { fieldExpandLevel: maxExpandDepth, schemasExpansionLevel } =
     useAtomValue(globalOptionsAtom);
   const lookup = useAtomValue(graphqlTypeLookupAtom);
-  const adapter = useMarkdownAdapter();
   const translate = useSpecTranslate();
   const reportToggle = useSchemaFieldTelemetry();
 
@@ -96,10 +93,6 @@ function GraphQLFieldViewComponent({
   );
 
   const isDeprecated = !!field.deprecationReason;
-  const deprecationReasonAst = useMemo(
-    () => (field.deprecationReason ? (adapter.parse(field.deprecationReason) ?? null) : null),
-    [field.deprecationReason, adapter],
-  );
   const isRequired = !!isArgument && !!field.required;
   const returnTypeFieldCount = countNamedTypeFields(field.type.name, lookup);
   const typeEstimatedHeight = returnTypeFieldCount * ESTIMATED_FIELD_ROW_HEIGHT;
@@ -176,11 +169,11 @@ function GraphQLFieldViewComponent({
           <PanelAnnotation>{renderDescription(field.description)}</PanelAnnotation>
         )}
 
-        {deprecationReasonAst && (
-          <Admonition type="warning" name={translate('deprecationReason', 'Deprecation reason')}>
-            <Markdown source={deprecationReasonAst} />
-          </Admonition>
-        )}
+        {field.directives?.map((directive, index) => (
+          <GraphQLAppliedDirective key={index} directive={directive} />
+        ))}
+
+        {field.deprecationReason && <DeprecationReason reason={field.deprecationReason} />}
 
         {expandable && (
           <ExpandableFieldBody $contrast={!contrast}>

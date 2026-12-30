@@ -19,6 +19,7 @@ import {
   buildEagerSlugs,
   collectRoutesRecursively,
   resolveRouteByPathname,
+  resolveShownRoute,
 } from '../routing.js';
 import {
   makeContent,
@@ -698,5 +699,26 @@ describe('buildEagerSlugs', () => {
     const active = resolveRouteByPathname(index, '/#intro');
 
     expect([...buildEagerSlugs(active, index)]).toEqual(['/']);
+  });
+});
+
+describe('resolveShownRoute', () => {
+  const items = [makeLinkItem('/api', 'Overview'), makeLinkItem('/api/pets', 'Pets')];
+
+  it('returns the route of the pathname while the overview shows', () => {
+    const index = buildApiDocsRouteIndex(items);
+
+    expect(resolveShownRoute(index, '/api')?.path).toBe('/api');
+  });
+
+  it('returns the landing page at the base path only', () => {
+    const index = buildApiDocsRouteIndex(items);
+    index.landingPage = index.allRoutes[1];
+
+    expect(resolveShownRoute(index, '/api')?.path).toBe('/api/pets');
+    expect(resolveShownRoute(index, '/api/index.yaml')?.path).toBe('/api/pets');
+    expect(resolveShownRoute(index, '/api/pets')?.path).toBe('/api/pets');
+    expect(resolveShownRoute(index, '/api/missing')).toBeUndefined();
+    expect(buildTopLevelEntries(index).map((entry) => entry.path)).toEqual(['/api/pets']);
   });
 });

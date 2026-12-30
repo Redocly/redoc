@@ -205,3 +205,62 @@ it('should separate schemes required together with "and" and alternatives with "
   expect(screen.getByText('and')).toBeInTheDocument();
   expect(screen.getByText('or')).toBeInTheDocument();
 });
+
+it('marks the host, the pathname and the variable names and values translate="no", and not their labels', () => {
+  render(
+    <BrokerOverviewSection
+      broker={{
+        url: 'kafka://{env}.broker:9092',
+        pathname: '/{env}/orders',
+        protocol: 'kafka',
+        variables: {
+          env: { default: 'prod', enum: ['prod', 'stage'], description: 'Deployment stage' },
+        },
+      }}
+    />,
+  );
+
+  expect(screen.getByText('kafka://{env}.broker:9092').closest('[translate="no"]')).not.toBeNull();
+  expect(screen.getByText('/{env}/orders')).toHaveAttribute('translate', 'no');
+  expect(screen.getByText('Pathname:').closest('[translate]')).toBeNull();
+  expect(screen.getByText('env')).toHaveAttribute('translate', 'no');
+  for (const value of screen.getAllByText(/^(prod|stage)$/)) {
+    expect(value).toHaveAttribute('translate', 'no');
+  }
+  expect(screen.getByText('Deployment stage').closest('[translate]')).toBeNull();
+});
+
+it('does not list a scope that another security alternative accepts under the other scopes', () => {
+  const oauth = {
+    name: 'oauth',
+    type: 'oauth2',
+    flows: {
+      clientCredentials: {
+        tokenUrl: 'https://auth.cafe.test/token',
+        scopes: { read: 'Read items', write: 'Write items', admin: 'Manage items' },
+      },
+    },
+  };
+  render(
+    <BrokerOverviewSection
+      broker={{
+        url: 'broker.cafe.test:8883',
+        protocol: 'mqtt',
+        security: [
+          { schemes: [{ ...oauth, scopes: ['read'] }] },
+          { schemes: [{ ...oauth, scopes: ['write'] }] },
+        ],
+      }}
+    />,
+  );
+
+  const otherScopes = screen
+    .getAllByRole('button', { name: 'Show other scopes' })
+    .map((toggle) => toggle.parentElement);
+  expect(otherScopes).toHaveLength(2);
+  otherScopes.forEach((section) => {
+    expect(section).toHaveTextContent('Manage items');
+    expect(section).not.toHaveTextContent('Read items');
+    expect(section).not.toHaveTextContent('Write items');
+  });
+});

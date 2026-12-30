@@ -29,7 +29,9 @@ import {
   readRbacScope,
   type RbacScope,
 } from '../rbac.js';
-import { usesItemSchema } from '../../utils/media-type.js';
+import { isFormUrlEncodedMediaType, usesItemSchema } from '../../utils/media-type.js';
+import { fromSerializedParameter } from '../../utils/serialize-parameter.js';
+import { schemaType } from '../../services/schema/propertyBuilder.js';
 import { securityRequirements } from './utils/security.js';
 import { encodeJsonPointerSegment } from '../../utils/refPointer.js';
 import { pickFormFieldEncoding, pickPositionalEncoding } from './utils/form-encoding.js';
@@ -60,7 +62,7 @@ export function buildCodeSampleSource(
     inheritedRbac,
     readerScopes,
   );
-  const security = buildSecurityRequirements(requirements, storeCtx);
+  const security = buildSecurityRequirements(requirements, storeCtx?.securitySchemeStore ?? {});
   const requestBodyMap = buildRequestBodyMap(operationInfo, doc, storeCtx);
 
   return {
@@ -179,11 +181,26 @@ function buildParametersByLocation(
       namedOpenApiExamples(examples, doc).find(
         ({ example, rbac }) => hasOpenApiExampleValue(example) && seenByEveryReader(rbac),
       );
-    const named =
-      firstVisible(param.examples) ??
-      (mediaType?.example === undefined ? firstVisible(mediaType?.examples) : undefined);
-    const namedExample = named ? resolveOpenApiExampleValue(named.example) : mediaType?.example;
     const schema = isRecord(effectiveSchema) ? effectiveSchema : undefined;
+    const ownNamed = firstVisible(param.examples);
+    const named =
+      ownNamed ??
+      (mediaType?.example === undefined ? firstVisible(mediaType?.examples) : undefined);
+    const isQuerystring = loc === 'querystring';
+    const isWrittenForRequest = !isQuerystring || isFormUrlEncodedMediaType(serializationMime);
+    const serialized: unknown = isWrittenForRequest ? named?.example.serializedValue : undefined;
+    const fromSerialized =
+      ownNamed && !isQuerystring && typeof serialized === 'string'
+        ? fromSerializedParameter(
+            { ...param, name: param.name ?? '', in: loc, serializationMime },
+            serialized,
+            ownNamed.example.dataValue,
+            schema ? schemaType(schema) : [],
+          )
+        : serialized;
+    const namedExample = named
+      ? (fromSerialized ?? resolveOpenApiExampleValue(named.example))
+      : mediaType?.example;
     const schemaScope = nestedRbacScope(
       schemaId ? readRbacScope(storeCtx.schemaStore[schemaId]) : undefined,
       readRbacScope(schema),
@@ -219,16 +236,15 @@ function buildParametersByLocation(
   return paramsByLocation;
 }
 
-function buildSecurityRequirements(
-  securityArr: OpenAPISecurityRequirement[] | undefined,
-  storeCtx: OpenApiStoreContext,
+export function buildSecurityRequirements(
+  requirements: OpenAPISecurityRequirement[] = [],
+  securitySchemeStore: OpenApiStoreContext['securitySchemeStore'],
 ): SecurityRequirement[] {
   const security: SecurityRequirement[] = [];
-  if (!securityArr || !storeCtx) return security;
 
-  for (const req of securityArr) {
+  for (const req of requirements) {
     const schemes = Object.entries(req).flatMap(([name, scopes]) => {
-      const scheme = storeCtx.securitySchemeStore[name];
+      const scheme = securitySchemeStore[name];
       if (!scheme) return [];
       return [
         Object.assign(

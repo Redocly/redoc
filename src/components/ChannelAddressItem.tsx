@@ -14,7 +14,7 @@ function ChannelAddressItemComponent({ node }: { node: ChannelAddressNode }): Re
         <CurveAutoColonIcon size="14px" />
       </IconBubble>
       <AddressTag borderless>
-        name: <span>{node.address}</span>
+        name: <span translate="no">{node.address}</span>
       </AddressTag>
     </Row>
   );

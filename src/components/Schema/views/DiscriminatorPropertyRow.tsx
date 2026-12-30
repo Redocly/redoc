@@ -2,6 +2,7 @@ import { useAtomValue } from 'jotai';
 
 import type { ReactElement } from 'react';
 import type { PropertyType, SwitcherOptionType } from '../../../types/schema.js';
+import type { BodyEncoding } from './FieldEncoding.js';
 
 import {
   PropertyItem,
@@ -16,11 +17,8 @@ import {
   FieldDetailLabel,
   FieldDetailValue,
   DefaultValueTag,
-  ExampleValueTag,
-  ExampleJsonViewer,
   ParentPrefix,
 } from '../styled.js';
-import { isStructuredExample } from '../../../types/schema.js';
 import { PropertyDescription } from './PropertyDescription.js';
 import { SchemaExternalDocs } from '../SchemaExternalDocs.js';
 import { SchemaEnumValues } from './SchemaEnumValues.js';
@@ -28,6 +26,8 @@ import { SchemaEnumDescriptions } from './SchemaEnumDescriptions.js';
 import { getDiscriminatorEnumRender, getSchemaEnumRowLabel } from '../utils.js';
 import { SchemaVariantSelector } from './SchemaVariantSelector.js';
 import { SchemaTitleLabel } from './SchemaTitleLabel.js';
+import { FieldContentTypes, FieldHeaders } from './FieldEncoding.js';
+import { FieldExample } from './FieldExample.js';
 import { Pattern } from './Pattern.js';
 import { DeepLinkAnchor } from '../../common/DeepLinkAnchor.js';
 import { getDeepLinkId, stripVariantMarkers } from '../../../utils/deep-link.js';
@@ -46,6 +46,7 @@ export type DiscriminatorPropertyRowProps = {
   fieldParentsName: string[];
   activeIdx: number;
   onSelect: (idx: number) => void;
+  bodyEncoding?: BodyEncoding;
 };
 
 export function DiscriminatorPropertyRow({
@@ -56,8 +57,9 @@ export function DiscriminatorPropertyRow({
   activeIdx,
   fieldParentsName = [],
   onSelect,
+  bodyEncoding,
 }: DiscriminatorPropertyRowProps): ReactElement {
-  const { hidePropertiesPrefix, jsonSamplesExpandLevel } = useAtomValue(globalOptionsAtom);
+  const { hidePropertiesPrefix } = useAtomValue(globalOptionsAtom);
   const translate = useSpecTranslate();
   const { enumDescriptions, enumValues } = getDiscriminatorEnumRender(prop);
   const enumLabel = getSchemaEnumRowLabel(prop.type, enumValues.length);
@@ -88,6 +90,7 @@ export function DiscriminatorPropertyRow({
         </NameWrapper>
         <SchemaTypeLabel>{prop.type}</SchemaTypeLabel>
         <SchemaTitleLabel title={prop.title} schemaName={prop.schemaName} />
+        {bodyEncoding ? <FieldContentTypes name={fieldName} bodyEncoding={bodyEncoding} /> : null}
         {prop.isRequired ? (
           <RequiredLabel>{translate('required', 'required')}</RequiredLabel>
         ) : null}
@@ -106,20 +109,7 @@ export function DiscriminatorPropertyRow({
       ) : enumValues.length > 0 ? (
         <SchemaEnumValues label={enumLabel} values={enumValues} />
       ) : null}
-      {prop.example !== undefined ? (
-        <FieldDetail>
-          <FieldDetailLabel>{translate('example', 'Example')}:</FieldDetailLabel>
-          {isStructuredExample(prop.example) ? (
-            <ExampleJsonViewer
-              data={prop.example}
-              expandLevel={jsonSamplesExpandLevel}
-              controls={false}
-            />
-          ) : (
-            <ExampleValueTag>{prop.example}</ExampleValueTag>
-          )}
-        </FieldDetail>
-      ) : null}
+      <FieldExample example={prop.example} otherExamples={prop.otherExamples} />
       <Pattern pattern={prop.pattern} />
       <SwitcherWrapper {...{ [SECTION_ATTR]: 'switcher' }}>
         <SwitcherBadge>{translate('discriminator', 'Discriminator')}</SwitcherBadge>
@@ -133,8 +123,11 @@ export function DiscriminatorPropertyRow({
       {showConstValue ? (
         <FieldDetail>
           <FieldDetailLabel>{translate('value', 'Value')}:</FieldDetailLabel>
-          <FieldDetailValue>{prop.const}</FieldDetailValue>
+          <FieldDetailValue translate="no">{prop.const}</FieldDetailValue>
         </FieldDetail>
+      ) : null}
+      {bodyEncoding ? (
+        <FieldHeaders name={fieldName} level={1} bodyEncoding={bodyEncoding} />
       ) : null}
     </PropertyItem>
   );

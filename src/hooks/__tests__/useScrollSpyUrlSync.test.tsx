@@ -201,6 +201,26 @@ describe('useScrollSpyUrlSync', () => {
     expect(store.get(activeScrollSectionAtom)).toBeNull();
   });
 
+  it('names the landing entry as the navigated section at the base path of a hidden overview', () => {
+    const store = createStore();
+    store.set(globalStoreAtom, {
+      items: [makeLinkItem('/', 'Overview'), makeLinkItem('/pets', 'Pets')],
+      store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
+      options: { hideInfoSection: true } as ApiDocsOptions,
+    });
+
+    renderHook(() => useScrollSpyUrlSync(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <JotaiProvider store={store}>
+          <MemoryRouter initialEntries={['/']}>{children}</MemoryRouter>
+        </JotaiProvider>
+      ),
+    });
+
+    expect(useActiveSectionIdMock.mock.lastCall?.[4]).toBe('/pets');
+    expect(store.get(activeScrollSectionAtom)).toBeNull();
+  });
+
   it('replaces the URL with the base path when the user scrolls to the top section', () => {
     useActiveSectionIdMock.mockReturnValue('/section/visible');
 
@@ -216,6 +236,37 @@ describe('useScrollSpyUrlSync', () => {
     });
 
     expect(replaceStateSpy).toHaveBeenCalledWith({}, '', '/petstore');
+  });
+
+  it('replaces the URL with the landing entry of a hidden overview when the user scrolls to the top section', () => {
+    window.history.replaceState({}, '', '/pets/list');
+    replaceStateSpy.mockClear();
+    useActiveSectionIdMock.mockReturnValue('/pets/list');
+    const store = createStore();
+    store.set(globalStoreAtom, {
+      items: [
+        makeLinkItem('/', 'Overview'),
+        makeLinkItem('/pets', 'Pets'),
+        makeLinkItem('/pets/list', 'List pets'),
+      ],
+      store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
+      options: { hideInfoSection: true } as ApiDocsOptions,
+    });
+
+    const { rerender } = renderHook(() => useScrollSpyUrlSync(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <JotaiProvider store={store}>
+          <MemoryRouter initialEntries={['/pets/list']}>{children}</MemoryRouter>
+        </JotaiProvider>
+      ),
+    });
+    userScrolls();
+    useActiveSectionIdMock.mockReturnValue('/pets');
+    act(() => {
+      rerender();
+    });
+
+    expect(replaceStateSpy).toHaveBeenCalledWith({}, '', '/pets');
   });
 
   it('names the section of the navigated route as the one to keep at the end of the page', () => {

@@ -366,10 +366,24 @@ function sortPropertiesByRequired(
   return Object.fromEntries([...requiredInOrder, ...requiredRest, ...optional]);
 }
 
-/** The allowed keys as a row label, or undefined when there are none or they are too long to fit. */
-function propertyNamesLabel(propertyNames: SchemaNode['propertyNames']): string | undefined {
-  const names = isSchemaNode(propertyNames) ? propertyNames.enum : undefined;
-  if (!Array.isArray(names) || !names.length) return undefined;
+type BuiltHost = { schema: SchemaNode; rows: Record<string, PropertyType> };
+
+function withRequired(row: PropertyType): PropertyType {
+  return reuseNestedStructure(row, { type: row.type, isRequired: true });
+}
+
+/**
+ * The allowed keys without a row of their own as a row label, or undefined when there are none or
+ * they are too long to fit.
+ */
+function propertyNamesLabel(schema: SchemaNode): string | undefined {
+  const allowed = isSchemaNode(schema.propertyNames) ? schema.propertyNames.enum : undefined;
+  if (!Array.isArray(allowed)) return undefined;
+  const declared = schema.properties ?? {};
+  const names = allowed.filter(
+    (name) => typeof name !== 'string' || !Object.hasOwn(declared, name),
+  );
+  if (!names.length) return undefined;
   const label = `<${names.map((name) => JSON.stringify(name)).join(' | ')}>`;
   return label.length <= MAX_PROPERTY_NAMES_LABEL_LENGTH ? label : undefined;
 }
@@ -378,6 +392,7 @@ function buildObjectProperties(
   schema: SchemaNode,
   ctx: SchemaTreeContext,
   parentPointer: string,
+  host?: BuiltHost,
 ): Record<string, PropertyType> {
   const result: Record<string, PropertyType> = {};
   const propertyCtx: SchemaTreeContext = { ...ctx, isChild: false };
@@ -387,6 +402,12 @@ function buildObjectProperties(
 
   const props = schema.properties || {};
   for (const [name, raw] of Object.entries(props)) {
+    const hostRow = host && raw === host.schema.properties?.[name] ? host.rows[name] : undefined;
+    if (hostRow) {
+      const becomesRequired = requiredList.includes(name) && !hostRow.isRequired;
+      result[name] = becomesRequired ? withRequired(hostRow) : hostRow;
+      continue;
+    }
     const merged: SchemaNode = (raw as unknown) === false ? raw : { ...raw };
     if ((merged as unknown) !== false) {
       if (merged.default === undefined && defaults[name] !== undefined)
@@ -427,7 +448,7 @@ function buildObjectProperties(
       valueSchema,
       propertyCtx,
       {
-        displayName: customName ? undefined : propertyNamesLabel(schema.propertyNames),
+        displayName: customName ? undefined : propertyNamesLabel(schema),
         isAdditionalProperty: true,
       },
       childPointer,
@@ -836,7 +857,8 @@ function splitRowAndSubschemas(node: SchemaNode): [row: SchemaNode, subschemas: 
   return [row, subschemas];
 }
 
-function equalKeywordValues(a: unknown, b: unknown): boolean {
+/** Whether `a` and `b` are the same value, or objects and arrays with the same content. */
+export function equalKeywordValues(a: unknown, b: unknown): boolean {
   // resolved values share nodes: a pair already under comparison counts as equal, so each pair
   // is compared once, and any difference still makes the whole comparison false
   const comparing = new Map<object, Set<object>>();
@@ -1122,11 +1144,23 @@ function buildDiscriminatorSwitcher(
   };
 }
 
+function withHostFieldsForNestedVariants(variant: SchemaNode, host: SchemaNode): SchemaNode {
+  if (!host.properties || !declaresVariants(variant) || getDiscriminatorObject(variant)) {
+    return variant;
+  }
+  return {
+    ...variant,
+    properties: { ...host.properties, ...variant.properties },
+    required: [...new Set([...(host.required ?? []), ...(variant.required ?? [])])],
+  };
+}
+
 function attachOneOfSwitcher(
   target: Pick<PropertyType, 'switcher' | 'properties'>,
   parentSchema: SchemaNode,
   ctx: SchemaTreeContext,
   parentPointer: string,
+  host?: BuiltHost,
 ): void {
   const compositionKey = parentSchema.oneOf !== undefined ? 'oneOf' : 'anyOf';
   const label = compositionKey === 'oneOf' ? switcherLabel.ONE_OF : switcherLabel.ANY_OF;
@@ -1135,6 +1169,8 @@ function attachOneOfSwitcher(
   const branchRequired = new Map<SwitcherOptionType, string[]>();
   const variantCtx: SchemaTreeContext = { ...ctx, isChild: false };
   const parentRef = resolveDiscriminatorParentRef(parentSchema, parentPointer);
+  const declared = parentSchema.properties;
+  const siblingProps = declared && buildObjectProperties(parentSchema, ctx, parentPointer, host);
 
   for (let i = 0; i < variants.length; i++) {
     const variant = variants[i];
@@ -1145,7 +1181,10 @@ function attachOneOfSwitcher(
         : variant;
     const variantMergedWithParent = {
       type: parentSchema.type,
-      ...withHostPropertyDefinitions(body, ref, parentSchema, parentRef, ctx),
+      ...withHostFieldsForNestedVariants(
+        withHostPropertyDefinitions(body, ref, parentSchema, parentRef, ctx),
+        parentSchema,
+      ),
     };
     const { label: title, typeLabel } = deriveVariantLabel(variant, parentSchema);
     const variantPointer = `${parentPointer}/${compositionKey}/${i}`;
@@ -1156,6 +1195,7 @@ function attachOneOfSwitcher(
       false,
       variantPointer,
       variant['x-original-ref'],
+      siblingProps && { schema: parentSchema, rows: siblingProps },
     );
     option.typeLabel = option.switcher ? deriveOwnTypeLabel(variant, parentSchema) : typeLabel;
     if (variant.title) option.title = variant.title;
@@ -1166,10 +1206,8 @@ function attachOneOfSwitcher(
   }
 
   target.switcher = { type: 'oneOf', label, jsonPointer: parentPointer, options };
-  if (!parentSchema.properties) return;
+  if (!siblingProps) return;
 
-  const declared = parentSchema.properties;
-  const siblingProps = buildObjectProperties(parentSchema, ctx, parentPointer);
   target.properties = siblingProps;
   for (const option of Object.values(options)) {
     const properties = { ...siblingProps, ...option.properties };
@@ -1180,8 +1218,7 @@ function attachOneOfSwitcher(
         !properties[name].isRequired,
     );
     for (const name of newlyRequired) {
-      const row = properties[name];
-      properties[name] = reuseNestedStructure(row, { type: row.type, isRequired: true });
+      properties[name] = withRequired(properties[name]);
     }
     option.properties =
       ctx.sortRequiredPropsFirst && newlyRequired.length > 0
@@ -1234,6 +1271,7 @@ function buildSwitcherOption(
   isDefaultMapping: boolean,
   optionPointer: string,
   optionRef?: string,
+  host?: BuiltHost,
 ): SwitcherOptionType {
   const option: SwitcherOptionType = {
     isDeprecated: !!schema.deprecated,
@@ -1269,7 +1307,7 @@ function buildSwitcherOption(
       option.switcher = discriminatorSwitcher;
       if (schema.properties) option.properties = buildObjectProperties(schema, ctx, optionPointer);
     } else if (schema.oneOf !== undefined || schema.anyOf !== undefined) {
-      attachOneOfSwitcher(option, schema, ctx, optionPointer);
+      attachOneOfSwitcher(option, schema, ctx, optionPointer, host);
     } else if (
       !isPrimitiveLikeSchema(schema, type) &&
       (schemaHasType(type, 'object') || schema.properties)

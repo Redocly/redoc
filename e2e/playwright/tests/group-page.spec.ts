@@ -32,7 +32,8 @@ test.describe('Group page', () => {
     await expect(showButton).toHaveCount(0);
     await expect(group.locator('[data-testid="show-more-operations"]')).toBeVisible();
 
-    await page.waitForTimeout(500);
+    await apiDocs.waitForSectionsOnScreen();
+    await apiDocs.waitForScrollIdle();
     expect(Math.abs((await headingTop()) - headingTopBefore)).toBeLessThanOrEqual(2);
     expect(
       Math.abs((await page.evaluate(() => window.scrollY)) - scrollYBefore),

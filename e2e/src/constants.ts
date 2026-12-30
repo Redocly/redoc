@@ -11,9 +11,28 @@ export const defaultOptions: Partial<RawApiDocsOptions> = {
   downloadUrls: [...defaultDownloadUrls],
 };
 
+const DARK_CARDS_CSS = `html:root {
+  --panel-samples-bg-color: rgb(17, 23, 26);
+  --panel-samples-heading-bg-color: rgb(17, 23, 26);
+  --panel-samples-body-bg-color: rgb(17, 23, 26);
+  --panel-samples-text-color: rgb(255, 255, 255);
+  --panel-samples-heading-text-color: rgb(255, 255, 255);
+  --panel-samples-body-text-color: rgb(207, 216, 220);
+  --panel-samples-content-color: rgb(255, 255, 255);
+  --panel-samples-code-block-text-color: rgb(207, 216, 221);
+  --panel-samples-code-block-string-color: rgb(144, 194, 252);
+  --panel-samples-dropdown-bg-color: rgb(38, 50, 56);
+  --panel-samples-dropdown-color: rgb(254, 254, 254);
+  --panel-samples-dropdown-menu-bg-color: rgb(38, 50, 56);
+  --panel-samples-dropdown-menu-text-color: rgb(254, 254, 254);
+  --panel-samples-table-bg-color: rgb(17, 23, 26);
+  --panel-samples-table-text-color: rgb(207, 216, 220);
+}`;
+
 export const specs: SpecEntry[] = [
   { basePath: '/openapi', type: 'openapi', fixture: 'cafe' },
   { basePath: '/description-links', type: 'openapi', fixture: 'description-links' },
+  { basePath: '/security-tabs', type: 'openapi' },
   { basePath: '/cafe', type: 'openapi' },
   { basePath: '/complex', type: 'openapi' },
   { basePath: '/discriminator-test', type: 'openapi' },
@@ -67,7 +86,34 @@ export const specs: SpecEntry[] = [
     fixture: 'cafe',
     css: `html:root {
       --panel-samples-code-block-bg-color: rgb(1, 2, 3);
+      --panel-samples-bg-color: rgb(17, 23, 26);
+      --panel-samples-text-color: rgb(255, 255, 255);
+      --panel-samples-content-color: rgb(255, 255, 255);
+      --dropdown-menu-bg-color: rgb(255, 250, 240);
+      --dropdown-menu-text-color: rgb(90, 40, 10);
+    }
+    .panel-response-samples {
+      --code-block-tokens-property-string-color: rgb(4, 5, 6);
+      --button-color: rgb(7, 8, 9);
     }`,
+  },
+  {
+    basePath: '/theme-samples-dark',
+    type: 'openapi',
+    fixture: 'cafe',
+    css: DARK_CARDS_CSS,
+  },
+  {
+    basePath: '/theme-samples-dark-asyncapi',
+    type: 'asyncapi',
+    fixture: 'asyncapi',
+    css: DARK_CARDS_CSS,
+  },
+  {
+    basePath: '/theme-samples-dark-mcp',
+    type: 'openapi',
+    fixture: 'mcp-server',
+    css: DARK_CARDS_CSS,
   },
   {
     basePath: '/theme-middle-panel',

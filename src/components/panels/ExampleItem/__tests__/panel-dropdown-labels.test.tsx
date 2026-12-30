@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import { createThemeHooksStub } from '@redocly/theme/testing';
+import 'jest-styled-components';
 
 import type { ReactElement } from 'react';
 import type { ApiDocsOptions } from '../../../../types/options.js';
@@ -10,7 +11,7 @@ import type { ApiStore, ExampleEntry } from '../../../../types/store.js';
 import type { SchemaVariantSelection } from '../hooks.js';
 
 import { globalStoreAtom } from '../../../../jotai/store.js';
-import { ExampleSelector, VariantPicker } from '../selectors.js';
+import { ExampleSelector, MediaTypeSelector, VariantPicker } from '../selectors.js';
 
 const { registeredKeys } = vi.hoisted(() => ({
   registeredKeys: [
@@ -101,4 +102,46 @@ describe.each(['openapi', 'asyncapi'] as const)('panel dropdown labels on a %s p
       screen.getByRole('button', { name: `«${spec}.example» 2 «${spec}.example»` }),
     ).toHaveTextContent(`«${spec}.example» 2`);
   });
+});
+
+it('takes the dropdown trigger colors from the --panel-samples-dropdown variables', () => {
+  renderOnPage('openapi', <VariantPicker selection={selection('oneOf')} />);
+
+  const trigger = screen.getByRole('button', { name: /Bank transfer/ });
+  expect(trigger).toHaveStyleRule('background-color', 'var(--panel-samples-dropdown-bg-color)');
+  expect(trigger).toHaveStyleRule('color', 'var(--panel-samples-dropdown-color)');
+});
+
+it.each([':hover', ':focus'])('keeps the dropdown trigger colors in the %s state', (modifier) => {
+  renderOnPage('openapi', <VariantPicker selection={selection('oneOf')} />);
+
+  const trigger = screen.getByRole('button', { name: /Bank transfer/ });
+  expect(trigger).toHaveStyleRule('background-color', 'var(--panel-samples-dropdown-bg-color)', {
+    modifier,
+  });
+  expect(trigger).toHaveStyleRule('color', 'var(--panel-samples-dropdown-color)', { modifier });
+});
+
+it('marks the media types translate="no" in the trigger and in the open menu, and not the label', () => {
+  renderOnPage(
+    'openapi',
+    <MediaTypeSelector
+      mediaTypes={['application/json', 'application/xml']}
+      value="application/json"
+      onChange={() => {}}
+      label="Payload media type"
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'application/json Payload media type' }));
+
+  const mediaTypes = screen.getAllByText(/^application\//);
+  expect(mediaTypes.map((element) => element.textContent)).toEqual([
+    'application/json',
+    'application/json',
+    'application/xml',
+  ]);
+  for (const mediaType of mediaTypes) {
+    expect(mediaType.closest('[translate="no"]')).not.toBeNull();
+  }
+  expect(screen.getByText('Payload media type').closest('[translate]')).toBeNull();
 });

@@ -29,11 +29,15 @@ async function renderThenForceTelemetryFlush(page: Page, query: string): Promise
   });
 }
 
-test('disable-telemetry="true" sends nothing to the collector', async ({ page }) => {
+test('disable-telemetry="true" sends nothing to the collector', async ({ page, context }) => {
   const attempts = await interceptCollector(page);
-
   await renderThenForceTelemetryFlush(page, 'disable-telemetry=true');
-  await page.waitForTimeout(TELEMETRY_FLUSH_SETTLE_MS);
+
+  // A page that reports, flushed later: when its request arrives, one from the first page is overdue.
+  const reportingPage = await context.newPage();
+  const reportingAttempts = await interceptCollector(reportingPage);
+  await renderThenForceTelemetryFlush(reportingPage, '');
+  await expect.poll(reportingAttempts, { timeout: TELEMETRY_FLUSH_SETTLE_MS }).toBeGreaterThan(0);
 
   expect(attempts()).toBe(0);
 });

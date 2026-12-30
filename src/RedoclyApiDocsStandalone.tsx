@@ -26,6 +26,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { StickySidebar } from './components/StickySidebar/StickySidebar.js';
 import { getStandaloneLayoutStyle } from './options/standaloneLayoutVars.js';
 import { toSidebarLogo } from './utils/logo.js';
+import { withoutHiddenOverview } from './utils/routing.js';
 import { globalOptionsAtom, storeAtom } from './jotai/store.js';
 import { collapsedSidebarAtom } from './jotai/app.js';
 import { PrePaintColorModeScript } from './components/PrePaintColorModeScript.js';
@@ -90,6 +91,10 @@ const RedoclyApiDocsStandalone = compose(
   useAgentTools(items);
 
   const sidebarLogo = toSidebarLogo(logo) ?? options.apiLogo ?? apiStore.logo;
+  const menuItems = useMemo(
+    () => withoutHiddenOverview(items, basePath, options),
+    [items, basePath, options],
+  );
 
   const layoutStyle = useMemo(() => getStandaloneLayoutStyle(options), [options]);
 
@@ -103,14 +108,14 @@ const RedoclyApiDocsStandalone = compose(
               <SidebarLogo dataTestId="logo" {...sidebarLogo} />
               <ErrorBoundary scope="sidebar">
                 <Search
-                  items={items}
+                  items={menuItems}
                   store={store}
                   basePath={basePath}
                   document={isRecord(spec) ? spec : undefined}
                 />
               </ErrorBoundary>
               <ErrorBoundary scope="sidebar">
-                <SideMenu items={items} />
+                <SideMenu items={menuItems} />
               </ErrorBoundary>
             </StickySidebar>
             <MainContent>

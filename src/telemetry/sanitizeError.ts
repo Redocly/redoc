@@ -1,5 +1,7 @@
 import type { EventPayload } from '@redocly/redoc-opentelemetry';
 
+import { isRecord } from '../utils/is-record.js';
+
 type ErrorDetails = NonNullable<EventPayload<'com.redocly.error.occurred'>[0]['details']>;
 type ErrorName = NonNullable<ErrorDetails['name']>;
 
@@ -26,15 +28,23 @@ const STACK_MAX = 2000;
 const LOAD_FAILURE_MESSAGE_MAX = 120;
 
 function strip(text: string): string {
-  return text.replace(LOCATION_PATTERN, '<path>').replace(PROTO_FILE_PATTERN, '<path>');
+  return text.replace(PROTO_FILE_PATTERN, '<path>').replace(LOCATION_PATTERN, '<path>');
 }
 
 export function sanitizeErrorDetails(error: Error, componentStack?: string | null): ErrorDetails {
   const stack = componentStack ?? error.stack ?? '';
+  const name = (Object.hasOwn(KNOWN_NAME_FLAGS, error.name) ? error.name : 'other') as ErrorName;
+  const [cause]: unknown[] = error instanceof AggregateError ? error.errors : [];
+  const { name: causeName, message: causeMessage } = isRecord(cause) ? cause : {};
+  const message =
+    error.message ||
+    [name === 'other' && error.name, causeName, causeMessage]
+      .filter((part) => typeof part === 'string' && part !== '')
+      .join(': ');
   return {
-    name: (Object.hasOwn(KNOWN_NAME_FLAGS, error.name) ? error.name : 'other') as ErrorName,
+    name,
     stackFrames: stack.split('\n').filter((line) => /^\s*(at |in )/.test(line)).length,
-    message: strip(error.message).slice(0, MESSAGE_MAX),
+    message: strip(message).slice(0, MESSAGE_MAX),
     ...(stack ? { stack: strip(stack).slice(0, STACK_MAX) } : {}),
   };
 }

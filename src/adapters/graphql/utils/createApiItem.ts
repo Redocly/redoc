@@ -85,6 +85,7 @@ export function createApiItem<T>(params: CreateApiItemParams<T>): ApiItem | null
       link: slug,
       routeSlug: slug,
       ...(params.deprecated && { deprecated: true }),
+      itemVariant: params.variant,
       content: null,
     };
   }

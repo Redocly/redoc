@@ -1,11 +1,14 @@
 import type { ApiStore, SecuritySchemeEntry } from '../../types/store.js';
+import type { Referenced } from '../../types/common.js';
 import type {
   OpenAPIDefinition,
   OpenAPISchema,
-  OpenAPISecurityScheme,
   OpenApiStoreContext,
+  SecuritySchemeInput,
 } from '../../types/openapi.js';
 import type { ApiDocsOptions } from '../../types/options.js';
+import type { RbacScope } from '../rbac.js';
+import type { ParseMarkdownOptions } from '../utils/parseMarkdown.js';
 
 import { schemaKind } from '../../types/common.js';
 import { encodeJsonPointerSegment } from '../../utils/refPointer.js';
@@ -109,6 +112,38 @@ function qualifyBareMappingNames(document: OpenAPIDefinition): void {
   visit(document);
 }
 
+/** Changes `document`: the `mapping` of a discriminator has references, also to the schemas that extend its schema. */
+export function normalizeDiscriminators(document: OpenAPIDefinition): void {
+  qualifyBareMappingNames(document);
+  normalizeImplicitDiscriminators(document);
+}
+
+/** The store entry of the security scheme `name`; `doc` holds the target of its `$ref`. */
+export function securitySchemeEntry(
+  name: string,
+  rawScheme: Referenced<SecuritySchemeInput>,
+  doc: Record<string, unknown>,
+  options: ParseMarkdownOptions,
+  sectionRbac?: RbacScope,
+): SecuritySchemeEntry {
+  const scheme =
+    resolveRef<SecuritySchemeInput>(doc, rawScheme) ?? (rawScheme as SecuritySchemeInput);
+  return {
+    id: name,
+    type: scheme.type,
+    scheme: scheme.scheme,
+    bearerFormat: scheme.bearerFormat,
+    description: scheme.description ? parseMarkdown(scheme.description, options) : undefined,
+    in: scheme.in,
+    paramName: scheme.name,
+    openIdConnectUrl: scheme.openIdConnectUrl,
+    oauth2MetadataUrl: scheme.oauth2MetadataUrl,
+    deprecated: scheme.deprecated,
+    flows: scheme.flows,
+    ...rbacProp(readRbacScope(rawScheme) ?? readRbacScope(scheme) ?? sectionRbac),
+  };
+}
+
 export function populateOpenApiStore(
   document: OpenAPIDefinition,
   storeCtx: OpenApiStoreContext,
@@ -118,8 +153,7 @@ export function populateOpenApiStore(
   const { resolver } = storeCtx;
   const doc = storeCtx.document;
 
-  qualifyBareMappingNames(document);
-  normalizeImplicitDiscriminators(document);
+  normalizeDiscriminators(document);
 
   const components = document.components;
 
@@ -167,26 +201,10 @@ export function populateOpenApiStore(
     const { sectionRbac, entries } = splitRbacSection(components.securitySchemes);
     for (const [name, rawSchema] of entries) {
       if (!rawSchema || typeof rawSchema !== 'object') continue;
-      const schema =
-        resolveRef<OpenAPISecurityScheme>(doc, rawSchema) ?? (rawSchema as OpenAPISecurityScheme);
-      if (!schema) continue;
-
-      const entry: SecuritySchemeEntry = {
-        id: name,
-        type: schema.type,
-        scheme: schema.scheme,
-        bearerFormat: schema.bearerFormat,
-        description: schema.description ? parseMarkdown(schema.description, options) : undefined,
-        in: schema.in,
-        paramName: schema.name,
-        openIdConnectUrl: schema.openIdConnectUrl,
-        oauth2MetadataUrl: schema.oauth2MetadataUrl,
-        deprecated: schema.deprecated,
-        flows: schema.flows,
-        ...rbacProp(readRbacScope(rawSchema) ?? readRbacScope(schema) ?? sectionRbac),
-      };
-
-      registerSecurityScheme(securitySchemeStore, entry);
+      registerSecurityScheme(
+        securitySchemeStore,
+        securitySchemeEntry(name, rawSchema, doc, options, sectionRbac),
+      );
     }
   }
 

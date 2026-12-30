@@ -16,6 +16,11 @@ import { reportError } from '../telemetry/reportError.js';
 
 export { isRecord };
 
+/** Content of `type` that shows nothing. */
+export function emptyContent(type: ContentType): ApiItemContent {
+  return { contentType: type, children: [] };
+}
+
 /** `build`, except that a throw is reported with the item label from `labelOf(...args)` and yields empty content of `type`. */
 export function withErrorHandling<Build extends (...args: never[]) => ApiItemContent>(
   labelOf: (...args: Parameters<Build>) => string,
@@ -33,7 +38,7 @@ export function withErrorHandling<Build extends (...args: never[]) => ApiItemCon
         label = 'item';
       }
       reportError('buildItem', error, `Could not build "${label}" from the API description`);
-      return { contentType: type, children: [] };
+      return emptyContent(type);
     }
   };
 }
@@ -129,6 +134,17 @@ export function registerExample(
     exampleStore[id] = { ...entry, id };
   }
   return id;
+}
+
+/**
+ * The values of a schema's `examples` list that a body without examples of its own offers. Empty
+ * for a schema with `example` or with fewer than two values: the sample generated from the schema
+ * already shows that value.
+ */
+export function schemaExampleValues(schema: unknown): unknown[] {
+  if (!isRecord(schema) || schema.example !== undefined) return [];
+  const { examples } = schema;
+  return Array.isArray(examples) && examples.length > 1 ? examples : [];
 }
 
 export function registerSecurityScheme(

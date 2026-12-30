@@ -103,7 +103,7 @@ function summarizeGraphqlJsType(type: GraphQLNamedType): TypeSummary {
       fields: Object.values(type.getFields()).map((field) => ({
         name: field.name,
         display: field.type.toString(),
-        deprecationReason: field.deprecationReason ?? null,
+        deprecationReason: summarizeDescription(field.deprecationReason),
         argsCount: 'args' in field ? field.args.length : 0,
       })),
     };
@@ -129,7 +129,7 @@ function summarizeStoredType(data: GraphqlTypeData): TypeSummary {
       fields: (data.fields ?? []).map((field) => ({
         name: field.name,
         display: field.type.display,
-        deprecationReason: field.deprecationReason ?? null,
+        deprecationReason: summarizeDescription(field.deprecationReason),
         argsCount: field.args?.length ?? 0,
       })),
     };
@@ -280,6 +280,31 @@ describe('GraphQL store population', () => {
       expect(status.enumValues?.[2].requiresScopes).toEqual({ scopes: [['status:hidden']] });
     });
 
+    it('parses markdown in the deprecation reasons of fields, arguments, input fields and enum values', () => {
+      const { store: reasonStore } = process(`
+        type Query {
+          books(
+            limit: Int @deprecated(reason: "Use \`first\`.")
+            filter: BookFilter
+          ): String @deprecated(reason: "Use \`library\`.")
+        }
+        input BookFilter {
+          name: String @deprecated(reason: "Use \`title\`.")
+        }
+        enum Genre {
+          POETRY @deprecated(reason: "Use \`VERSE\`.")
+        }
+      `);
+      const books = getTypeEntryData(reasonStore, 'Query').fields?.[0];
+      const name = getTypeEntryData(reasonStore, 'BookFilter').fields?.[0];
+      const poetry = getTypeEntryData(reasonStore, 'Genre').enumValues?.[0];
+
+      expect(isMarkdocAst(books?.deprecationReason)).toBe(true);
+      expect(isMarkdocAst(books?.args?.[0].deprecationReason)).toBe(true);
+      expect(isMarkdocAst(name?.deprecationReason)).toBe(true);
+      expect(isMarkdocAst(poetry?.deprecationReason)).toBe(true);
+    });
+
     it('serializes unions, inputs and scalars', () => {
       expect(getTypeEntryData(store, 'Pet')).toMatchObject({
         variant: 'union',
@@ -350,6 +375,58 @@ describe('GraphQL store population', () => {
       expect(JSON.parse(JSON.stringify(getTypeEntryData(store, 'UserFilter')))).not.toHaveProperty(
         'isOneOf',
       );
+    });
+  });
+
+  describe('directives applied to fields', () => {
+    let store: ApiStore;
+
+    beforeAll(() => {
+      ({ store } = process(`
+        directive @cost(weight: Int!) on FIELD_DEFINITION
+        directive @tag(name: String!) repeatable on FIELD_DEFINITION
+        directive @listSize(assumedSize: Int, slicingArguments: [String!]) on FIELD_DEFINITION
+        directive @shareable on FIELD_DEFINITION
+        directive @requiresScopes(scopes: [[String!]!]!) on FIELD_DEFINITION
+
+        interface Node {
+          id: ID! @tag(name: "public") @tag(name: "stable")
+        }
+
+        type Thread implements Node {
+          id: ID!
+          messages: [String]! @listSize(assumedSize: 10, slicingArguments: ["first", "last"]) @shareable
+          topic: String @deprecated(reason: "Use title") @requiresScopes(scopes: [["admin"]]) @cost(weight: 2)
+        }
+
+        type Query {
+          thread: Thread
+        }
+      `));
+    });
+
+    const fieldOf = (typeName: string, fieldName: string) =>
+      getTypeEntryData(store, typeName).fields?.find((field) => field.name === fieldName);
+
+    it('keeps the name and the SDL arguments of each directive applied to an object or interface field, in order', () => {
+      expect(fieldOf('Thread', 'messages')?.directives).toEqual([
+        { name: 'listSize', argsDisplay: 'assumedSize: 10, slicingArguments: ["first", "last"]' },
+        { name: 'shareable', argsDisplay: '' },
+      ]);
+      expect(fieldOf('Node', 'id')?.directives).toEqual([
+        { name: 'tag', argsDisplay: 'name: "public"' },
+        { name: 'tag', argsDisplay: 'name: "stable"' },
+      ]);
+    });
+
+    it('leaves out @deprecated and @requiresScopes, which have store fields of their own', () => {
+      expect(fieldOf('Thread', 'topic')?.directives).toEqual([
+        { name: 'cost', argsDisplay: 'weight: 2' },
+      ]);
+    });
+
+    it('writes no directives property for a field without any', () => {
+      expect(JSON.parse(JSON.stringify(fieldOf('Thread', 'id')))).not.toHaveProperty('directives');
     });
   });
 

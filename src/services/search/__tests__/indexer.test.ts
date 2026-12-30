@@ -1574,6 +1574,46 @@ describe('ApiDocsSearchIndexer', () => {
       expect(names).not.toContain('password');
     });
 
+    it('skips writeOnly fields whose schema is an allOf in response bodies', () => {
+      const schemaStore: Record<string, SchemaEntry> = {
+        'resp-schema': makeSchemaEntry({
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            source: {
+              writeOnly: true,
+              allOf: [{ type: 'object', properties: { medium: { type: 'string' } } }],
+            },
+          },
+        }),
+      };
+      const indexer = collected(
+        new ApiDocsSearchIndexer({
+          basePath: BASE_PATH,
+          store: { schemaStore: schemaStore },
+          document: EMPTY_DOC,
+        }),
+      );
+      indexer.addItem(
+        makeItem({
+          content: makeContent(contentType.ITEM, [
+            makeItemContentNode([], {
+              variant: 'responses',
+              responses: [
+                {
+                  code: '200',
+                  mediaTypeContent: { 'application/json': { schemaId: 'resp-schema' } },
+                },
+              ],
+            }),
+          ]),
+        }),
+      );
+
+      const [doc] = indexer.getResult();
+      expect((doc.parameters ?? []).map((p) => p.name)).toEqual(['name']);
+    });
+
     describe('webhook and callback (event) direction', () => {
       const schemaStore: Record<string, SchemaEntry> = {
         'event-schema': makeSchemaEntry({

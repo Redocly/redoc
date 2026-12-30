@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 import type {
   AsyncApiDefinition,
@@ -8,6 +8,7 @@ import type { ParseMarkdownOptions } from '../../../utils/parseMarkdown.js';
 
 import { createStoreContext } from '../../../helpers.js';
 import { buildSecurityRequirements } from '../security.js';
+import { collectReportedErrors } from '../../../../telemetry/reportError.js';
 import { markdocParser } from '../../../../components/markdoc/markdocParser.js';
 
 const OPTIONS = { markdownParser: markdocParser } as ParseMarkdownOptions;
@@ -46,6 +47,22 @@ describe('buildSecurityRequirements', () => {
       [{ name: 'userPass', type: 'userPassword', description: 'Broker user name and password.' }],
     ]);
     expect(build('userPass' as unknown as AsyncApiSecurityRequirement[])).toEqual([]);
+  });
+
+  it('drops a scope that is not a string from a scheme and from a 2.x requirement, and reports it', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const stop = collectReportedErrors();
+
+    const [[inline], [named]] = build([
+      { type: 'oauth2', scopes: [null, 'read'] } as unknown as AsyncApiSecurityRequirement,
+      { userPass: [null, 'write'] } as unknown as AsyncApiSecurityRequirement,
+    ]);
+    const reported = stop();
+
+    expect(inline.scopes).toStrictEqual(['read']);
+    expect(named.scopes).toStrictEqual(['write']);
+    expect(reported.map(({ id }) => id)).toStrictEqual(['invalidValue', 'invalidValue']);
+    expect(reported[0].error).toBeInstanceOf(TypeError);
   });
 
   it('copies a $ref to a component scheme from the store, named after the component', () => {

@@ -8,7 +8,7 @@ import { mergeEnvData, IS_BROWSER } from '../utils/environments.js';
 import type { EnvironmentData } from '../utils/environments.js';
 import { keepReadingSectionAnchored } from '../utils/scroll-anchoring.js';
 import { safeJsonParse } from '../utils/string.js';
-import { getWebStorage, writeWebStorage } from '../utils/web-storage.js';
+import { readWebStorage, writeWebStorage } from '../utils/web-storage.js';
 import { DEFAULT_LAYOUT } from '../options/constants.js';
 import { globalOptionsAtom, storeAtom } from './store.js';
 
@@ -67,7 +67,7 @@ const customStorage = {
     const persistedValue = safeJsonParse<unknown>(readAppState(ctx) ?? '');
     const appState = pickAppState(persistedValue);
     const sessionValue = safeJsonParse<object>(
-      getWebStorage('sessionStorage')?.getItem(sessionKey(ctx)) ?? '',
+      readWebStorage('sessionStorage', sessionKey(ctx)) ?? '',
     );
     const stored = {
       ...defaultAppStoreValue,
@@ -91,8 +91,7 @@ const customStorage = {
       typeof persistedValue.colorMode === 'string'
         ? persistedValue.colorMode
         : '';
-    const colorMode =
-      getWebStorage('localStorage')?.getItem(COLOR_MODE_STORAGE_KEY) || persistedColorMode;
+    const colorMode = readWebStorage('localStorage', COLOR_MODE_STORAGE_KEY) || persistedColorMode;
     if (colorMode) writeWebStorage('localStorage', COLOR_MODE_STORAGE_KEY, colorMode);
     return { ...stored, colorMode };
   },
@@ -211,8 +210,11 @@ const appSessionStore = atomWithStorage<AppSessionStore>(
     unsupportedFeatureScreen: false,
   },
   IS_BROWSER
-    ? // jotai reads a missing storage as empty, but its types leave out undefined.
-      createJSONStorage<AppSessionStore>(() => getWebStorage('sessionStorage') as Storage)
+    ? createJSONStorage<AppSessionStore>(() => ({
+        getItem: (key) => readWebStorage('sessionStorage', key),
+        setItem: (key, value) => writeWebStorage('sessionStorage', key, value),
+        removeItem: (key) => writeWebStorage('sessionStorage', key, null),
+      }))
     : undefined,
 );
 

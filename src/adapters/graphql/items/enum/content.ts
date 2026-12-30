@@ -4,14 +4,22 @@ import type { ParseMarkdownOptions } from '../../../utils/parseMarkdown.js';
 
 import { contentType, itemVariant, nodeTypes, panelKind } from '../../../../types/common.js';
 import { parseMarkdown } from '../../../utils/parseMarkdown.js';
+import { isEveryMemberDeprecated } from '../../utils/isEveryMemberDeprecated.js';
 
 export function buildEnumContent(
   enumType: GraphQLEnumType,
   markdownOptions: ParseMarkdownOptions,
 ): ApiItemContent {
   const values = enumType.getValues();
+  const deprecated = isEveryMemberDeprecated(enumType) || undefined;
   const containerChildren: ContentNode[] = [
-    { nodeType: nodeTypes.HEADER, level: 3, label: enumType.name, showPageActions: true },
+    {
+      nodeType: nodeTypes.HEADER,
+      level: 3,
+      label: enumType.name,
+      showPageActions: true,
+      graphqlDeprecated: deprecated,
+    },
   ];
 
   const descriptionContent = parseMarkdown(enumType.description, markdownOptions);
@@ -36,6 +44,7 @@ export function buildEnumContent(
         name: value.name,
         description: parseMarkdown(value.description, markdownOptions),
         deprecated: !!value.deprecationReason,
+        deprecationReason: parseMarkdown(value.deprecationReason, markdownOptions),
       })),
     });
   }
@@ -57,7 +66,7 @@ export function buildEnumContent(
   return {
     contentType: contentType.ITEM,
     itemVariant: itemVariant.ENUM,
-    meta: { name: enumType.name },
+    meta: { name: enumType.name, deprecated },
     children: [{ nodeType: nodeTypes.CONTAINER, children: containerChildren, panels }],
   };
 }

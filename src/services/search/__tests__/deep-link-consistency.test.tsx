@@ -704,6 +704,26 @@ describe('search deep links resolve to rendered field ids', () => {
     expect(deepLinks).toContain(link('path=pettype'));
   });
 
+  it('links the fields of options that inherit the discriminator host with a oneOf', () => {
+    const own = (name: string) => ({ type: 'object', properties: { [name]: { type: 'string' } } });
+    const schemas = {
+      Channel: {
+        type: 'object',
+        properties: { type: { type: 'string' } },
+        oneOf: [ref('Sms'), ref('Mail')],
+        discriminator: discriminator('type', { sms: 'Sms', mail: 'Mail' }),
+      },
+      Sms: { allOf: [ref('Channel'), own('phone')] },
+      Mail: { allOf: [ref('Channel'), own('address')] },
+    };
+    const fields = indexBodyFields(schemas, 'Channel');
+
+    expect(fields.map(({ deepLink }) => deepLink)).toEqual(
+      expect.arrayContaining([requestLink('path=&d=0/phone'), requestLink('path=&d=1/address')]),
+    );
+    expect(unrenderedFieldIds(fields, schemas, 'Channel')).toEqual([]);
+  });
+
   it('keeps the field path of a discriminator option that is a discriminator host', () => {
     const schemas = {
       Drink: {
@@ -744,6 +764,362 @@ describe('search deep links resolve to rendered field ids', () => {
     expect(deepLinks).toContain(requestLink('path=&d=0&d=1/milk'));
     expect(deepLinks).toContain(requestLink('path=&d=1/fruit'));
     expect(deepLinks).toContain(requestLink('path=&d=0/temperature'));
+  });
+
+  it.each(['3.0.3', '3.1.0'])(
+    'leaves out a request field with readOnly next to its $ref in OpenAPI %s',
+    (openapi) => {
+      const schemas = {
+        Pet: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            source: { readOnly: true, $ref: '#/components/schemas/Source' },
+          },
+        },
+        Source: { type: 'object', properties: { medium: { type: 'string' } } },
+      };
+      const fields = indexRequestBodyFields(
+        storeOf(schemas),
+        { ...DOCUMENT, openapi, components: { schemas } },
+        'components/schemas/Pet',
+      );
+
+      expect(fields.map(({ name }) => name)).toEqual(['id']);
+    },
+  );
+
+  describe('when an option inherits a schema that the walk entered before', () => {
+    const own = (name: string) => ({ type: 'object', properties: { [name]: { type: 'string' } } });
+    const options = {
+      Home: own('street'),
+      Farm: own('acres'),
+      Toy: own('squeak'),
+      Ball: own('bounce'),
+      Dog: own('packSize'),
+    };
+    const homeOrFarm = { oneOf: [ref('Home'), ref('Farm')] };
+    const toyOrBall = { oneOf: [ref('Toy'), ref('Ball')] };
+
+    it.each([
+      [
+        'another option',
+        {
+          Pet: { oneOf: [ref('Cat'), ref('Kitten')] },
+          Cat: { ...own('id'), ...homeOrFarm },
+          Kitten: { allOf: [ref('Cat'), own('size'), toyOrBall] },
+        },
+        ['&oneof=1&oneof=0&oneof=0/size', '&oneof=1&oneof=0&oneof=1/bounce'],
+      ],
+      [
+        'a part of the host',
+        {
+          Pet: { allOf: [ref('Animal'), { oneOf: [ref('Cat'), ref('Dog')] }] },
+          Animal: { ...own('id'), ...homeOrFarm },
+          Cat: { allOf: [ref('Animal'), own('size')] },
+        },
+        ['&oneof=0&oneof=0&oneof=0/size', '&oneof=0&oneof=1/packsize'],
+      ],
+      [
+        'a part of the host, before another group',
+        {
+          Pet: { allOf: [ref('Animal'), { oneOf: [ref('Cat'), ref('Dog')] }, toyOrBall] },
+          Animal: { ...own('id'), ...homeOrFarm },
+          Cat: { allOf: [ref('Animal'), own('size')] },
+        },
+        ['&oneof=0&oneof=0&oneof=1&oneof=1/bounce'],
+      ],
+      [
+        'the schema that lists the option',
+        {
+          Pet: { allOf: [ref('Animal'), toyOrBall] },
+          Animal: { ...own('id'), oneOf: [ref('Cat'), ref('Dog')] },
+          Cat: { allOf: [ref('Animal'), own('size')] },
+        },
+        ['&oneof=0&oneof=0/size', '&oneof=0&oneof=1/bounce'],
+      ],
+      [
+        'an option of the group before',
+        {
+          Pet: {
+            allOf: [{ oneOf: [ref('Cat'), ref('Dog')] }, { oneOf: [ref('Kitten'), ref('Dog')] }],
+          },
+          Cat: { ...own('id'), ...homeOrFarm },
+          Kitten: { allOf: [ref('Cat'), own('size')] },
+        },
+        ['&oneof=0&oneof=0&oneof=0&oneof=0/size', '&oneof=0&oneof=1&oneof=0&oneof=0/acres'],
+      ],
+    ])('links the fields of %s', (_name, pets, paths) => {
+      const schemas: Record<string, Record<string, unknown>> = { ...options, ...pets };
+      const fields = indexBodyFields(schemas, 'Pet');
+
+      expect(unrenderedFieldIds(fields, schemas, 'Pet')).toEqual([]);
+      expect(fields.map(({ deepLink }) => deepLink)).toEqual(
+        expect.arrayContaining(paths.map((path) => requestLink(`path=${path}`))),
+      );
+    });
+  });
+
+  it.each([
+    [
+      'two oneOf groups in one allOf',
+      {
+        allOf: [
+          ref('Base'),
+          { oneOf: [ref('Cat'), ref('Dog')] },
+          { oneOf: [ref('Pup'), ref('Old')] },
+        ],
+      },
+      ['&oneof=0&oneof=0/id', '&oneof=1&oneof=0/packsize', '&oneof=0&oneof=1/age'],
+    ],
+    [
+      'a oneOf group that an allOf part brings through its own allOf',
+      { allOf: [ref('Mixed'), { oneOf: [ref('Pup'), ref('Old')] }] },
+      ['&oneof=0&oneof=0/id', '&oneof=1&oneof=0/packsize', '&oneof=0&oneof=1/age'],
+    ],
+    [
+      'a oneOf group before an anyOf group',
+      {
+        allOf: [
+          ref('Base'),
+          { oneOf: [ref('Pup'), ref('Old')] },
+          { anyOf: [ref('Cat'), ref('Dog')] },
+        ],
+      },
+      ['&oneof=0&oneof=0/id', '&oneof=1&oneof=0/packsize', '&oneof=0&oneof=1/age'],
+    ],
+    [
+      'anyOf and oneOf side by side',
+      {
+        properties: { id: { type: 'string' } },
+        oneOf: [ref('Pup'), ref('Old')],
+        anyOf: [ref('Cat'), ref('Dog')],
+      },
+      ['&oneof=0&oneof=0/id', '&oneof=1&oneof=0/packsize', '&oneof=0&oneof=1/age'],
+    ],
+  ])('lands on the fields of %s', (_name, root, paths) => {
+    const object = (...names: string[]) => ({
+      type: 'object',
+      properties: Object.fromEntries(names.map((name) => [name, { type: 'string' }])),
+    });
+    const schemas = {
+      Pet: root,
+      Base: object('id'),
+      Mixed: { allOf: [ref('Base'), { oneOf: [ref('Cat'), ref('Dog')] }] },
+      Cat: { allOf: [object('huntingSkill')] },
+      Dog: object('packSize'),
+      Pup: object('litter'),
+      Old: object('age'),
+    };
+    const fields = indexBodyFields(schemas, 'Pet');
+
+    expect(fields.map(({ name }) => name).sort()).toEqual([
+      'age',
+      'huntingSkill',
+      'id',
+      'litter',
+      'packSize',
+    ]);
+    expect(fields.map(({ deepLink }) => deepLink)).toEqual(
+      expect.arrayContaining(paths.map((path) => requestLink(`path=${path}`))),
+    );
+    expect(unrenderedFieldIds(fields, schemas, 'Pet')).toEqual([]);
+
+    const holder = { ...schemas, Owner: { type: 'object', properties: { pet: ref('Pet') } } };
+    const nestedFields = indexBodyFields(holder, 'Owner');
+
+    expect(nestedFields).toHaveLength(fields.length + 1);
+    expect(unrenderedFieldIds(nestedFields, holder, 'Owner')).toEqual([]);
+  });
+
+  describe('beside another variant group', () => {
+    const object = (...names: string[]) => ({
+      type: 'object',
+      properties: Object.fromEntries(names.map((name) => [name, { type: 'string' }])),
+    });
+    const kind = { propertyName: 'kind' };
+    const mapping = { cat: ref('Cat').$ref, dog: ref('Dog').$ref };
+    const pets = { oneOf: [ref('Cat'), ref('Dog')] };
+    const ages = { oneOf: [ref('Pup'), ref('Old')] };
+    const base = {
+      Base: object('id'),
+      Cat: object('kind', 'huntingSkill'),
+      Dog: object('kind', 'packSize'),
+      Pup: object('litter'),
+      Old: object('age'),
+      Home: object('street'),
+      Farm: object('barn'),
+    };
+    const places = { oneOf: [ref('Home'), ref('Farm')] };
+
+    it.each([
+      ['a first option with its own group', { Cat: { ...base.Cat, ...places } }, [pets, ages]],
+      ['a later option with its own group', { Dog: { ...base.Dog, ...places } }, [pets, ages]],
+      [
+        'an option of the last group with its own group',
+        { Old: { ...base.Old, ...places } },
+        [pets, ages],
+      ],
+      [
+        'an anyOf option with its own oneOf before another group',
+        { Cat: { ...base.Cat, ...places } },
+        [{ anyOf: pets.oneOf }, ages],
+      ],
+      [
+        'an option that gets its own group from an allOf part',
+        { Cat: { allOf: [base.Cat, places] } },
+        [pets, ages],
+      ],
+    ])('links %s to the rendered fields', (_name, changed, groups) => {
+      const schemas = { ...base, ...changed, Pet: { allOf: [ref('Base'), ...groups] } };
+      const fields = indexBodyFields(schemas, 'Pet');
+
+      expect(new Set(fields.map(({ name }) => name))).toEqual(
+        new Set(['id', 'kind', 'huntingSkill', 'packSize', 'litter', 'age', 'street', 'barn']),
+      );
+      expect(unrenderedFieldIds(fields, schemas, 'Pet')).toEqual([]);
+    });
+
+    it.each([
+      ['next to the group', { ...base.Base, ...pets }],
+      ['in another allOf part', { allOf: [ref('Base'), pets] }],
+    ])('links the host fields %s when the first option has its own group', (_name, Pet) => {
+      const schemas = { ...base, Cat: { ...base.Cat, ...places }, Pet };
+      const fields = indexBodyFields(schemas, 'Pet');
+
+      expect(fields.map(({ name }) => name)).toContain('id');
+      expect(unrenderedFieldIds(fields, schemas, 'Pet')).toEqual([]);
+    });
+
+    it('links the host fields when the first option is a discriminator host', () => {
+      const schemas = {
+        ...base,
+        Animal: { oneOf: [ref('Cat'), ref('Dog')], discriminator: { ...kind, mapping } },
+        Pet: { ...base.Base, oneOf: [ref('Animal'), ref('Pup')] },
+      };
+      const fields = indexBodyFields(schemas, 'Pet');
+
+      expect(fields.map(({ name }) => name)).toContain('id');
+      expect(unrenderedFieldIds(fields, schemas, 'Pet')).toEqual([]);
+    });
+
+    const chain = (depth: number) => ({
+      ...base,
+      ...Object.fromEntries(
+        Array.from({ length: depth }, (_, level) => [
+          `Level${level}`,
+          {
+            allOf: [
+              object(`field${level}`),
+              { oneOf: [ref(`Level${level + 1}`), ref('Pup')] },
+              { oneOf: [ref(`Level${level + 1}`), ref('Old')] },
+            ],
+          },
+        ]),
+      ),
+      [`Level${depth}`]: object('leaf'),
+    });
+
+    it.each([2, 3])(
+      'links a chain of %i levels whose groups repeat the same first option',
+      (depth) => {
+        const schemas = chain(depth);
+        const fields = indexBodyFields(schemas, 'Level0');
+
+        expect(fields.map(({ name }) => name)).toContain('field0');
+        expect(unrenderedFieldIds(fields, schemas, 'Level0')).toEqual([]);
+      },
+    );
+
+    it('keeps the links of a deep chain short', () => {
+      const fields = indexBodyFields(chain(20), 'Level0');
+
+      expect(fields.map(({ name }) => name)).toContain('field0');
+      expect(Math.max(...fields.map(({ deepLink }) => deepLink.length))).toBeLessThan(2_000);
+    });
+
+    it.each([
+      ['next to its own group', { ...base.Base, oneOf: [ref('Node'), ref('Pup')] }, ['litter']],
+      [
+        'beside another group',
+        { allOf: [ref('Base'), { oneOf: [ref('Node'), ref('Pup')] }, ages] },
+        ['litter', 'age'],
+      ],
+      [
+        'beside an inline group',
+        {
+          allOf: [
+            ref('Base'),
+            { oneOf: [ref('Node'), ref('Pup')] },
+            { oneOf: [object('x'), object('y')] },
+          ],
+        },
+        ['litter', 'x', 'y'],
+      ],
+    ])(
+      'links the fields of a schema that is an option of its own group %s',
+      (_name, Node, names) => {
+        const schemas = { ...base, Node };
+        const fields = indexBodyFields(schemas, 'Node');
+
+        expect(fields.map(({ name }) => name)).toEqual(expect.arrayContaining(['id', ...names]));
+        expect(unrenderedFieldIds(fields, schemas, 'Node')).toEqual([]);
+      },
+    );
+
+    it('indexes an option whose allOf parts share their bases', () => {
+      const depth = 10;
+      const parts = ['A', 'B', 'C', 'D'];
+      const levels = Object.fromEntries(
+        Array.from({ length: depth }, (_, level) =>
+          parts.map((part) => [
+            `${part}${level}`,
+            {
+              allOf: [
+                object(`${part}${level}`),
+                ...parts.map((next) => ref(`${next}${level + 1}`)),
+              ],
+            },
+          ]),
+        ).flat(),
+      );
+      const leaves = Object.fromEntries(parts.map((part) => [`${part}${depth}`, object('leaf')]));
+      const schemas = {
+        ...base,
+        ...levels,
+        ...leaves,
+        Pet: { allOf: [ref('Base'), { oneOf: [ref('A0'), ref('Pup')] }, ages] },
+      };
+
+      expect(indexBodyFields(schemas, 'Pet').map(({ name }) => name)).toContain('id');
+    }, 1_000);
+
+    it.each([
+      ['without a mapping, first', [{ ...pets, discriminator: kind }, ages]],
+      ['without a mapping, last', [ages, { ...pets, discriminator: kind }]],
+      ['with a mapping, first', [{ ...pets, discriminator: { ...kind, mapping } }, ages]],
+      ['with a mapping, last', [ages, { ...pets, discriminator: { ...kind, mapping } }]],
+    ])('links only rendered fields for a discriminator group %s', (_name, groups) => {
+      const schemas = { ...base, Pet: { allOf: [ref('Base'), ...groups] } };
+      const fields = indexBodyFields(schemas, 'Pet');
+
+      expect(fields).not.toHaveLength(0);
+      expect(unrenderedFieldIds(fields, schemas, 'Pet')).toEqual([]);
+    });
+  });
+
+  it('indexes the other options when a group has an empty entry', () => {
+    const object = (name: string) => ({ type: 'object', properties: { [name]: {} } });
+    const fields = indexBodyFields(
+      {
+        Pet: { allOf: [{ oneOf: [null, ref('Dog')] }, { oneOf: [ref('Pup')] }] },
+        Dog: object('packSize'),
+        Pup: object('litter'),
+      },
+      'Pet',
+    );
+
+    expect(fields.map(({ name }) => name).sort()).toEqual(['litter', 'packSize']);
   });
 
   it('keeps the outer discriminator row for a nested host on the same property', () => {

@@ -1,0 +1,20 @@
+openapi: 3.1.0
+info:
+  title: Cafe MCP server
+  version: 1.0.0
+servers:
+  - url: https://cafe.example.com/mcp
+paths: {}
+x-mcp:
+  protocolVersion: '2025-06-18'
+  capabilities:
+    prompts: {}
+    tools: {}
+  tools:
+    - name: list_menu
+      description: Lists the menu items
+      inputSchema:
+        type: object
+        properties:
+          limit:
+            type: number

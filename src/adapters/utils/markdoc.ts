@@ -402,13 +402,15 @@ export function buildMarkdownSectionItem({
   };
 }
 
+/** The sections of the API description under `basePath`; none when `hideInfoSection` is `true`. */
 export function collectMarkdownSections(
   description: Node | Node[] | string | undefined,
   basePath: string,
-  options: ParseMarkdownOptions,
+  options: ParseMarkdownOptions & { hideInfoSection?: boolean },
 ): { sectionItems: ApiItem[]; sectionChildren: ContentNode[] } {
   const sectionItems: ApiItem[] = [];
   const sectionChildren: ContentNode[] = [];
+  if (options.hideInfoSection) return { sectionItems, sectionChildren };
 
   for (const heading of extractMarkdownSections(description, options, '')) {
     const { item, children } = buildSectionItemWithChildren(heading, basePath);

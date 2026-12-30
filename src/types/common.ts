@@ -145,6 +145,7 @@ export const contentNodeVariant = {
   PARAMETERS: 'parameters',
   COOKIES: 'cookies',
   BODY: 'body',
+  SERVERS: 'servers',
   GRPC_REQUEST: 'grpc-request',
   GRPC_RESPONSE: 'grpc-response',
   RESPONSES: 'responses',
@@ -158,6 +159,7 @@ export const contentNodeVariant = {
   IMPLEMENTS: 'implements',
   IMPLEMENTED_BY: 'implemented-by',
   REQUIRES_SCOPES: 'requires-scopes',
+  APPLIED_DIRECTIVES: 'applied-directives',
 } as const;
 
 export type ContentNodeVariant = ObjectValues<typeof contentNodeVariant>;

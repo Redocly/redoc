@@ -5,14 +5,22 @@ import type { ParseMarkdownOptions } from '../../../utils/parseMarkdown.js';
 import { contentType, itemVariant, nodeTypes, panelKind } from '../../../../types/common.js';
 import { parseMarkdown } from '../../../utils/parseMarkdown.js';
 import { graphqlContext } from '../../buildContext.js';
+import { isEveryMemberDeprecated } from '../../utils/isEveryMemberDeprecated.js';
 
 export function buildInterfaceContent(
   interfaceType: GraphQLInterfaceType,
   markdownOptions: ParseMarkdownOptions,
 ): ApiItemContent {
   const schemaId = `types/${interfaceType.name}`;
+  const deprecated = isEveryMemberDeprecated(interfaceType) || undefined;
   const containerChildren: ContentNode[] = [
-    { nodeType: nodeTypes.HEADER, level: 3, label: interfaceType.name, showPageActions: true },
+    {
+      nodeType: nodeTypes.HEADER,
+      level: 3,
+      label: interfaceType.name,
+      showPageActions: true,
+      graphqlDeprecated: deprecated,
+    },
   ];
 
   const descriptionContent = parseMarkdown(interfaceType.description, markdownOptions);
@@ -97,7 +105,7 @@ export function buildInterfaceContent(
   return {
     contentType: contentType.ITEM,
     itemVariant: itemVariant.INTERFACE,
-    meta: { name: interfaceType.name },
+    meta: { name: interfaceType.name, deprecated },
     children: [{ nodeType: nodeTypes.CONTAINER, children: containerChildren, panels }],
   };
 }

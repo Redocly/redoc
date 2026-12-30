@@ -14,6 +14,8 @@ import { markdocParser } from '../../../../../components/markdoc/markdocParser.j
 
 const schema = buildASTSchema(
   parseGraphQL(`
+    directive @cost(weight: Int!) on FIELD_DEFINITION
+
     type Query {
       """Search the inventory (legacy)."""
       oldSearch(query: String!): [Book!]!
@@ -24,7 +26,7 @@ const schema = buildASTSchema(
         id: ID!
         format: String @deprecated(reason: "Use **\`getBookV2.format\`** instead.")
         includeArchived: Boolean = false @deprecated(reason: "Replaced by \`audience\` filter.")
-      ): Book
+      ): Book @cost(weight: 5)
     }
     type Book { id: ID! }
   `),
@@ -110,5 +112,23 @@ describe('buildOperationContent — arguments', () => {
         deprecationReason: 'Replaced by `audience` filter.',
       },
     ]);
+  });
+});
+
+describe('buildOperationContent — applied directives', () => {
+  const sections = (fieldName: string) =>
+    buildContent(fieldName).flatMap((c) => (c.nodeType === nodeTypes.ITEM ? c.variant : []));
+
+  it('adds a section for the directives of the operation between its scopes and its arguments', () => {
+    expect(sections('getBook')).toEqual([
+      'requires-scopes',
+      'applied-directives',
+      'graphql-args',
+      'return-type',
+    ]);
+  });
+
+  it('adds no section for an operation whose only directive is @deprecated', () => {
+    expect(sections('oldSearch')).not.toContain('applied-directives');
   });
 });

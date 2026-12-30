@@ -27,6 +27,7 @@ import { resolveInDoc } from '../../utils/resolveInDoc.js';
 import { buildSecurityRequirements } from '../../utils/security.js';
 import { resolveAsyncApiSchema } from '../../utils/resolve-schema.js';
 import { asyncApiContext } from '../../buildContext.js';
+import { nestedRbacScope, readRbacScope, rbacProp } from '../../../rbac.js';
 import { relativeLink } from '../../routes.js';
 
 type OperationContentInput = {
@@ -207,6 +208,9 @@ function _buildOperationContent({
       replyParts.push(`Messages: ${replyMessageNames}`);
     }
     if (replyParts.length > 0) {
+      const replyRbac = rbacProp(
+        nestedRbacScope(readRbacScope(operation.reply), readRbacScope(replyChannel)),
+      );
       containerChildren.push(
         {
           nodeType: nodeTypes.HEADER,
@@ -214,10 +218,12 @@ function _buildOperationContent({
           label: 'Reply',
           labelTranslationKey: 'reply',
           deepLinkSuffix: 'reply',
+          ...replyRbac,
         },
         {
           nodeType: nodeTypes.MARKDOC,
           content: parseMarkdown(replyParts.join('\n\n'), options) ?? ([] as Node[]),
+          ...replyRbac,
         },
       );
     }

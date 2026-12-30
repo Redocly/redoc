@@ -38,7 +38,9 @@ export function ServerItem({ server }: { server: ServerData }): ReactElement {
       </ServerTitleWrapper>
 
       <TitleWrap>
-        <Title suppressHydrationWarning>{url}</Title>
+        <Title translate="no" suppressHydrationWarning>
+          {url}
+        </Title>
         <CopyButton data={url} key={url} />
       </TitleWrap>
 
@@ -50,10 +52,12 @@ export function ServerItem({ server }: { server: ServerData }): ReactElement {
           <ServerVariablesContainer>
             {Object.entries(server.variables || {}).map(([varName, varValue]) => (
               <ServerVariableContainer key={varName}>
-                <ServerVariableName>{varName}</ServerVariableName>
+                <ServerVariableName translate="no">{varName}</ServerVariableName>
                 <Variable>
                   {translate('default', 'Default')}{' '}
-                  <Tag className="tag-grey">{varValue.default}</Tag>
+                  <Tag className="tag-grey" translate="no">
+                    {varValue.default}
+                  </Tag>
                 </Variable>
 
                 {varValue.description &&
@@ -67,7 +71,7 @@ export function ServerItem({ server }: { server: ServerData }): ReactElement {
                     {translate('enum', 'Enum')}{' '}
                     <TagWrapper>
                       {varValue.enum.map((el) => (
-                        <Tag className="tag-grey" key={el}>
+                        <Tag className="tag-grey" key={el} translate="no">
                           {el}
                         </Tag>
                       ))}

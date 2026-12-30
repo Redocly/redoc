@@ -145,7 +145,7 @@ describe('SecurityFlowDetail rendering', () => {
     expect(link).toHaveAttribute('href', 'https://auth.example.com/device');
   });
 
-  it('toggles the optional-scopes section visibility on click', () => {
+  it('toggles the visibility of the scopes that are not required on click', () => {
     render(
       <SecurityFlowDetail
         scheme={{
@@ -160,10 +160,75 @@ describe('SecurityFlowDetail rendering', () => {
         }}
       />,
     );
-    const toggle = screen.getByRole('button', { name: /Show optional scopes/, expanded: false });
+    const toggle = screen.getByRole('button', { name: /Show other scopes/, expanded: false });
     fireEvent.click(toggle);
     expect(
-      screen.getByRole('button', { name: /Hide optional scopes/, expanded: true }),
+      screen.getByRole('button', { name: /Hide other scopes/, expanded: true }),
     ).toBeInTheDocument();
+  });
+
+  it('shows the required scopes above the other scopes', () => {
+    render(
+      <SecurityFlowDetail
+        scheme={{
+          name: 'oauth2',
+          type: 'oauth2',
+          scopes: ['read:pets'],
+          flows: {
+            clientCredentials: {
+              tokenUrl: 'https://auth.example.com/token',
+              scopes: { 'read:pets': 'Read pets', 'write:pets': 'Write pets' },
+            },
+          },
+        }}
+      />,
+    );
+
+    const required = screen.getByText('Read pets');
+    const others = screen.getByRole('button', { name: 'Show other scopes' });
+    expect(required.compareDocumentPosition(others)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('marks the API key name translate="no", and not its label', () => {
+    render(
+      <SecurityFlowDetail
+        scheme={{ name: 'api_key', type: 'apiKey', in: 'header', paramName: 'X-Api-Key' }}
+      />,
+    );
+
+    expect(screen.getByText('X-Api-Key')).toHaveAttribute('translate', 'no');
+    expect(screen.getByText('Header parameter name:').closest('[translate]')).toBeNull();
+  });
+
+  it('marks the OAuth URLs and scopes translate="no", and not their labels and descriptions', () => {
+    render(
+      <SecurityFlowDetail
+        scheme={{
+          name: 'oauth2',
+          type: 'oauth2',
+          scopes: ['write:pets'],
+          flows: {
+            authorizationCode: {
+              authorizationUrl: 'https://auth.example.com/authorize',
+              tokenUrl: 'https://auth.example.com/token',
+              scopes: { 'write:pets': 'Change pets', 'read:pets': 'Read pets' },
+            },
+          },
+        }}
+      />,
+    );
+
+    const values = [
+      'https://auth.example.com/authorize',
+      'https://auth.example.com/token',
+      'write:pets',
+      'read:pets',
+    ];
+    for (const value of values) {
+      expect(screen.getByText(value).closest('[translate="no"]')).not.toBeNull();
+    }
+    for (const text of ['Token URL:', 'Change pets', 'Read pets', 'Required scopes']) {
+      expect(screen.getByText(text).closest('[translate]')).toBeNull();
+    }
   });
 });

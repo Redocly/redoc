@@ -300,6 +300,61 @@ describe('normalizeOptions', () => {
     });
   });
 
+  describe('gRPC', () => {
+    let warnSpy: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      warnSpy.mockRestore();
+    });
+
+    const normalizeGrpc = (options: Record<string, unknown>) => {
+      const { protocols, securitySchemes, security, headers } = normalizeOptions(
+        options as RawApiDocsOptions,
+      );
+      return { protocols, securitySchemes, security, headers };
+    };
+
+    it('keeps the options as configured and reads `protocols` from an attribute string', () => {
+      const options = {
+        protocols: ['connect', 'grpc'],
+        securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } },
+        security: [{ bearer: [] }],
+        headers: [{ name: 'X-Request-Id', description: 'Request ID.', required: true }],
+      };
+      expect(normalizeGrpc(options)).toEqual(options);
+      expect(normalizeGrpc({ ...options, protocols: 'connect, grpc' })).toEqual(options);
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('drops repeated and unknown protocols and warns about an unknown one', () => {
+      const { protocols } = normalizeGrpc({ protocols: ['rest', 'connect', 'connect'] });
+      expect(protocols).toEqual(['connect']);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([[{ 'X-Tenant': 'a' }], ['X-Tenant']])(
+      'ignores `headers` that are not a list and warns: %j',
+      (value) => {
+        expect(normalizeGrpc({ headers: value }).headers).toBeUndefined();
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('leaves absent options undefined', () => {
+      expect(normalizeGrpc({})).toEqual({
+        protocols: undefined,
+        securitySchemes: undefined,
+        security: undefined,
+        headers: undefined,
+      });
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+  });
+
   describe('AsyncAPI', () => {
     it('applies protocol and basePath defaults', () => {
       const raw: RawApiDocsOptions = {
@@ -379,6 +434,7 @@ describe('normalizeOptions', () => {
       'sanitize',
       'onlyRequiredInSamples',
       'hidePropertiesPrefix',
+      'sortOperationsAlphabetically',
     ] as const;
 
     it.each(FLAGS)('%s defaults to false', (flag) => {

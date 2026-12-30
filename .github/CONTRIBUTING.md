@@ -78,7 +78,7 @@ There are some other scripts available in the `scripts` section of the `package.
 - **`src`**: contains the source code. The codebase is written in Typescript. CSS styles are managed with [Styled components](https://www.styled-components.com/). State is managed by [Jotai](https://github.com/pmndrs/jotai)
 
   - **`src/components`**: contains main visual components
-  - **`src/adapters`**: builds the rendered docs tree from OpenAPI, AsyncAPI, and GraphQL definitions
+  - **`src/adapters`**: builds the rendered docs tree from OpenAPI, AsyncAPI, GraphQL, and gRPC definitions
   - **`src/services`**: contains different services used by Redoc
   - **`src/types`**: contains extra typescript typings including OpenAPI doc typings
   - **`src/utils`**: utility functions

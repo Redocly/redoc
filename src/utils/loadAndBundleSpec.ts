@@ -3,6 +3,8 @@ import {
   BaseResolver,
   bundle,
   detectSpec,
+  isSupportedExtension,
+  parseYaml,
   readFileFromUrl,
   Source,
   YamlParseError,
@@ -26,6 +28,9 @@ const JSON_START_PATTERN = /^\s*[[{]/;
  * In the browser, every reference is a URL and every document is read with the configured fetch.
  */
 class DefinitionResolver extends BaseResolver {
+  /** The error of each document that the browser could not request, by URL. */
+  readonly failedRequests = new Map<string, unknown>();
+
   resolveExternalRef(base: string | null, ref: string): string {
     return IS_BROWSER && base
       ? resolveDefinitionRef(base, ref)
@@ -41,8 +46,13 @@ class DefinitionResolver extends BaseResolver {
     } catch {
       throw new Error(`Cannot resolve ${absoluteRef}: its document URL cannot be a base URL`);
     }
-    const { body, mimeType } = await readFileFromUrl(absoluteRef, this.config.http);
-    return new Source(absoluteRef, body, mimeType);
+    try {
+      const { body, mimeType } = await readFileFromUrl(absoluteRef, this.config.http);
+      return new Source(absoluteRef, body, mimeType);
+    } catch (error) {
+      this.failedRequests.set(absoluteRef, error);
+      throw error;
+    }
   }
 
   parseDocument(source: Source, isRoot = false): Document {
@@ -50,10 +60,26 @@ class DefinitionResolver extends BaseResolver {
       try {
         return { source, parsed: JSON.parse(source.body) };
       } catch {
-        return super.parseDocument(source, isRoot);
+        return this.parseYamlDocument(source, isRoot);
       }
     }
-    return super.parseDocument(source, isRoot);
+    return this.parseYamlDocument(source, isRoot);
+  }
+
+  private parseYamlDocument(source: Source, isRoot: boolean): Document {
+    if (!IS_BROWSER) return super.parseDocument(source, isRoot);
+    // `super.parseDocument` calls `URL.canParse`, which Chrome 109 does not have.
+    const { absoluteRef, body, mimeType } = source;
+    const isYaml =
+      isRoot ||
+      isSupportedExtension(new URL(absoluteRef).pathname) ||
+      /json|yaml|openapi/.test(mimeType ?? '');
+    if (!isYaml) return { source, parsed: body };
+    try {
+      return { source, parsed: parseYaml(body, { filename: absoluteRef }) };
+    } catch (error) {
+      throw new YamlParseError(error as Error, source);
+    }
   }
 }
 
@@ -83,6 +109,7 @@ export async function loadAndBundleDefinition(
   let lastStatus: number | undefined;
   if (IS_BROWSER) {
     const trackedFetch = async (url: string, init?: RequestInit): Promise<Response> => {
+      lastStatus = undefined;
       const response = await fetchDefinition(url, init);
       lastStatus = response.status;
       return response;
@@ -129,9 +156,12 @@ export async function loadAndBundleDefinition(
       error,
       'Could not bundle the API description; rendering it as is',
     );
-    return unbundled;
+    parsed = unbundled;
   }
 
+  for (const [url, error] of externalRefResolver.failedRequests) {
+    reportError('loadExternalRef', error, `Could not load ${url}`);
+  }
   return parsed;
 }
 

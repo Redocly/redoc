@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import type { ItemContentNode } from '../../../types/content.js';
 
 import { DeprecatedBadge } from '../../Schema/styled.js';
+import { DeprecationReason } from '../../graphql/DeprecationReason.js';
 import { renderDescription } from '../../graphql/renderDescription.js';
 import { PanelAnnotation } from '../../graphql/styled.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
@@ -20,7 +21,7 @@ export function ValuesSection({ node }: { node: ItemContentNode }): ReactElement
       {values.map((value) => (
         <ValueItem key={value.name}>
           <ValueRow>
-            <ValueName>
+            <ValueName translate="no">
               {value.name}
               {value.number === undefined ? null : <ValueNumber> = {value.number}</ValueNumber>}
             </ValueName>
@@ -32,6 +33,7 @@ export function ValuesSection({ node }: { node: ItemContentNode }): ReactElement
           {hasValueDescription(value.description) && (
             <ValueDescription>{renderDescription(value.description)}</ValueDescription>
           )}
+          {value.deprecationReason && <DeprecationReason reason={value.deprecationReason} />}
         </ValueItem>
       ))}
     </ValueList>

@@ -865,6 +865,113 @@ describe('SwitcherRenderer discriminator options that are discriminator hosts', 
   });
 });
 
+describe('SwitcherRenderer discriminator options that have their own oneOf', () => {
+  const field = (type: string): PropertyType => ({ type });
+  const dogRows = { kind: field('string'), bark: field('boolean') };
+  const renderPet = (level = 0, fieldParentsName: string[] = []) => {
+    const size: SwitcherType = {
+      type: 'oneOf',
+      label: switcherLabel.ONE_OF,
+      options: {
+        Small: opt({ properties: { ...dogRows, lapSize: field('integer') } }),
+        Big: opt({ properties: { ...dogRows, guards: field('boolean') } }),
+      },
+    };
+    const switcher = makeDiscriminator('kind', {
+      CAT: { properties: { kind: field('string'), meow: field('boolean') } },
+      DOG: { properties: dogRows, switcher: size },
+    });
+    const rendered = renderWithStore(
+      <SwitcherRenderer
+        property={makeSwitcherProperty(switcher)}
+        level={level}
+        fieldParentsName={fieldParentsName}
+      />,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'DOG' }));
+    return rendered;
+  };
+
+  it('shows the fields of the picked option without a toggle when the schema is in a property', () => {
+    renderPet(2, ['pet']);
+
+    expect(screen.getByText('lapSize')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /show/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the switcher of the selected option below its fields', () => {
+    renderPet();
+
+    const bark = screen.getByText('bark');
+    const small = screen.getByRole('tab', { name: 'Small' });
+    expect(bark.compareDocumentPosition(small) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('lapSize')).toBeInTheDocument();
+  });
+
+  it('lists a field of the option once, above the switcher', () => {
+    renderPet();
+
+    expect(screen.getAllByText('bark')).toHaveLength(1);
+    expect(screen.getAllByRole('tab', { name: 'DOG' })).toHaveLength(1);
+  });
+
+  it('shows the fields of the option picked in that switcher', () => {
+    renderPet();
+    fireEvent.click(screen.getByRole('tab', { name: 'Big' }));
+
+    expect(screen.getByText('guards')).toBeInTheDocument();
+    expect(screen.queryByText('lapSize')).not.toBeInTheDocument();
+  });
+
+  it('stores the pick under the key of the selected discriminator option', () => {
+    const { store } = renderPet();
+    fireEvent.click(screen.getByRole('tab', { name: 'Big' }));
+
+    expect(store.get(itemStoreAtom(TEST_ITEM_ID)).activeOneOf[`&d=1/${switcherLabel.ONE_OF}`]).toBe(
+      1,
+    );
+  });
+
+  it('marks a field above the switcher as required only for the option that requires it', () => {
+    const size: SwitcherType = {
+      type: 'oneOf',
+      label: switcherLabel.ONE_OF,
+      options: {
+        Small: opt({ properties: { ...dogRows, bark: { type: 'boolean', isRequired: true } } }),
+        Big: opt({ properties: dogRows }),
+      },
+    };
+    const switcher = makeDiscriminator('kind', {
+      DOG: { properties: dogRows, switcher: size },
+      CAT: { properties: { kind: field('string') } },
+    });
+    renderWithStore(
+      <SwitcherRenderer
+        property={makeSwitcherProperty(switcher)}
+        level={0}
+        fieldParentsName={[]}
+      />,
+    );
+
+    const bark = screen.getByText('bark');
+    const small = screen.getByRole('tab', { name: 'Small' });
+    expect(bark.compareDocumentPosition(small) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText('required')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Big' }));
+    expect(screen.getAllByText('bark')).toHaveLength(1);
+    expect(screen.queryByText('required')).not.toBeInTheDocument();
+  });
+
+  it('shows no switcher for an option without one', () => {
+    renderPet();
+    fireEvent.click(screen.getByRole('tab', { name: 'CAT' }));
+
+    expect(screen.queryByRole('tab', { name: 'Small' })).not.toBeInTheDocument();
+    expect(screen.getByText('meow')).toBeInTheDocument();
+  });
+});
+
 describe('SwitcherRenderer oneOf variant selection UI', () => {
   it('uses Segmented tablist for at most five variants and snapshots selector subtree', () => {
     const property = makeSwitcherProperty(makeOneOf(5));
@@ -1722,6 +1829,36 @@ describe('OneOfSwitcher variant nesting chrome', () => {
 
     fireEvent.click(screen.getByText(/^show/i));
     expect(screen.getByText('note')).toBeInTheDocument();
+  });
+
+  it('shows the switcher of the next group directly below the selected option', () => {
+    const inner: SwitcherType = {
+      type: 'oneOf',
+      label: switcherLabel.ONE_OF,
+      options: {
+        Courier: opt({ properties: { courierId: { type: 'string' } } }),
+        Pickup: opt({ properties: { shopId: { type: 'string' } } }),
+      },
+    };
+    const outer: SwitcherType = {
+      type: 'oneOf',
+      label: switcherLabel.ONE_OF,
+      options: {
+        Card: opt({ properties: { cardNumber: { type: 'string' } }, switcher: inner }),
+        Bank: opt({ properties: { iban: { type: 'string' } }, switcher: inner }),
+      },
+    };
+
+    renderWithStore(
+      <SwitcherRenderer
+        property={makeSwitcherProperty(outer)}
+        level={2}
+        fieldParentsName={['delivery']}
+      />,
+    );
+
+    expect(screen.getByRole('tab', { name: 'Courier' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Show/ })).toHaveLength(1);
   });
 
   it('colors the variant nesting chrome with the owning row level, matching plain objects', () => {

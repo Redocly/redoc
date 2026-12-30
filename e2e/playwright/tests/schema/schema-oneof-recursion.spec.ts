@@ -34,10 +34,10 @@ test.describe('OneOf/AnyOf Titles', () => {
     ).toBeVisible();
     await expect(
       page.locator('[id="cases/error/path=example_property"]').getByText('Complex'),
-    ).not.toBeVisible();
+    ).toBeHidden();
     await expect(
       page.locator('[id="cases/error/path=example_property"]').getByText('Recursive'),
-    ).not.toBeVisible();
+    ).toBeHidden();
   });
 
   test('should display correct anyOf/oneOf without recursion label and duplications', async ({
@@ -56,8 +56,8 @@ test.describe('OneOf/AnyOf Titles', () => {
         .getSection()
         .getByText('List of allowed values. Available for custom fields with types'),
     ).toHaveCount(1);
-    await expect(section.getSection().getByText('Complex')).not.toBeVisible();
-    await expect(section.getSection().getByText('Recursive')).not.toBeVisible();
+    await expect(section.getSection().getByText('Complex')).toBeHidden();
+    await expect(section.getSection().getByText('Recursive')).toBeHidden();
   });
 
   test('should display correct oneOf with labels and descriptions', async ({ page }) => {
@@ -72,10 +72,10 @@ test.describe('OneOf/AnyOf Titles', () => {
 
     await expect(
       page.locator('[id="cases/oneoflabelsanddescriptions/request/body"]').getByText('Complex'),
-    ).not.toBeVisible();
+    ).toBeHidden();
     await expect(
       page.locator('[id="cases/oneoflabelsanddescriptions/request/body"]').getByText('Recursive'),
-    ).not.toBeVisible();
+    ).toBeHidden();
   });
 
   test('should display correct descriptions without recursion label', async ({ page }) => {
@@ -89,8 +89,8 @@ test.describe('OneOf/AnyOf Titles', () => {
       page.locator(`[id="${responseId}"]`).getByText('The signature SVG for the contract document'),
     ).toHaveCount(1);
 
-    await expect(page.locator(`[id="${responseId}"]`).getByText('Complex')).not.toBeVisible();
-    await expect(page.locator(`[id="${responseId}"]`).getByText('Recursive')).not.toBeVisible();
+    await expect(page.locator(`[id="${responseId}"]`).getByText('Complex')).toBeHidden();
+    await expect(page.locator(`[id="${responseId}"]`).getByText('Recursive')).toBeHidden();
   });
 
   test('should display correct schema without recursion label', async ({ page }) => {
@@ -98,8 +98,8 @@ test.describe('OneOf/AnyOf Titles', () => {
     const section = apiDocs.section('/oneof-recursion/cases/defaultcase');
     await expect(section.getSection()).toBeVisible();
 
-    await expect(page.locator('[id="cases/defaultcase"]').getByText('Complex')).not.toBeVisible();
-    await expect(page.locator('[id="cases/defaultcase"]').getByText('Recursive')).not.toBeVisible();
+    await expect(page.locator('[id="cases/defaultcase"]').getByText('Complex')).toBeHidden();
+    await expect(page.locator('[id="cases/defaultcase"]').getByText('Recursive')).toBeHidden();
   });
 
   test('should display correct oneOf schema without recursion label and correct labels', async ({
@@ -118,9 +118,9 @@ test.describe('OneOf/AnyOf Titles', () => {
 
     await expect(
       page.locator('[id="cases/uploaddocument/request/body"]').getByText('Complex'),
-    ).not.toBeVisible();
+    ).toBeHidden();
     await expect(
       page.locator('[id="cases/uploaddocument/request/body"]').getByText('Recursive'),
-    ).not.toBeVisible();
+    ).toBeHidden();
   });
 });

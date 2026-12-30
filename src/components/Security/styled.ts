@@ -108,6 +108,10 @@ export const FlowProperties = styled.div`
 
 export const FlowTypeSection = styled.div`
   margin-bottom: var(--spacing-xs);
+
+  &:not(:first-child) {
+    margin-top: var(--spacing-base);
+  }
 `;
 
 export const FlowTypeName = styled.span`
@@ -145,7 +149,7 @@ export const PropertyValue = styled.div`
   word-break: break-word;
 `;
 
-export const SchemeLink = styled.a`
+export const SchemeLink = styled.a.attrs({ translate: 'no' })`
   color: var(--link-color-primary);
   text-decoration: none;
 
@@ -172,7 +176,7 @@ export const ScopesList = styled.div`
   gap: var(--spacing-xxs);
 `;
 
-export const ScopeTag = styled.span`
+export const ScopeTag = styled.span.attrs({ translate: 'no' })`
   display: inline-block;
   font-size: var(--font-size-sm);
   font-family: var(--font-family-monospaced);
@@ -182,7 +186,7 @@ export const ScopeTag = styled.span`
   color: var(--text-color-secondary);
 `;
 
-export const OptionalScopesToggle = styled.button`
+export const OtherScopesToggle = styled.button`
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-xxs);
@@ -196,7 +200,7 @@ export const OptionalScopesToggle = styled.button`
   cursor: pointer;
 `;
 
-export const OptionalScopesList = styled.div<{ $isOpen: boolean }>`
+export const OtherScopesList = styled.div<{ $isOpen: boolean }>`
   max-height: ${(props) => (props.$isOpen ? '1000px' : '0')};
   opacity: ${(props) => (props.$isOpen ? '1' : '0')};
   overflow: hidden;
@@ -205,7 +209,7 @@ export const OptionalScopesList = styled.div<{ $isOpen: boolean }>`
     opacity 0.3s ease-in-out;
 `;
 
-export const OptionalScopesChevron = styled.span<{ $isOpen: boolean }>`
+export const OtherScopesChevron = styled.span<{ $isOpen: boolean }>`
   display: inline-flex;
   align-items: center;
   justify-content: center;

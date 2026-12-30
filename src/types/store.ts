@@ -79,6 +79,8 @@ export type ApiItem = ResolvedNavItem & {
   content: ApiItemContent | null;
   httpVerb?: string;
   httpVerbLabel?: string;
+  /** The variant of a GraphQL item without `content`; otherwise read `content.itemVariant`. */
+  itemVariant?: ItemVariant;
 };
 
 export type SchemaEntry = {

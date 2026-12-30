@@ -34,7 +34,7 @@ test.describe('Deep links openapi — response codes', () => {
 
     await apiDocs.setHash(`${ITEM}/responses&c=404`);
     await expect(apiDocs.responseText(ITEM, DESC['404'])).toBeVisible();
-    await expect(apiDocs.responseText(ITEM, DESC['200'])).not.toBeVisible();
+    await expect(apiDocs.responseText(ITEM, DESC['200'])).toBeHidden();
   });
 
   test('clicking a code tab wins over a stale deep link', async () => {
@@ -43,7 +43,7 @@ test.describe('Deep links openapi — response codes', () => {
 
     await apiDocs.selectResponseCode(ITEM, '200');
     await expect(apiDocs.responseText(ITEM, DESC['200'])).toBeVisible();
-    await expect(apiDocs.responseText(ITEM, DESC['404'])).not.toBeVisible();
+    await expect(apiDocs.responseText(ITEM, DESC['404'])).toBeHidden();
   });
 
   test('an unknown response code falls back to the first code', async () => {

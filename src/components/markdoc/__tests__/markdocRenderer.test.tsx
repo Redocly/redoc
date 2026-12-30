@@ -109,6 +109,21 @@ describe('markdoc adapter lazy parsing of string sources', () => {
     expect(table?.querySelectorAll('td')).toHaveLength(4);
   });
 
+  it('inserts word breaks in long table cell tokens without corrupting header labels', () => {
+    const source =
+      '| `asyncapi.download.description.title` | Details |\n' +
+      '| ------------------------------------- | ------- |\n' +
+      '| `listOrganizationProjects`            | value   |\n';
+
+    const { container } = renderThroughAdapter(source);
+
+    const header = container.querySelector('th');
+    const firstCell = container.querySelector('td');
+    expect(header).toHaveAttribute('data-label', 'asyncapi.download.description.title');
+    expect(header?.querySelectorAll('wbr').length).toBeGreaterThan(0);
+    expect(firstCell?.querySelectorAll('wbr').length).toBeGreaterThan(0);
+  });
+
   it.each([
     ['tags only', [{ $$mdtype: 'Tag', name: 'p', attributes: {}, children: ['A paragraph.'] }]],
     [

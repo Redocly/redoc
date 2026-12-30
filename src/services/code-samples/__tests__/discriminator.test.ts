@@ -556,8 +556,8 @@ describe('collectNestedVariantAxes', () => {
 
     const collected = collectNestedVariantAxes(store.body.data, store);
 
-    expect([...collected.keys()]).toEqual(['tripFilters[]/One of:']);
-    const axis = collected.get('tripFilters[]/One of:');
+    expect(collected.map((axis) => axis.stateKey)).toEqual(['tripFilters[]/One of:']);
+    const [axis] = collected;
     expect(axis?.parentPath).toEqual(['tripFilters[]']);
     expect(axis?.options).toHaveLength(2);
   });
@@ -586,12 +586,12 @@ describe('collectNestedVariantAxes', () => {
 
     const collected = collectNestedVariantAxes(store.body.data, store);
 
-    expect([...collected.keys()]).toEqual(['payment/method']);
-    expect(collected.get('payment/method')?.kind).toBe('discriminator');
+    expect(collected.map((axis) => axis.stateKey)).toEqual(['payment/method']);
+    expect(collected[0].kind).toBe('discriminator');
   });
 
-  it('returns an empty map for a plain object schema', () => {
-    expect(collectNestedVariantAxes({ type: 'object' }, {})).toEqual(new Map());
+  it('returns no axes for a plain object schema', () => {
+    expect(collectNestedVariantAxes({ type: 'object' }, {})).toEqual([]);
   });
 
   it('does not infinite-loop on circular $ref chains', () => {
@@ -943,6 +943,65 @@ describe('sampler-safety: nested oneOf must not replace parent body', () => {
     const store = makeNestedTaxStore();
     const resolved = applyActiveVariantsToStore({ schemaStore: store });
     expect(resolved.body).toStrictEqual(store.body.data);
+  });
+});
+
+describe('applyActiveVariantsToStore (discriminator options that each have a oneOf)', () => {
+  const option = (first: string, second: string) => ({
+    type: 'object',
+    oneOf: [
+      { title: first, properties: { [first]: { type: 'string' } } },
+      { title: second, properties: { [second]: { type: 'string' } } },
+    ],
+  });
+  const store: Record<string, SchemaEntry> = {
+    'components/schemas/Pet': entry('components/schemas/Pet', {
+      oneOf: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/Dog' }],
+      discriminator: {
+        propertyName: 'kind',
+        mapping: { CAT: '#/components/schemas/Cat', DOG: '#/components/schemas/Dog' },
+      },
+    }),
+    'components/schemas/Cat': entry('components/schemas/Cat', option('indoor', 'outdoor')),
+    'components/schemas/Dog': entry('components/schemas/Dog', option('small', 'big')),
+  };
+  const fieldsOf = (schemaId: string, kind: number) =>
+    Object.keys(
+      applyActiveVariantsToStore({
+        schemaStore: store,
+        activeDiscriminator: { kind },
+        activeOneOf: { '&d=1/One of:': 1 },
+      })[schemaId].properties as object,
+    );
+
+  it('keeps the first option of an option that has no pick of its own', () => {
+    expect(fieldsOf('components/schemas/Cat', 0)).toEqual(['indoor']);
+  });
+
+  it('applies the pick made in the selected option', () => {
+    expect(fieldsOf('components/schemas/Dog', 1)).toEqual(['big']);
+  });
+
+  it('applies a pick below an option that a nested discriminator implies', () => {
+    const schema = applyActiveVariantsToSchema({
+      schema: store['components/schemas/Dog'].data,
+      schemaStore: store,
+      activeDiscriminator: { kind: 2 },
+      activeOneOf: { '&d=2&d=1/One of:': 1 },
+    });
+
+    expect(Object.keys(schema.properties as object)).toEqual(['big']);
+  });
+
+  it('keeps the first option when the variant schema is sampled on its own', () => {
+    const schema = applyActiveVariantsToSchema({
+      schema: store['components/schemas/Cat'].data,
+      schemaStore: store,
+      activeDiscriminator: { kind: 0 },
+      activeOneOf: { '&d=1/One of:': 1 },
+    });
+
+    expect(Object.keys(schema.properties as object)).toEqual(['indoor']);
   });
 });
 
@@ -1466,7 +1525,7 @@ describe('applyActiveVariantsToStore', () => {
     expect(resolved['components/schemas/Payment'].xml).toEqual({ name: 'Bank' });
   });
 
-  it('prefers oneOf over anyOf when both are present at the root', () => {
+  it('applies an anyOf and a oneOf option when both are present at the root', () => {
     const store: Record<string, SchemaEntry> = {
       body: entry('body', {
         oneOf: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/Dog' }],
@@ -1487,12 +1546,14 @@ describe('applyActiveVariantsToStore', () => {
     const resolved = applyActiveVariantsToStore({
       schemaStore: store,
       activeOneOf: {
-        'One of:': 1,
         'Any of:': 1,
+        '&oneof=1/One of:': 1,
       },
     });
 
-    expect(resolved.body).toEqual({ type: 'object', title: 'Dog' });
+    expect(resolved.body).toEqual({
+      allOf: [{ $ref: '#/components/schemas/Bird' }, { $ref: '#/components/schemas/Dog' }],
+    });
   });
 });
 

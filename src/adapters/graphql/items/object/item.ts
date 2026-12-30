@@ -8,6 +8,7 @@ import { graphqlContext } from '../../buildContext.js';
 import { createApiItem } from '../../utils/createApiItem.js';
 import { ignoreInternalItems } from '../../utils/ignoreInternalItems.js';
 import { isRootType } from '../../utils/isRootType.js';
+import { isEveryMemberDeprecated } from '../../utils/isEveryMemberDeprecated.js';
 
 export function buildObjectItems({
   filter,
@@ -18,7 +19,9 @@ export function buildObjectItems({
   const { schema } = graphqlContext.get();
   const typeMap = schema.getTypeMap();
   const objects = ignoreInternalItems(
-    Object.values(typeMap).filter((type) => isObjectType(type) && !isRootType(type, schema)),
+    Object.values(typeMap)
+      .filter(isObjectType)
+      .filter((type) => !isRootType(type, schema)),
   );
 
   const items: ApiItem[] = [];
@@ -30,6 +33,7 @@ export function buildObjectItems({
       processedItems,
       filter,
       menuCommonFilter,
+      deprecated: isEveryMemberDeprecated(object),
       source: object,
       parentPath,
     });

@@ -243,6 +243,18 @@ describe('resolveSpec', () => {
       expect(error).toMatchObject({ stage: 'fetch', httpStatus: 0 });
     });
 
+    it('loads a .graphql file when only its first response is a server error', async () => {
+      const fetchMock = vi
+        .fn(async () => new Response('type Query { beans: [String] }'))
+        .mockResolvedValueOnce(new Response('', { status: 502 }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const resolved = await resolveSpec({ specUrl: '/schema.graphql', skipBundle: false });
+
+      expect(resolved.type).toBe('graphql');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
     it('reports a GraphQL syntax error in a .graphql file as a parse error', async () => {
       mockFetch({ ok: true, text: () => Promise.resolve('type Query {') });
 

@@ -159,6 +159,204 @@ describe('loadAndBundleDefinition', () => {
     });
   });
 
+  it('loads a description and its relative $refs when only the first request fails', async () => {
+    const files: Record<string, unknown> = {
+      'https://api.test/specs/cafe.json': {
+        openapi: '3.1.0',
+        info: { title: 'Cafe', version: '1.0.0' },
+        paths: {
+          '/beans': {
+            get: {
+              responses: {
+                '200': {
+                  description: 'OK',
+                  content: { 'application/json': { schema: { $ref: './bean.json' } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      'https://api.test/specs/bean.json': { type: 'object', title: 'Bean' },
+    };
+    const fetchMock = vi
+      .fn((url: string) =>
+        Promise.resolve(
+          new Response(JSON.stringify(files[url]), { status: files[url] ? 200 : 404 }),
+        ),
+      )
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { document } = await prepareApiDocs({ specUrl: 'https://api.test/specs/cafe.json' });
+    vi.unstubAllGlobals();
+
+    expect(JSON.stringify(document)).toContain('"title":"Bean"');
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://api.test/specs/cafe.json',
+      'https://api.test/specs/cafe.json',
+      'https://api.test/specs/bean.json',
+    ]);
+  });
+
+  describe('failed requests', () => {
+    const cafeUrl = 'https://api.test/specs/cafe.json';
+    const beanUrl = 'https://api.test/specs/bean.json';
+    const cafe = JSON.stringify({
+      openapi: '3.1.0',
+      info: { title: 'Cafe', version: '1.0.0' },
+      paths: {},
+      components: { schemas: { Bean: { $ref: './bean.json' } } },
+    });
+    const bean = JSON.stringify({ type: 'object', title: 'Bean' });
+
+    /** Answers each URL with its responses in order, the last one again after that. */
+    function stubFetch(responses: Record<string, (() => Response)[]>) {
+      const fetchMock = vi.fn(async (url: string) => {
+        const [next, ...rest] = responses[url];
+        if (rest.length > 0) responses[url] = rest;
+        return next();
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      return fetchMock;
+    }
+    const ok = (body: string) => () => new Response(body);
+    const status = (code: number) => () => new Response('', { status: code });
+    const noResponse = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    const dropped = () =>
+      new Response(
+        new ReadableStream({
+          start: (controller) => controller.error(new TypeError('network error')),
+        }),
+      );
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('loads a description when only its first response is a server error', async () => {
+      const fetchMock = stubFetch({ [cafeUrl]: [status(500), ok(cafe)], [beanUrl]: [ok(bean)] });
+
+      const { document } = await prepareApiDocs({ specUrl: cafeUrl });
+
+      expect(JSON.stringify(document)).toContain('"title":"Bean"');
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([cafeUrl, cafeUrl, beanUrl]);
+    });
+
+    it('loads a description when its first download stops before the end', async () => {
+      const fetchMock = stubFetch({ [cafeUrl]: [dropped, ok(cafe)], [beanUrl]: [ok(bean)] });
+
+      const { document } = await prepareApiDocs({ specUrl: cafeUrl });
+
+      expect(JSON.stringify(document)).toContain('"title":"Bean"');
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([cafeUrl, cafeUrl, beanUrl]);
+    });
+
+    it.each([
+      ['gets no response', noResponse],
+      ['is a server error', status(503)],
+      ['stops during the download', dropped],
+    ])('loads an external $ref when only its first request %s', async (_name, failure) => {
+      const fetchMock = stubFetch({ [cafeUrl]: [ok(cafe)], [beanUrl]: [failure, ok(bean)] });
+      const finish = collectReportedErrors();
+
+      const { document } = await prepareApiDocs({ specUrl: cafeUrl });
+
+      expect(finish()).toEqual([]);
+      expect(JSON.stringify(document)).toContain('"title":"Bean"');
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([cafeUrl, beanUrl, beanUrl]);
+    });
+
+    it('reports an external $ref that fails twice, and renders the rest', async () => {
+      stubFetch({ [cafeUrl]: [ok(cafe)], [beanUrl]: [noResponse] });
+      const finish = collectReportedErrors();
+
+      const { document } = await prepareApiDocs({ specUrl: cafeUrl });
+
+      expect(finish().map(({ id, error }) => [id, error.message])).toEqual([
+        ['loadExternalRef', 'Failed to fetch'],
+      ]);
+      expect(console.error).toHaveBeenCalledWith(
+        '[api-docs] %s:',
+        `Could not load ${beanUrl}`,
+        expect.any(TypeError),
+      );
+      expect(JSON.stringify(document)).toContain('"title":"Cafe"');
+    });
+
+    it('requests a document that is not found once, and reports it when it is an external $ref', async () => {
+      const fetchMock = stubFetch({ [cafeUrl]: [ok(cafe)], [beanUrl]: [status(404)] });
+      const finish = collectReportedErrors();
+
+      await prepareApiDocs({ specUrl: cafeUrl });
+
+      expect(finish().map(({ id }) => id)).toEqual(['loadExternalRef']);
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([cafeUrl, beanUrl]);
+    });
+
+    it('sends a new request after a failed prefetch, although the URL has another prefetch', async () => {
+      const fetchMock = stubFetch({
+        [cafeUrl]: [noResponse, noResponse, ok(cafe)],
+        [beanUrl]: [ok(bean)],
+      });
+      const release = [prefetchDefinition(cafeUrl), prefetchDefinition(cafeUrl)];
+
+      const { document } = await prepareApiDocs({ specUrl: cafeUrl });
+      release.forEach((drop) => drop());
+
+      expect(JSON.stringify(document)).toContain('"title":"Bean"');
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        cafeUrl,
+        cafeUrl,
+        cafeUrl,
+        beanUrl,
+      ]);
+    });
+
+    it('fails without the status of the first response when the second request gets no response', async () => {
+      stubFetch({ [cafeUrl]: [status(500), noResponse] });
+
+      await expect(loadAndBundleDefinition(cafeUrl)).rejects.not.toMatchObject({ httpStatus: 500 });
+    });
+
+    it('reports an external $ref that fails twice when the bundler throws too', async () => {
+      stubFetch({ [beanUrl]: [noResponse] });
+      const finish = collectReportedErrors();
+
+      await loadAndBundleDefinition({
+        openapi: '3.1.0',
+        info: { title: 'Cafe', version: '1.0.0' },
+        paths: {},
+        components: {
+          schemas: {
+            Bean: { $ref: beanUrl },
+            Drink: { oneOf: [{ $ref: '#/components/schemas/Bean' }], discriminator: null },
+          },
+        },
+      });
+
+      expect(finish().map(({ id }) => id)).toEqual(['bundleDocument', 'loadExternalRef']);
+    });
+
+    it('fails with the server error of a description that fails twice, reporting nothing', async () => {
+      stubFetch({ [cafeUrl]: [status(500)] });
+      const finish = collectReportedErrors();
+
+      await expect(prepareApiDocs({ specUrl: cafeUrl })).rejects.toMatchObject({
+        stage: 'fetch',
+        httpStatus: 500,
+      });
+      expect(finish()).toEqual([]);
+    });
+  });
+
   describe('pages whose URL is not http or https', () => {
     afterEach(() => {
       vi.unstubAllGlobals();
@@ -236,6 +434,33 @@ describe('loadAndBundleDefinition', () => {
       expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([specUrl]);
       expect(bundled.components.schemas.Pet).toEqual({ $ref: 'schemas/pet.yaml' });
       expect(finish()).toEqual([]);
+    });
+
+    it('loads YAML documents in a browser without URL.canParse', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) =>
+          url.endsWith('pet.yaml')
+            ? new Response('type: object\n')
+            : new Response(
+                'openapi: 3.1.0\ninfo: {title: T, version: "1"}\npaths: {}\ncomponents: {schemas: {Pet: {$ref: "pet.yaml"}}}\n',
+              ),
+        ),
+      );
+      vi.stubGlobal(
+        'URL',
+        class extends URL {
+          static canParse = undefined;
+        },
+      );
+      const finish = collectReportedErrors();
+
+      const bundled = (await loadAndBundleDefinition('https://example.com/openapi.yaml')) as {
+        components: { schemas: Record<string, unknown> };
+      };
+
+      expect(finish()).toEqual([]);
+      expect(Object.values(bundled.components.schemas)).toContainEqual({ type: 'object' });
     });
 
     it('reads a spec URL on a file: page with one request, the prefetched one', async () => {
@@ -325,8 +550,8 @@ describe('prefetchDefinition', () => {
   });
 
   it('keeps the body of a prefetch a load used when it is released', async () => {
-    const cancel = vi.fn(async () => {});
-    fetchMock.mockResolvedValueOnce({ body: { cancel } });
+    const cancel = vi.spyOn(ReadableStream.prototype, 'cancel');
+    fetchMock.mockResolvedValueOnce(new Response('Not found', { status: 404 }));
 
     const release = prefetchDefinition('used.json');
     await loadAndBundleDefinition('used.json').catch(() => {});
@@ -335,6 +560,7 @@ describe('prefetchDefinition', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(cancel).not.toHaveBeenCalled();
+    cancel.mockRestore();
   });
 
   it('reports no unhandled rejection for a failed request nobody uses', async () => {

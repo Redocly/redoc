@@ -273,7 +273,7 @@ function MessageDetail({ message }: { message: MessageData }): ReactElement {
               <DeepLinkAnchor to={payloadDeepLink} label={`link to ${payloadLabel}`} />
             )}
             {payloadLabel}
-            {message.contentType && <ContentType>{message.contentType}</ContentType>}
+            {message.contentType && <ContentType translate="no">{message.contentType}</ContentType>}
           </SchemaLabel>
           <DeepLinkSectionContext.Provider value={payloadData}>
             <SchemaView schemaId={message.schemaId} expandByDefault />

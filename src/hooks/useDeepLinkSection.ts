@@ -36,6 +36,18 @@ export type DeepLinkSectionValue = Omit<DeepLinkSectionData, 'id'>;
 
 export const DeepLinkSectionContext = createContext<DeepLinkSectionValue | null>(null);
 
+export function buildItemDeepLinkUrl(
+  itemId: string,
+  suffix: string,
+  routingBasePath: string,
+  normalizeUrl: (url: string) => string,
+): string {
+  // `itemId` is a full URL path (it equals `route.path`, which includes
+  // basePath)
+  const slug = routingBasePath ? toRelativePath(itemId, routingBasePath) : itemId;
+  return normalizeUrl(buildDeepLinkUrl(routingBasePath, slug, suffix));
+}
+
 function useItemDeepLinkUrl(suffix: string, applyCallbackPrefix: boolean): string {
   const itemId = useContext(ItemIdContext);
   const callbackScope = useCallbackScope();
@@ -43,14 +55,11 @@ function useItemDeepLinkUrl(suffix: string, applyCallbackPrefix: boolean): strin
   const normalizeUrl = useNavigationUrlNormalizer();
   return useMemo(() => {
     if (!itemId) return '';
-    // `itemId` is a full URL path (it equals `route.path`, which includes
-    // basePath)
-    const slug = routingBasePath ? toRelativePath(itemId, routingBasePath) : itemId;
     const scopedSuffix =
       applyCallbackPrefix && callbackScope
         ? joinWithSeparator(buildOpenApiSectionSuffix(CALLBACKS_SECTION, callbackScope), suffix)
         : suffix;
-    return normalizeUrl(buildDeepLinkUrl(routingBasePath, slug, scopedSuffix));
+    return buildItemDeepLinkUrl(itemId, scopedSuffix, routingBasePath, normalizeUrl);
   }, [itemId, callbackScope, applyCallbackPrefix, routingBasePath, suffix, normalizeUrl]);
 }
 

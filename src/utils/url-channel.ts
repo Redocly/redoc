@@ -11,17 +11,27 @@ const URL_REPLACE_EVENT = 'redocly:urlreplace';
 const HASH_EVENTS = ['hashchange', 'popstate'] as const;
 const HASH_AND_SILENT_REPLACE_EVENTS = [...HASH_EVENTS, URL_REPLACE_EVENT] as const;
 
+let silentUrl: string | undefined;
+
+/** Whether `replaceUrlSilently` changed the URL to the current one and no navigation has reached it
+ *  since. */
+export function isUrlSilentlyReplaced(): boolean {
+  return window.location.href === silentUrl;
+}
+
 /** Replaces the URL and keeps `history.state` (the router's `key` and `idx`). Fires no router
  *  or native event: only the router tracker and `trackSilentReplaces` subscribers hear it.
  *  Does nothing when the browser refuses the URL, as it does for every URL on a page opened with
  *  credentials (`https://user:password@host/`). */
 export function replaceUrlSilently(url: string): void {
+  const previousUrl = window.location.href;
   try {
     window.history.replaceState(window.history.state, '', url);
   } catch (error) {
     if (error instanceof DOMException && error.name === 'SecurityError') return;
     throw error;
   }
+  if (window.location.href !== previousUrl) silentUrl = window.location.href;
   window.dispatchEvent(new Event(URL_REPLACE_EVENT));
 }
 
@@ -97,6 +107,7 @@ export function trackRouterLocation(initial: RouterLocation): RouterLocationTrac
       window.addEventListener('popstate', syncHash);
       window.addEventListener(URL_REPLACE_EVENT, syncHash);
       return () => {
+        silentUrl = undefined;
         window.removeEventListener('hashchange', onHashChange);
         window.removeEventListener('popstate', syncHash);
         window.removeEventListener(URL_REPLACE_EVENT, syncHash);
@@ -106,6 +117,7 @@ export function trackRouterLocation(initial: RouterLocation): RouterLocationTrac
       if (typeof window === 'undefined') return;
       const isSameEntry = location.key === lastKey;
       lastKey = location.key;
+      if (!isSameEntry) silentUrl = undefined;
 
       if (location.hash !== lastHash) {
         lastHash = location.hash;

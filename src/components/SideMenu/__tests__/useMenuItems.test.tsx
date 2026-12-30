@@ -129,6 +129,25 @@ describe('useMenuItems', () => {
 
       expect(result.current[0].active).toBe(true);
     });
+
+    it('marks the landing entry active at the base path of a hidden overview', () => {
+      setLocation('/docs');
+      const pets = makeLinkItem('/docs/pets', 'Pets');
+      const store = createStore();
+      const current = store.get(globalStoreAtom);
+      store.set(globalStoreAtom, {
+        ...current,
+        items: [makeLinkItem('/docs', 'Overview'), pets],
+        options: { ...current.options, hideInfoSection: true },
+      });
+      const { result } = renderHook(() => useMenuItems({ items: [pets] }), {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <Provider store={store}>{children}</Provider>
+        ),
+      });
+
+      expect(result.current[0].active).toBe(true);
+    });
   });
 
   describe('stray percent signs', () => {
