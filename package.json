@@ -1,6 +1,6 @@
 {
   "name": "redoc",
-  "version": "3.4.2",
+  "version": "3.5.0",
   "description": "API reference documentation for OpenAPI, AsyncAPI, GraphQL, gRPC and MCP",
   "repository": {
     "type": "git",

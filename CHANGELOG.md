@@ -1,5 +1,63 @@
 # Redoc
 
+## 3.5.0
+
+### Minor Changes
+
+- 4028ef8: Added the content types and headers of form fields and multipart parts to OpenAPI request and response body schemas.
+  Request and response samples use the content type selected for a field or part.
+- 4028ef8: Added the `protocols`, `securitySchemes`, `security`, and `headers` options to document Connect APIs, authentication, and request headers in gRPC API documentation.
+- 4028ef8: Added deprecation markers to GraphQL types whose fields or enum values are all deprecated, in the sidebar and on the type page.
+- 4028ef8: Added the directives applied to fields, such as `@cost(weight: 1)`, to GraphQL docs, with links to their definitions.
+- 4028ef8: Added the directives applied to queries, mutations, and subscriptions to GraphQL docs, with links to their definitions.
+- 4028ef8: Added support for Protobuf editions 2024 and 2026 in gRPC API documentation.
+- 4028ef8: Added the `hideInfoSection` option, which hides the overview of an API reference and its sidebar entry.
+- 4028ef8: Improved Markdown table readability with row hover highlights, section group rows, word-boundary cell wrapping, scrollable code blocks, and subtle vertical column dividers.
+- 4028ef8: Added links to OpenAPI request and response examples that readers can copy from the address bar after they select an example.
+- 4028ef8: Added the allowed keys of additional properties to schemas that list them in `propertyNames`.
+- 4028ef8: Added `--panel-samples-*` CSS variables to customize the colors of the right panel.
+- 4028ef8: Added the **Expand all** and **Collapse all** buttons to OpenAPI schema pages and gRPC message pages.
+- 4028ef8: Added a "Servers" section with server variables to the request of operations that have their own servers.
+- 4028ef8: Added the `sortOperationsAlphabetically` option, which sorts operations alphabetically in OpenAPI, AsyncAPI, GraphQL, and gRPC docs.
+
+### Patch Changes
+
+- 4028ef8: Fixed an issue where a schema that combines several patterns with `allOf` displayed the description of only one of them.
+- 4028ef8: Fixed an issue where AsyncAPI docs displayed an empty page for an API description with an unresolved channel `$ref` in an operation.
+- 4028ef8: Fixed an issue where AsyncAPI operation page copies included unrelated messages from shared channels.
+- 4028ef8: Fixed an issue where the security details of an AsyncAPI server described alternative scopes as optional.
+- 4028ef8: Fixed an issue where parameters and headers defined with `content` didn't display their media type.
+- 4028ef8: Fixed an issue where the names of deprecated schema variants were unreadable or missing from the search.
+- 4028ef8: Fixed an issue where the schema of a discriminator option didn't display the options of its own `oneOf` or `anyOf`.
+- 4028ef8: Fixed an issue where **Expand all** and **Collapse all** didn't change the headers of form fields and multipart parts in OpenAPI body schemas.
+- 4028ef8: Fixed an issue where an API description didn't load when its first request got no response.
+- 4028ef8: Fixed an issue where an API description or a file that it references didn't load when its first request failed.
+- 4028ef8: Fixed an issue where request samples ignored the file name from the `Content-Disposition` header of a `multipart/form-data` field.
+- 4028ef8: Fixed an issue where request samples used XML for `application/x-www-form-urlencoded` fields that list `application/json` before `application/xml`.
+- d95c859: Fixed GraphQL query samples that used undeclared variables.
+- 4028ef8: Fixed an issue where the **deprecated** label appeared without a space after the type of GraphQL fields and arguments.
+- 4028ef8: Fixed an issue where the deprecation reasons of GraphQL enum values didn't appear.
+- b81af39: Fixed invalid GraphQL query samples for fields that return a union.
+- 4028ef8: Fixed an issue where a large API reference page used too much memory, and a fast scroll left the page blank for seconds.
+- 4028ef8: Fixed an issue where API descriptions didn't load in older browsers, such as Chrome 109.
+- 4028ef8: Fixed an issue where the named `examples` of a parameter ignored its `style` and displayed objects and arrays as JSON.
+- 4028ef8: Fixed an issue where nested objects of `deepObject` parameters and form fields were written as JSON instead of nested brackets, such as `filter[category][name]=value`.
+- 4028ef8: Fixed an issue where the link icon of a heading nested inside another element in an API description opened a page that doesn't exist.
+- 4028ef8: Fixed an issue where the page actions menu stayed open after users selected an item with the keyboard.
+- 4028ef8: Fixed an issue where several `oneOf` or `anyOf` groups in one `allOf` appeared as one switcher with wrong option names.
+- 4028ef8: Fixed an issue where OpenAPI 3.0 request samples included `readOnly` properties that use `oneOf` with a `$ref`.
+- 4028ef8: Fixed an issue where pages written for Redoc 2 stayed blank when they loaded `redoc.standalone.js` as a plain script.
+- 4028ef8: Fixed an issue where API reference pages selected the last of several servers with the same description by default.
+- 4028ef8: Fixed an issue where generated samples ignored some limits of the schema, such as `maxProperties` and `maxItems`.
+- 4028ef8: Fixed an issue where fields and request and response samples displayed only the first value of a schema `examples` list.
+- 4028ef8: Fixed an issue where an error in a `scrollYOffset` function replaced the API documentation with an error page.
+- 4028ef8: Fixed an issue where the security details of an operation described unrelated scopes and alternative scopes as optional.
+- 4028ef8: Fixed an issue where long tabs in the security details of an operation were cut off.
+- 4028ef8: Fixed an issue where the security section of an operation failed to render when a security requirement had an empty scope.
+- 4028ef8: Fixed an issue where server-rendered API reference pages logged a hydration error when a server had a relative URL.
+- 4028ef8: Fixed an issue where Redoc failed to load when the browser couldn't read its site storage.
+- 4028ef8: Fixed an issue where browser translation tools translated property names, enum and example values, paths, and media types.
+
 ## 3.4.2
 
 ### Patch Changes
