@@ -26,6 +26,7 @@ function _buildSchemaDefinitionContent(
           level: 3,
           label,
           showPageActions: true,
+          expandableSchemaId: `components/schemas/${schemaName}`,
         },
       ],
       panels: [],

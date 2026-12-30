@@ -27,7 +27,7 @@
 
 ### Patch Changes
 
-- ccacdc5: Fixed a critical issue that affected gRPC documentation in some cases.
+- ccacdc5: Hardened security of API reference pages.
 
 ## 3.4.0
 
@@ -44,7 +44,6 @@
 - 13ca69d: Fixed an issue where code text displayed font ligatures.
 - 13ca69d: Fixed an issue where deep links didn't land on the right section when the page used smooth scrolling.
 - 13ca69d: Fixed an issue where code blocks in API descriptions were displayed without syntax highlighting.
-- 13ca69d: Fixed security vulnerabilities in the Docker image, such as those in `libxml2`, `openssl` and `busybox`, by upgrading nginx to version `1.30.9` with the latest Alpine packages.
 - 13ca69d: Fixed an issue where screen readers didn't announce the selected value of the media type, example and schema variant dropdowns in the API reference.
 - 69a0ae2: Fixed heading anchors dropping Unicode letters, and headings with the same text sharing one anchor.
 - 13ca69d: Fixed an issue where a section repeated on the API reference page displayed an extra copy that didn't respond to clicks.
@@ -85,7 +84,7 @@
 - f7499c6: Fixed an issue where array type labels displayed `array of numbers or null or null` or didn't show that the items were nullable.
 - f7499c6: Fixed an issue where the docs didn't display the payload panel of a callback whose body had only an `itemSchema`.
 - f7499c6: Fixed an issue where the **Copy** button covered the end of the first line in code samples.
-- f7499c6: Fixed security vulnerabilities in the Docker image, such as `CVE-2026-123007`, `CVE-2026-118899` and `CVE-2026-113425`, by upgrading nginx to version `1.30.7`.
+- f7499c6: Fixed security vulnerabilities in third-party dependencies.
 - f7499c6: Fixed an issue where the navigation menu button on small screens didn't show a focus outline when users reached it with the keyboard.
 - f7499c6: Fixed an issue where code samples and callback payloads displayed nested schemas hidden with `ignoreNamedSchemas`.
 - f7499c6: Fixed an issue where object keys in JSON samples ignored the `--code-block-tokens-property-string-color` CSS variable and took the color of string values.
@@ -152,7 +151,7 @@
 - e8097b6: Fixed an issue where the page crashed when an OpenAPI or AsyncAPI description used a boolean schema (`true` or `false`) inside an `allOf` or as a top-level schema, such as `payload: true` in an AsyncAPI message.
 - e8097b6: Fixed an issue where content shifted on load when opening a direct link to an operation or a tag.
 - e8097b6: Fixed discriminator samples and schemas in OpenAPI docs to match the selected option and the API description.
-- e8097b6: Fixed security vulnerability `GHSA-cg2g-xh64-v4q7` in HTML sanitization.
+- e8097b6: Fixed security vulnerabilities in third-party dependencies.
 - e8097b6: Fixed an issue where API docs displayed a `false` schema as `any`.
   A property, tuple item, or `oneOf`/`anyOf` option with a `false` schema displays as **no value allowed**, and the parent type label leaves it out.
 - be021c3: Fixed an issue where description headings with inline formatting were cut off in the sidebar and in section links.
@@ -278,8 +277,7 @@ See [What's new in Redoc 3](https://redocly.com/blog/redoc-3-whats-new) and the 
 ### Bug Fixes
 
 * Fixed accessibility errors reported by pa11y ([#2837](https://github.com/Redocly/redoc/issues/2837)) ([1424bfd](https://github.com/Redocly/redoc/commit/1424bfd0100488a83f462f7047ae7372e2d10c9f))
-* Resolved js-yaml, fast-uri and brace-expansion vulnerabilities ([#2832](https://github.com/Redocly/redoc/issues/2832)) ([6188dc4](https://github.com/Redocly/redoc/commit/6188dc4a1c689de2ed3bdfb6061076d0a73bb949))
-* Bumped dompurify from 3.4.6 to 3.4.13 ([#2824](https://github.com/Redocly/redoc/issues/2824)) ([616398b](https://github.com/Redocly/redoc/commit/616398b62bbd11dc5edad173c4520b754325b0bb))
+* Fixed security vulnerabilities in third-party dependencies.
 
 
 # [2.5.3](https://github.com/Redocly/redoc/compare/v2.5.1...v2.5.3) (2026-05-27)
@@ -287,7 +285,8 @@ See [What's new in Redoc 3](https://redocly.com/blog/redoc-3-whats-new) and the 
 
 ### Bug Fixes
 
-* Fixed vulnerabilities and prevent crash in openapi 3.2
+* Fixed security vulnerabilities in third-party dependencies.
+* Fixed a crash with OpenAPI 3.2 descriptions.
 * Bumped `openapi-sampler` dependency to include the fix for `readOnly`/`writeOnly` handling in allOf.
 
 
@@ -654,7 +653,7 @@ See [What's new in Redoc 3](https://redocly.com/blog/redoc-3-whats-new) and the 
 
 ### Bug Fixes
 
-* bump json-pointer version to avoid CVE-2021-23820 ([#1910](https://github.com/Redocly/redoc/issues/1910)) ([777efdd](https://github.com/Redocly/redoc/commit/777efdde35c1c8dc79dd714e1666279e9192dddb))
+* Fixed security vulnerabilities in third-party dependencies.
 * external ref in schema definition ([#1894](https://github.com/Redocly/redoc/issues/1894)) ([57cdd9f](https://github.com/Redocly/redoc/commit/57cdd9f6da38418d6214ac3c6480c5847ecd0228))
 
 

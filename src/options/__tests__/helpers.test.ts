@@ -165,6 +165,17 @@ describe('normalizeScrollYOffset', () => {
     expect(fn()).toBe(75);
   });
 
+  it('returns 0 and warns with the error when the callback throws', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = new TypeError('Cannot read properties of null');
+    const fn = normalizeScrollYOffset(() => {
+      throw error;
+    });
+    expect(fn()).toBe(0);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.any(String), error);
+    warn.mockRestore();
+  });
+
   it('returns () => 0 for undefined or non-numeric string', () => {
     expect(normalizeScrollYOffset(undefined)()).toBe(0);
     expect(normalizeScrollYOffset('px')()).toBe(0);

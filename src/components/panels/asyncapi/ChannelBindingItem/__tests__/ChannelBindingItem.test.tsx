@@ -84,6 +84,12 @@ describe('ChannelBindingPanelItem', () => {
     expect(screen.getByText('string')).toBeInTheDocument();
     expect(screen.getByText('Client ID')).toBeInTheDocument();
     expect(screen.getByText('consumer-a, consumer-b')).toBeInTheDocument();
+    for (const value of ['users.events', 'consumer-a, consumer-b']) {
+      expect(screen.getByText(value).closest('[translate="no"]')).not.toBeNull();
+    }
+    for (const text of ['Topic', 'string']) {
+      expect(screen.getByText(text).closest('[translate="no"]')).toBeNull();
+    }
 
     expect(screen.queryByText('Cleanup policy')).toBeNull();
     fireEvent.click(screen.getByRole('button'));

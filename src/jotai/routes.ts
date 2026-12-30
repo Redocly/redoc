@@ -3,9 +3,11 @@ import { atom } from 'jotai';
 import type { ApiItem } from '../types/store.js';
 import type { RouteIndex } from '../utils/routing.js';
 
-import { globalItemsAtom } from './store.js';
+import { globalItemsAtom, globalOptionsAtom } from './store.js';
 import { contentType } from '../types/common.js';
 import { buildApiDocsRouteIndex } from '../utils/routing.js';
+
+const hideInfoSectionAtom = atom((get): boolean => get(globalOptionsAtom).hideInfoSection);
 
 /** The items this mount renders. */
 export const renderedItemsAtom = atom<ApiItem[]>((get) => {
@@ -15,6 +17,11 @@ export const renderedItemsAtom = atom<ApiItem[]>((get) => {
 /** Index of `renderedItemsAtom`; never null (no items give an empty index). */
 export const routeIndexAtom = atom<RouteIndex>((get) => {
   const index = buildApiDocsRouteIndex(get(renderedItemsAtom));
+  if (get(hideInfoSectionAtom)) {
+    index.landingPage = index.allRoutes.find(
+      (route) => route !== index.rootPage && route.content !== null,
+    );
+  }
   return index;
 });
 

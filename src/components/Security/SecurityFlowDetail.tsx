@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 import type { ReactElement } from 'react';
 import type { OAuthFlowEntry } from '../../types/store.js';
@@ -13,9 +13,6 @@ import type { Oauth2Flow } from '../../telemetry/index.js';
 import { normalizeScopes } from '../../utils/security-scope.js';
 import { Markdown } from '../common/Markdown.js';
 import {
-  OptionalScopesChevron,
-  OptionalScopesList,
-  OptionalScopesToggle,
   DeprecatedBadge,
   FlowDescription,
   FlowProperties,
@@ -26,6 +23,9 @@ import {
   FlowTypeSection,
   FlowTypeTag,
   FlowWrapper,
+  OtherScopesChevron,
+  OtherScopesList,
+  OtherScopesToggle,
   PropertyLabel,
   PropertyRow,
   PropertyValue,
@@ -34,6 +34,7 @@ import {
   ScopesList,
   ScopesSection,
 } from './styled.js';
+import { Divider } from './Divider.js';
 import { ScopeTagWithTooltip } from './ScopeTagWithTooltip.js';
 
 const MAX_VISIBLE_SCOPE_CHARS = 24;
@@ -46,10 +47,26 @@ const TYPES_WITHOUT_GENERIC_ROW: ReadonlySet<string> = new Set([
   'mutualTLS',
 ]);
 
-export function SecurityFlowDetail({ scheme }: { scheme: SecurityScheme }): ReactElement | null {
+type SchemeDetailsProps = {
+  scheme: SecurityScheme;
+  scopeAlternatives: string[][];
+  translate: TFunction;
+};
+
+export function SecurityFlowDetail({
+  scheme,
+  scopeAlternatives = [normalizeScopes(scheme.scopes)],
+  acceptedScopes = scopeAlternatives.flat(),
+}: {
+  scheme: SecurityScheme;
+  scopeAlternatives?: string[][];
+  acceptedScopes?: string[];
+}): ReactElement | null {
   const translate = useSpecTranslate();
   const { type, name } = scheme;
   if (!type || !name) return null;
+
+  const details = { scheme, scopeAlternatives, translate };
 
   return (
     <FlowWrapper>
@@ -69,16 +86,14 @@ export function SecurityFlowDetail({ scheme }: { scheme: SecurityScheme }): Reac
         </FlowDescription>
       )}
       <FlowProperties>
-        {type === 'http' && <HttpSchemeDetails scheme={scheme} translate={translate} />}
-        {(type === 'apiKey' || type === 'httpApiKey') && (
-          <ApiKeySchemeDetails scheme={scheme} translate={translate} />
-        )}
-        {type === 'oauth2' && <OAuth2SchemeDetails scheme={scheme} translate={translate} />}
-        {type === 'openIdConnect' && <OpenIdSchemeDetails scheme={scheme} translate={translate} />}
+        {type === 'http' && <HttpSchemeDetails {...details} />}
+        {(type === 'apiKey' || type === 'httpApiKey') && <ApiKeySchemeDetails {...details} />}
+        {type === 'oauth2' && <OAuth2SchemeDetails {...details} acceptedScopes={acceptedScopes} />}
+        {type === 'openIdConnect' && <OpenIdSchemeDetails {...details} />}
         {!TYPES_WITHOUT_GENERIC_ROW.has(type) && (
           <>
             <SchemeRow label="Scheme type:" value={type} />
-            <RequiredScopesRow scopes={scheme.scopes} translate={translate} />
+            <RequiredScopeAlternatives alternatives={scopeAlternatives} translate={translate} />
           </>
         )}
       </FlowProperties>
@@ -88,11 +103,9 @@ export function SecurityFlowDetail({ scheme }: { scheme: SecurityScheme }): Reac
 
 function HttpSchemeDetails({
   scheme,
+  scopeAlternatives,
   translate,
-}: {
-  scheme: SecurityScheme;
-  translate: TFunction;
-}): ReactElement {
+}: SchemeDetailsProps): ReactElement {
   return (
     <>
       <SchemeRow
@@ -100,24 +113,22 @@ function HttpSchemeDetails({
         value={scheme.scheme}
       />
       <SchemeRow label={translate('bearerFormat', 'Bearer Format')} value={scheme.bearerFormat} />
-      <RequiredScopesRow scopes={scheme.scopes} translate={translate} />
+      <RequiredScopeAlternatives alternatives={scopeAlternatives} translate={translate} />
     </>
   );
 }
 
 function ApiKeySchemeDetails({
   scheme,
+  scopeAlternatives,
   translate,
-}: {
-  scheme: SecurityScheme;
-  translate: TFunction;
-}): ReactElement {
+}: SchemeDetailsProps): ReactElement {
   if (!scheme.paramName) {
     return (
       <>
         <SchemeRow label="Scheme type:" value={scheme.type} />
         <SchemeRow label="Location:" value={scheme.in} />
-        <RequiredScopesRow scopes={scheme.scopes} translate={translate} />
+        <RequiredScopeAlternatives alternatives={scopeAlternatives} translate={translate} />
       </>
     );
   }
@@ -126,20 +137,19 @@ function ApiKeySchemeDetails({
     <>
       <SchemeRow
         label={`${location}${translate('parameterName', 'parameter name')}:`}
-        value={scheme.paramName}
+        value={<span translate="no">{scheme.paramName}</span>}
       />
-      <RequiredScopesRow scopes={scheme.scopes} translate={translate} />
+      <RequiredScopeAlternatives alternatives={scopeAlternatives} translate={translate} />
     </>
   );
 }
 
 function OAuth2SchemeDetails({
   scheme,
+  scopeAlternatives,
+  acceptedScopes,
   translate,
-}: {
-  scheme: SecurityScheme;
-  translate: TFunction;
-}): ReactElement {
+}: SchemeDetailsProps & { acceptedScopes: string[] }): ReactElement {
   const flows = scheme.flows;
   if (!flows) return <></>;
   const scopeDescriptions = buildScopeDescriptionIndex(flows);
@@ -161,20 +171,21 @@ function OAuth2SchemeDetails({
           }
         />
       )}
+      <RequiredScopeAlternatives
+        alternatives={scopeAlternatives}
+        scopeDescriptions={scopeDescriptions}
+        translate={translate}
+      />
       {flowEntries.map(([flowType, flow]) => (
         <OAuthFlowSection
           key={flowType}
           flowType={flowType}
           flow={flow}
-          requiredScopes={scheme.scopes}
+          requiredScopes={scopeAlternatives.flat()}
+          acceptedScopes={acceptedScopes}
           translate={translate}
         />
       ))}
-      <RequiredScopesRow
-        scopes={scheme.scopes}
-        scopeDescriptions={scopeDescriptions}
-        translate={translate}
-      />
     </>
   );
 }
@@ -183,32 +194,34 @@ function OAuthFlowSection({
   flowType,
   flow,
   requiredScopes,
+  acceptedScopes,
   translate,
 }: {
   flowType: string;
   flow: OAuthFlowEntry;
-  requiredScopes?: string[];
+  requiredScopes: string[];
+  acceptedScopes: string[];
   translate: TFunction;
 }): ReactElement {
-  const [showOptionalScopes, setShowOptionalScopes] = useState(false);
+  const [showOtherScopes, setShowOtherScopes] = useState(false);
   const telemetry = useTelemetry();
   const { authorizationUrl, tokenUrl, refreshUrl, deviceAuthorizationUrl, scopes } = flow;
-  const optionalScopes = getOptionalScopes(requiredScopes, scopes);
+  const otherScopes = getOtherScopes(acceptedScopes, scopes);
 
-  const handleOptionalScopesToggle = (): void => {
-    const expanded = !showOptionalScopes;
+  const handleOtherScopesToggle = (): void => {
+    const expanded = !showOtherScopes;
     if (OAUTH2_FLOW_NAMES.has(flowType)) {
       telemetry.sendSecurityOptionalScopesExpandedMessage([
         {
           ...RESOURCES.securityOptionalScopesToggle,
           expanded,
           flow: flowType as Oauth2Flow,
-          optionalScopesCount: optionalScopes.length,
-          requiredScopesCount: normalizeScopes(requiredScopes).length,
+          optionalScopesCount: otherScopes.length,
+          requiredScopesCount: new Set(requiredScopes).size,
         },
       ]);
     }
-    setShowOptionalScopes(expanded);
+    setShowOtherScopes(expanded);
   };
 
   return (
@@ -242,25 +255,25 @@ function OAuthFlowSection({
             value={<SchemeLink href={refreshUrl}>{refreshUrl}</SchemeLink>}
           />
         )}
-        {optionalScopes.length > 0 && (
+        {otherScopes.length > 0 && (
           <ScopesSection>
-            <OptionalScopesToggle
+            <OtherScopesToggle
               type="button"
-              aria-expanded={showOptionalScopes}
-              onClick={handleOptionalScopesToggle}
+              aria-expanded={showOtherScopes}
+              onClick={handleOtherScopesToggle}
             >
-              {showOptionalScopes
-                ? translate('hideOptionalScopes', 'Hide optional scopes')
-                : translate('showOptionalScopes', 'Show optional scopes')}
-              <OptionalScopesChevron $isOpen={showOptionalScopes}>
+              {showOtherScopes
+                ? translate('hideOptionalScopes', 'Hide other scopes')
+                : translate('showOptionalScopes', 'Show other scopes')}
+              <OtherScopesChevron $isOpen={showOtherScopes}>
                 <ChevronRightIcon
                   size="var(--font-size-base)"
                   color="var(--tree-content-color-default)"
                 />
-              </OptionalScopesChevron>
-            </OptionalScopesToggle>
-            <OptionalScopesList $isOpen={showOptionalScopes}>
-              {optionalScopes.map(([scope, description]) => (
+              </OtherScopesChevron>
+            </OtherScopesToggle>
+            <OtherScopesList $isOpen={showOtherScopes}>
+              {otherScopes.map(([scope, description]) => (
                 <SchemeRow
                   key={scope}
                   label={
@@ -269,7 +282,7 @@ function OAuthFlowSection({
                   value={description || ' '}
                 />
               ))}
-            </OptionalScopesList>
+            </OtherScopesList>
           </ScopesSection>
         )}
       </FlowTypeBody>
@@ -279,11 +292,9 @@ function OAuthFlowSection({
 
 function OpenIdSchemeDetails({
   scheme,
+  scopeAlternatives,
   translate,
-}: {
-  scheme: SecurityScheme;
-  translate: TFunction;
-}): ReactElement {
+}: SchemeDetailsProps): ReactElement {
   return (
     <>
       {scheme.openIdConnectUrl && (
@@ -296,7 +307,7 @@ function OpenIdSchemeDetails({
           }
         />
       )}
-      <RequiredScopesRow scopes={scheme.scopes} translate={translate} />
+      <RequiredScopeAlternatives alternatives={scopeAlternatives} translate={translate} />
     </>
   );
 }
@@ -317,36 +328,63 @@ function SchemeRow({
   );
 }
 
-function getOptionalScopes(
-  requiredScopes: string[] | undefined,
+function getOtherScopes(
+  acceptedScopes: string[],
   flowScopes: Record<string, string> | undefined,
 ): [string, string][] {
   if (!flowScopes) {
     return [];
   }
 
-  const requiredScopeSet = new Set(normalizeScopes(requiredScopes));
+  const acceptedScopeSet = new Set(acceptedScopes);
 
-  return Object.entries(flowScopes).filter(([scope]) => !requiredScopeSet.has(scope.trim()));
+  return Object.entries(flowScopes).filter(([scope]) => !acceptedScopeSet.has(scope.trim()));
 }
 
-function RequiredScopesRow({
-  scopes,
+function RequiredScopeAlternatives({
+  alternatives,
   scopeDescriptions,
   translate,
 }: {
-  scopes?: string[];
+  alternatives: string[][];
   scopeDescriptions?: Map<string, string> | null;
   translate: TFunction;
+}): ReactElement {
+  const isAnyOneScope =
+    alternatives.length > 1 && alternatives.every((scopes) => scopes.length === 1);
+  const label = isAnyOneScope
+    ? translate('requiredScopesAnyOf', 'Required scopes (any one of)')
+    : translate('requiredScopes', 'Required scopes');
+  const scopeLists = isAnyOneScope ? [normalizeScopes(alternatives.flat())] : alternatives;
+
+  return (
+    <>
+      {scopeLists.map((scopes, index) => (
+        <Fragment key={index}>
+          {index > 0 && <Divider label="or" />}
+          <RequiredScopesRow label={label} scopes={scopes} scopeDescriptions={scopeDescriptions} />
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+function RequiredScopesRow({
+  label,
+  scopes,
+  scopeDescriptions,
+}: {
+  label: string;
+  scopes: string[];
+  scopeDescriptions?: Map<string, string> | null;
 }): ReactElement | null {
-  const normalizedScopes = normalizeScopes(scopes);
-  if (normalizedScopes.length === 0) return null;
+  if (scopes.length === 0) return null;
 
   if (scopeDescriptions && scopeDescriptions.size > 0) {
     return (
       <>
-        <SchemeRow label={translate('requiredScopes', 'Required scopes')} value=" " />
-        {normalizedScopes.map((scope) => (
+        <SchemeRow label={label} value=" " />
+        {scopes.map((scope) => (
           <SchemeRow
             key={scope}
             label={<ScopeTagWithTooltip text={scope} maxChars={MAX_VISIBLE_SCOPE_CHARS} large />}
@@ -359,9 +397,9 @@ function RequiredScopesRow({
 
   return (
     <ScopesSection>
-      <ScopesLabel>{translate('requiredScopes', 'Required scopes')}</ScopesLabel>
+      <ScopesLabel>{label}</ScopesLabel>
       <ScopesList>
-        {normalizedScopes.map((scope) => (
+        {scopes.map((scope) => (
           <ScopeTagWithTooltip key={scope} text={scope} maxChars={MAX_VISIBLE_SCOPE_CHARS} large />
         ))}
       </ScopesList>

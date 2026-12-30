@@ -75,6 +75,8 @@ export class RedocTelemetry extends Telemetry {
   private beforeSend: BeforeSend | undefined;
   private readonly sdkClient: Telemetry;
   readonly typeOfUsage: TypeOfUsage | undefined;
+  /** The session of the shared SDK client; read-only because `send` does not read it from here. */
+  declare readonly sessionId: string | null;
 
   constructor(config: RedocTelemetryConfig) {
     super();
@@ -84,6 +86,7 @@ export class RedocTelemetry extends Telemetry {
     this.sdkClient = sharedSdkClient(config);
     this.otelClient = this.sdkClient.otelClient;
     this.tracer = this.sdkClient.tracer;
+    this.sessionId = this.sdkClient.sessionId;
   }
 
   startSpan(...args: Parameters<Telemetry['startSpan']>): ReturnType<Telemetry['startSpan']> {

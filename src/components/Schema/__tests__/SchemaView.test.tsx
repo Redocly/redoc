@@ -64,6 +64,31 @@ function renderSchemaView(
   return (next, nextRootJsonPointer) => rerender(tree(next, nextRootJsonPointer));
 }
 
+describe('SchemaView field examples', () => {
+  it('shows every value of an examples list under the Examples label', () => {
+    renderSchemaView({
+      type: 'object',
+      properties: { size: { type: 'string', examples: ['small', 'large'] } },
+    });
+
+    expect(screen.getByText('Examples:')).toBeTruthy();
+    expect(screen.getByText('"small"')).toBeTruthy();
+    expect(screen.getByText('"large"')).toBeTruthy();
+    cleanup();
+  });
+
+  it('shows an examples list of one value under the Example label', () => {
+    renderSchemaView({
+      type: 'object',
+      properties: { size: { type: 'string', examples: ['small'] } },
+    });
+
+    expect(screen.getByText('Example:')).toBeTruthy();
+    expect(screen.queryByText('Examples:')).toBeNull();
+    cleanup();
+  });
+});
+
 describe('SchemaView default level', () => {
   it('renders the collapsible nesting chrome for a oneOf object variant without an explicit level', () => {
     // Sections that omit `level` (AsyncAPI messages, MCP tools, fields) must
@@ -548,5 +573,59 @@ describe('SchemaView oneOf variant description', () => {
     });
 
     expect(screen.getAllByText(PARENT)).toHaveLength(1);
+  });
+});
+
+describe('SchemaView translate markers', () => {
+  it('marks the names and values a request uses translate="no", and leaves types, patterns and descriptions translatable', () => {
+    renderSchemaView({
+      type: 'object',
+      properties: {
+        status: {
+          type: 'string',
+          description: 'Current state of the pet.',
+          enum: ['available', 'sold'],
+          default: 'available',
+          pattern: '^[a-z]+$',
+        },
+        kind: { type: 'string', const: 'pet' },
+      },
+    });
+
+    expect(screen.getByText('status')).toHaveAttribute('translate', 'no');
+    for (const value of screen.getAllByText(/available|sold/)) {
+      expect(value).toHaveAttribute('translate', 'no');
+    }
+    expect(screen.getByText('"pet"')).toHaveAttribute('translate', 'no');
+    const translatable = [
+      screen.getByText('^[a-z]+$'),
+      screen.getByText('Current state of the pet.'),
+      ...screen.getAllByText('string'),
+    ];
+    for (const element of translatable) {
+      expect(element.closest('[translate]')).toBeNull();
+    }
+  });
+});
+
+describe('SchemaView patterns of one allOf', () => {
+  const allOf = [
+    { type: 'string', description: 'first', pattern: '_session_id=' },
+    { type: 'string', description: 'second', pattern: '_tracking_id=' },
+  ];
+  const rowTexts = () =>
+    screen.getAllByRole('row').map((row) => [...row.children].map((cell) => cell.textContent));
+
+  it.each([
+    ['a root schema', { allOf }],
+    ['a property', { type: 'object', properties: { cookie: { allOf } } }],
+  ])('shows each pattern next to its description for %s', (_, schema) => {
+    renderSchemaView(schema);
+
+    expect(rowTexts()).toEqual([
+      ['Pattern', 'Description'],
+      ['_session_id=', 'first'],
+      ['_tracking_id=', 'second'],
+    ]);
   });
 });

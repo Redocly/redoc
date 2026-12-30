@@ -1,3 +1,4 @@
+import { contentTypeRanges } from './form-part-schema.js';
 import { isRecord } from './is-record.js';
 import { serializeParameter } from './serialize-parameter.js';
 import { jsonToXml, type JsonToXmlOptions } from './xml.js';
@@ -32,7 +33,15 @@ export function pickFormEncoding(
   return Object.fromEntries(
     Object.entries(encoding).map(([field, entry]) => {
       const { contentType, style, explode, allowReserved } = entry ?? {};
-      return [field, { contentType, style, explode, allowReserved }];
+      return [
+        field,
+        {
+          contentType: typeof contentType === 'string' ? contentType : undefined,
+          style,
+          explode,
+          allowReserved,
+        },
+      ];
     }),
   );
 }
@@ -51,7 +60,9 @@ export function formUrlEncodeValue(
   return entries
     .map(([field, fieldValue]) => {
       const fieldEncoding = encoding[field] ?? {};
-      const { contentType, style, explode, allowReserved } = fieldEncoding;
+      const { style, explode, allowReserved } = fieldEncoding;
+      const contentType =
+        contentTypeRanges(fieldEncoding.contentType).explicit ?? fieldEncoding.contentType;
       if (hasSerializationStyle(fieldEncoding)) {
         const styledValue = definedValue(fieldValue);
         const commaDelimited =

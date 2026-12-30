@@ -20,3 +20,7 @@ export function objectToHarParams(obj: unknown, parentKey = ''): HarParam[] {
 
   return res;
 }
+
+export function queryPairs(query: string): HarParam[] {
+  return [...new URLSearchParams(query)].map(([name, value]) => ({ name, value }));
+}

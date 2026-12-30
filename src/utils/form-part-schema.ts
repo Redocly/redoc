@@ -20,6 +20,7 @@ const TEXTUAL_TYPE =
 
 type ContentTypeRanges = {
   ranges: string[];
+  concrete: string[];
   explicit?: string;
   binary: boolean;
 };
@@ -29,11 +30,32 @@ export function contentTypeRanges(contentType: string | undefined): ContentTypeR
     .split(',')
     .map((range) => range.trim())
     .filter(Boolean);
+  const concrete = ranges.filter((range) => !mediaTypeEssence(range).includes('*'));
   return {
     ranges,
-    explicit: ranges.find((range) => !mediaTypeEssence(range).includes('*')),
+    concrete,
+    explicit: concrete[0],
     binary: ranges.length > 0 && !TEXTUAL_TYPE.test(ranges[0]),
   };
+}
+
+/** The key of the parts that `itemEncoding` describes, in part-keyed maps of a body. */
+export const ITEM_PART_KEY = '[i]';
+
+/** The key of the part that `prefixEncoding[index]` describes, in part-keyed maps of a body. */
+export function prefixPartKey(index: number): string {
+  return `[${index}]`;
+}
+
+/** The `prefixEncoding` index of a part key, or `undefined` for a field name or `[i]`. */
+export function prefixIndexOfPartKey(key: string): number | undefined {
+  const index = /^\[(\d+)\]$/.exec(key)?.[1];
+  return index === undefined ? undefined : Number(index);
+}
+
+/** The part key of a body schema row: a field name, `[k]` for a prefix item, `[i]` for the rows after them. */
+export function partKeyOfRow(name: string): string {
+  return /^\[\d+\.\.\.\]$/.test(name) ? ITEM_PART_KEY : name;
 }
 
 export function declaredPartType(contentType: string | undefined): string | undefined {

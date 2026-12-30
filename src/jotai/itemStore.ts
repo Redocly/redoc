@@ -15,6 +15,7 @@ export type ItemStore = {
   selectedCallback: string;
   expandableSections: Record<string, boolean | undefined>;
   collapsibles: Record<string, boolean>;
+  partContentTypes: Record<string, string>;
 };
 
 export type ItemStoreKey = keyof ItemStore;
@@ -33,6 +34,7 @@ const DEFAULT_ITEM_STORE: ItemStore = Object.freeze({
   selectedCallback: '',
   expandableSections: Object.freeze({}),
   collapsibles: Object.freeze({}),
+  partContentTypes: Object.freeze({}),
 });
 
 function getDefaultItemStore(): ItemStore {
@@ -111,6 +113,8 @@ export type DeepLinkSectionData = {
   /** When true, nested field deep-links use `path=<field>` only */
   pathOnly?: boolean;
   schemaId?: string;
+  /** Section whose expand-all button controls the toggles here, when it is not this section */
+  collapsibleSection?: string;
   /** AsyncAPI message key */
   messageKey?: string;
   /** AsyncAPI sub-section: "headers" | "payload" | "send" | "receive" | "parameters" | "messages" */
@@ -149,7 +153,7 @@ export function buildCollapsibleEntryKey(sectionKey: string, instanceId: string)
 }
 
 export function collapsibleEntrySection(entryKey: string): string {
-  const index = entryKey.indexOf(COLLAPSIBLE_ENTRY_SEPARATOR);
+  const index = entryKey.lastIndexOf(COLLAPSIBLE_ENTRY_SEPARATOR);
   return index === -1 ? entryKey : entryKey.slice(0, index);
 }
 

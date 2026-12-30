@@ -17,9 +17,6 @@ type LazySectionProps = {
   children: ReactNode;
 };
 
-/** Section ids whose content has been rendered at least once this session.
- *  Lets a section that briefly unmounts re-render immediately instead of
- *  going back through the placeholder/observer dance. */
 const renderedSections = new Set<string>();
 
 export function markSectionRendered(sectionId: string): void {
@@ -27,9 +24,56 @@ export function markSectionRendered(sectionId: string): void {
 }
 
 // Only pre-mount sections below the viewport ("top right bottom left").
-// Sized to roughly half a viewport of lead time.
-const PRELOAD_MARGIN = '0px 0px 200px 0px';
+const PRELOAD_MARGIN = '0px 0px 300px 0px';
+const REMOUNT_MARGIN = '300px 0px';
+const UNMOUNT_MARGIN = '400% 0px';
+const UNMOUNT_DELAY_MS = 2000;
 const PLACEHOLDER_HEIGHT_PX = 100;
+const FAST_SCROLL_MS_PER_VIEWPORT = 150;
+const FAST_SCROLL_RECHECK_MS = 150;
+
+type ScrollState = { top: number; time: number; speedPxPerMs: number };
+
+const scrollStates = new WeakMap<Node, ScrollState>();
+let isTrackingScroll = false;
+
+function trackScrollSpeed(): void {
+  if (isTrackingScroll) return;
+  isTrackingScroll = true;
+  window.addEventListener(
+    'scroll',
+    ({ target }) => {
+      const scroller = target instanceof Element ? target : document;
+      const top = target instanceof Element ? target.scrollTop : window.scrollY;
+      const time = performance.now();
+      const previous = scrollStates.get(scroller) ?? { top, time };
+      const speedPxPerMs = Math.abs(top - previous.top) / Math.max(time - previous.time, 1);
+      scrollStates.set(scroller, { top, time, speedPxPerMs });
+    },
+    { passive: true, capture: true },
+  );
+}
+
+function isScrollingFast(el: Element): boolean {
+  for (let node = el.parentNode; node; node = node.parentNode) {
+    const state = scrollStates.get(node);
+    const viewportHeight = node instanceof Element ? node.clientHeight : window.innerHeight;
+    if (
+      state &&
+      performance.now() - state.time < FAST_SCROLL_RECHECK_MS &&
+      state.speedPxPerMs * FAST_SCROLL_MS_PER_VIEWPORT > viewportHeight
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function observerMargin(margin: string): IntersectionObserverInit {
+  return 'scrollMargin' in IntersectionObserver.prototype
+    ? { scrollMargin: margin }
+    : { rootMargin: margin };
+}
 
 function LazySectionComponent({
   sectionId,
@@ -41,13 +85,18 @@ function LazySectionComponent({
     setMounted(true);
   }
 
+  const [unmountedHeightPx, setUnmountedHeightPx] = useState<number | undefined>(undefined);
   const placeholderRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const touchedRef = useRef(false);
+  const markTouched = () => {
+    touchedRef.current = true;
+  };
 
   useManualScrollAnchor({
     ref: containerRef,
     mounted,
-    placeholderHeight: PLACEHOLDER_HEIGHT_PX,
+    placeholderHeight: unmountedHeightPx ?? PLACEHOLDER_HEIGHT_PX,
   });
 
   useEffect(() => {
@@ -61,27 +110,90 @@ function LazySectionComponent({
     const el = placeholderRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          startTransition(() => setMounted(true));
-          observer.disconnect();
-        }
-      },
-      { rootMargin: PRELOAD_MARGIN },
-    );
+    trackScrollSpeed();
+    const wasUnmounted = unmountedHeightPx !== undefined;
+    const margin = wasUnmounted ? REMOUNT_MARGIN : PRELOAD_MARGIN;
+    let recheck: ReturnType<typeof setTimeout> | undefined;
+    const mountUnlessScrollingFast = () => {
+      recheck = undefined;
+      if (wasUnmounted) {
+        setMounted(true);
+        return;
+      }
+      if (isScrollingFast(el)) {
+        recheck = setTimeout(mountUnlessScrollingFast, FAST_SCROLL_RECHECK_MS);
+        return;
+      }
+      observer.disconnect();
+      startTransition(() => setMounted(true));
+    };
+    const observer = new IntersectionObserver((entries) => {
+      clearTimeout(recheck);
+      recheck = undefined;
+      if (entries.at(-1)?.isIntersecting) mountUnlessScrollingFast();
+    }, observerMargin(margin));
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [mounted, sectionId]);
+    return () => {
+      observer.disconnect();
+      clearTimeout(recheck);
+    };
+  }, [mounted, sectionId, unmountedHeightPx]);
+
+  useEffect(() => {
+    if (!mounted || eager) return;
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+
+    trackScrollSpeed();
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const unmountUnlessBusy = () => {
+      pending = undefined;
+      if (touchedRef.current) return;
+      if (isScrollingFast(el)) {
+        pending = setTimeout(unmountUnlessBusy, FAST_SCROLL_RECHECK_MS);
+        return;
+      }
+      const { height } = el.getBoundingClientRect();
+      if (height === 0) return;
+      renderedSections.delete(sectionId);
+      setUnmountedHeightPx(height);
+      setMounted(false);
+    };
+    const observer = new IntersectionObserver((entries) => {
+      clearTimeout(pending);
+      pending = undefined;
+      if (!entries.at(-1)?.isIntersecting) {
+        pending = setTimeout(unmountUnlessBusy, UNMOUNT_DELAY_MS);
+      }
+    }, observerMargin(UNMOUNT_MARGIN));
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      clearTimeout(pending);
+    };
+  }, [mounted, eager, sectionId]);
+
+  const heightStyle =
+    unmountedHeightPx === undefined
+      ? undefined
+      : { '--lazy-section-min-height': `${unmountedHeightPx}px` };
 
   if (mounted) {
     return (
-      <SectionContainer ref={containerRef}>
+      <SectionContainer
+        ref={containerRef}
+        style={heightStyle}
+        onClickCapture={markTouched}
+        onKeyDownCapture={markTouched}
+        onFocusCapture={markTouched}
+      >
         <ErrorBoundary scope="section">{children}</ErrorBoundary>
       </SectionContainer>
     );
   } else {
-    return <Placeholder ref={placeholderRef} {...{ [SECTION_ATTR]: sectionId }} />;
+    return (
+      <Placeholder ref={placeholderRef} style={heightStyle} {...{ [SECTION_ATTR]: sectionId }} />
+    );
   }
 }
 
@@ -103,12 +215,12 @@ function getRenderedContent(children: ReactNode): unknown {
 
 const Placeholder = styled.div`
   min-height: var(--lazy-section-min-height, ${PLACEHOLDER_HEIGHT_PX}px);
-  contain-intrinsic-size: var(--lazy-section-min-height, ${PLACEHOLDER_HEIGHT_PX}px);
+  contain-intrinsic-height: var(--lazy-section-min-height, ${PLACEHOLDER_HEIGHT_PX}px);
   content-visibility: auto;
 `;
 
 const SectionContainer = styled.div`
   width: 100%;
   content-visibility: auto;
-  contain-intrinsic-size: auto var(--lazy-section-min-height, ${PLACEHOLDER_HEIGHT_PX}px);
+  contain-intrinsic-height: auto var(--lazy-section-min-height, ${PLACEHOLDER_HEIGHT_PX}px);
 `;

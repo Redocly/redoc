@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 
+import { goto } from '../../helpers/commands';
 import { ApiDocsPage } from '../../page-objects/ApiDocsPage';
 
 const TAG = 'Circular references';
@@ -22,8 +23,7 @@ test.describe('Circular request body schemas', () => {
 
   test.beforeEach(async ({ page }) => {
     apiDocs = new ApiDocsPage(page);
-    await page.goto('/circular');
-    await page.waitForSelector('.ready');
+    await goto(page, '/circular');
   });
 
   test('only-circular-fields: self is a flat Recursive row without nested self tree', async () => {

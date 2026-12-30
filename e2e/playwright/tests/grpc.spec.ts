@@ -1,14 +1,10 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
 import { goto } from '../helpers/commands';
+import { ApiDocsPage } from '../page-objects/ApiDocsPage';
 import { clickThroughMenu } from '../utils/click-through-menu';
 
 const section = (page: Page, id: string): Locator => page.locator(`[data-section-id="${id}"]`);
-
-const menuLabel = (page: Page, label: string): Locator =>
-  page
-    .locator('[data-testid="menu-item-label"]')
-    .filter({ has: page.locator(`[data-text="${label}"]`) });
 
 const fieldRow = (scope: Locator, name: string): Locator =>
   scope
@@ -27,20 +23,23 @@ test.describe('gRPC', () => {
     await goto(page, '/grpc');
     await clickThroughMenu(page, 'OrderService');
 
-    const tags = [
-      ['PlaceOrder', 'tag-unary', 'unary', undefined],
-      ['WatchOrder', 'tag-server-stream', 'stream', 'ArrowDownIcon'],
-      ['UploadOrderLines', 'tag-client-stream', 'stream', 'ArrowUpIcon'],
-      ['KitchenChat', 'tag-http-deprecated', 'stream', 'ArrowsVerticalIcon'],
+    const callKindTag = (method: string, className: string): Locator =>
+      new ApiDocsPage(page).menuLabel(method).locator(`.${className}`);
+
+    const unaryTag = callKindTag('PlaceOrder', 'tag-unary');
+    await expect(unaryTag).toHaveText('unary');
+    await expect(unaryTag.locator('svg')).toHaveCount(0);
+
+    const streamTags = [
+      ['WatchOrder', 'tag-server-stream', 'ArrowDownIcon'],
+      ['UploadOrderLines', 'tag-client-stream', 'ArrowUpIcon'],
+      ['KitchenChat', 'tag-http-deprecated', 'ArrowsVerticalIcon'],
     ];
-    for (const [method, className, label, icon] of tags) {
-      const tag = menuLabel(page, method).locator(`.${className}`);
-      await expect(tag).toHaveText(label);
-      if (icon) {
-        await expect(tag.locator(`[data-component-name="icons/${icon}/${icon}"]`)).toBeVisible();
-      } else {
-        await expect(tag.locator('svg')).toHaveCount(0);
-      }
+    for (const [method, className, icon] of streamTags) {
+      const tag = callKindTag(method, className);
+      await expect(tag).toHaveText('stream');
+      await expect(tag.locator('svg')).toHaveCount(1);
+      await expect(tag.locator(`[data-component-name="icons/${icon}/${icon}"]`)).toBeVisible();
     }
   });
 
@@ -49,7 +48,7 @@ test.describe('gRPC', () => {
     await clickThroughMenu(page, 'OrderService');
 
     for (const method of ['PlaceOrder', 'WatchOrder', 'UploadOrderLines', 'KitchenChat']) {
-      const row = menuLabel(page, method);
+      const row = new ApiDocsPage(page).menuLabel(method);
       const name = await row
         .locator('div')
         .filter({ has: page.locator(`[data-text="${method}"]`) })
@@ -317,7 +316,10 @@ test.describe('gRPC', () => {
     await page.mouse.wheel(0, 4000);
 
     await expect(page).toHaveURL(/\/grpc\/enums\/cafe\.menu\.v1\.allergen$/);
-    await expect(menuLabel(page, 'cafe.menu.v1.Allergen')).toHaveAttribute('data-active', 'true');
+    await expect(new ApiDocsPage(page).menuLabel('cafe.menu.v1.Allergen')).toHaveAttribute(
+      'data-active',
+      'true',
+    );
   });
 
   test('an enum page lists every value with its number, described or not, with no sample', async ({

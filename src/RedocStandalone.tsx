@@ -76,7 +76,11 @@ async function resolveApiDocs(
 ): Promise<ResolvedApiDocs> {
   const resolveStart = performance.now();
   const resolved = await resolveSpec({ ...source, skipBundle });
-  return { source, resolved, resolveSpecMs: Math.round(performance.now() - resolveStart) };
+  return {
+    source,
+    resolved,
+    resolveSpecMs: Math.round(performance.now() - resolveStart),
+  };
 }
 
 /**

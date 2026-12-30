@@ -2,6 +2,7 @@ import { memo } from 'react';
 
 import type { ReactElement } from 'react';
 import type { OneOfChangeParams, PropertyType } from '../../../types/schema.js';
+import type { BodyEncoding } from './FieldEncoding.js';
 
 import { Row, RecursiveLabel } from '../styled.js';
 import { ObjectRenderer } from './ObjectRenderer.js';
@@ -20,6 +21,7 @@ export type PropertyRendererProps = {
   onOneOfChange?: (params: OneOfChangeParams) => void;
   /** The property is the item of an array, whose row prints only the array type. */
   isArrayItem?: boolean;
+  bodyEncoding?: BodyEncoding;
 };
 
 function PropertyRendererComponent({
@@ -31,6 +33,7 @@ function PropertyRendererComponent({
   skipWriteOnly,
   onOneOfChange,
   isArrayItem,
+  bodyEncoding,
 }: PropertyRendererProps): ReactElement {
   if (property.isCircular) {
     return (
@@ -52,6 +55,7 @@ function PropertyRendererComponent({
         skipWriteOnly={skipWriteOnly}
         onOneOfChange={onOneOfChange}
         isArrayItem={isArrayItem}
+        bodyEncoding={bodyEncoding}
       />
     );
   }
@@ -66,6 +70,7 @@ function PropertyRendererComponent({
         skipReadOnly={skipReadOnly}
         skipWriteOnly={skipWriteOnly}
         onOneOfChange={onOneOfChange}
+        bodyEncoding={bodyEncoding}
       />
     );
   }
@@ -79,6 +84,7 @@ function PropertyRendererComponent({
         skipReadOnly={skipReadOnly}
         skipWriteOnly={skipWriteOnly}
         onOneOfChange={onOneOfChange}
+        bodyEncoding={bodyEncoding}
       />
     );
   }

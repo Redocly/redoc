@@ -11,18 +11,19 @@ import { styled } from 'styled-components';
 
 import { getOperationColor } from '@redocly/theme/core/utils/get-operation-color';
 import { breakpoints } from '@redocly/theme/core/utils/media-css';
+import { nameServerEnvironments } from '@redocly/theme/core/utils/name-server-environments';
 import { Dropdown } from '@redocly/theme/components/Dropdown/Dropdown';
 import { DropdownMenu } from '@redocly/theme/components/Dropdown/DropdownMenu';
 import { DropdownMenuItem } from '@redocly/theme/components/Dropdown/DropdownMenuItem';
 import { CopyButton } from '@redocly/theme/components/Buttons/CopyButton';
 
 import { environmentAtom, savedEnvironmentNameAtom } from '../../../jotai/app.js';
-import { useDisplayedEnvironment } from '../../../hooks/useDisplayedEnvironment.js';
+import { useDisplayedEnvironment, useIsHydrating } from '../../../hooks/useDisplayedEnvironment.js';
 import { resolveServerUrl } from '../../../services/code-samples/normalize-servers.js';
 import { replaceServerVariables } from '../../../services/code-samples/server-variables.js';
-import { getServerEnvName } from '../../../utils/environments.js';
 import { useOperationEvents, type EventOperation } from '../../../events/useOperationEvents.js';
-import { PanelItem } from '../../common/PanelItem.js';
+import { Header, PanelItem } from '../../common/PanelItem.js';
+import { panelDropdownMenuColors } from '../panel-dropdown-menu-colors.js';
 import { HttpVerb, PathLabel, PathWrapper, StaticPathWrapper } from './styled.js';
 
 type ServerVariables = Record<string, { default?: string }>;
@@ -41,6 +42,8 @@ type ServerDropdownProps = {
   operation?: EventOperation;
   /** Replaces the method and path in the trigger; the menu still joins `path` to each server. */
   label?: ReactNode;
+  /** The atom that keeps the selected environment; `environmentAtom` by default. */
+  selection?: typeof environmentAtom;
 };
 
 type ResolvedServer = ServerEntry & {
@@ -55,6 +58,40 @@ function joinWithSeparator(base = '', path = '', sep = '/'): string {
   if (!base || !path || base === sep) return base + path;
   return base + sep + path;
 }
+
+const ServerDropdownMenu = styled(DropdownMenu)`
+  ${panelDropdownMenuColors}
+
+  /* This list is not portalled, so --panel-samples-content-color of the card would reach it.
+     The color-mix() is invalid, and the page colors stay, while that variable is not set. */
+  :where(&) {
+    --panel-samples-server-list-color: color-mix(
+      in srgb,
+      var(--panel-samples-content-color) 0%,
+      var(--dropdown-menu-item-color)
+    );
+    --text-color-secondary: var(
+      --panel-samples-server-list-color,
+      var(--panel-samples-dropdown-menu-text-color, inherit)
+    );
+    --button-content-color: var(
+      --panel-samples-server-list-color,
+      var(--panel-samples-dropdown-menu-text-color, inherit)
+    );
+    --button-color: var(
+      --panel-samples-server-list-color,
+      var(--panel-samples-dropdown-menu-text-color, inherit)
+    );
+    --button-color-hover: var(
+      --panel-samples-server-list-color,
+      var(--panel-samples-dropdown-menu-text-color, inherit)
+    );
+    --button-color-active: var(
+      --panel-samples-server-list-color,
+      var(--panel-samples-dropdown-menu-text-color, inherit)
+    );
+  }
+`;
 
 const StyledDropdownMenuItem = styled(DropdownMenuItem)`
   padding: calc(var(--spacing-unit) * 1.5) var(--spacing-xs) calc(var(--spacing-unit) * 1.5)
@@ -76,11 +113,13 @@ export function ServerDropdown({
   path,
   operation,
   label,
+  selection = environmentAtom,
 }: ServerDropdownProps): ReactElement {
-  const [environment, setEnvironment] = useAtom(environmentAtom);
+  const [environment, setEnvironment] = useAtom(selection);
   const events = useOperationEvents(operation);
   const activeEnv = environment[0];
-  const displayedServer = useDisplayedEnvironment()[0].server;
+  const displayedServer = useDisplayedEnvironment(selection)[0].server;
+  const isHydrating = useIsHydrating();
   const savedEnvName = useAtomValue(savedEnvironmentNameAtom);
   const isAdditionalOperation = ![
     'get',
@@ -99,19 +138,16 @@ export function ServerDropdown({
     isAdditionalOperation,
   });
 
-  const resolvedServers = useMemo<ResolvedServer[]>(
-    () =>
-      servers.map((s) => {
-        const envUrl = resolveServerUrl(s.url);
-        return {
-          ...s,
-          resolvedUrl: replaceServerVariables(s),
-          envUrl,
-          envName: String(getServerEnvName({ ...s, url: envUrl })),
-        };
+  const resolvedServers = useMemo<ResolvedServer[]>(() => {
+    const envServers = servers.map((s) => ({ ...s, url: resolveServerUrl(s.url) }));
+    return nameServerEnvironments(envServers).map(({ environmentName, server }, index) =>
+      Object.assign({}, servers[index], {
+        resolvedUrl: replaceServerVariables(servers[index]),
+        envUrl: server.url,
+        envName: environmentName,
       }),
-    [servers],
-  );
+    );
+  }, [servers]);
 
   const activeServerUrl = useMemo(() => {
     const match = resolvedServers.find(
@@ -178,13 +214,14 @@ export function ServerDropdown({
   const trigger = <PathWrapper variant="ghost">{content}</PathWrapper>;
 
   const items = resolvedServers.map((server) => {
-    const displayUrl = resolveServerUrl(server.resolvedUrl);
+    // The server render does not know the page URL that a relative server URL resolves against.
+    const displayUrl = isHydrating ? server.resolvedUrl : resolveServerUrl(server.resolvedUrl);
     const fullUrl = joinWithSeparator(displayUrl, path);
     return (
       <StyledDropdownMenuItem key={server.url} onAction={handleSelect(server)}>
         <PanelItem
-          header={server.name || server.description || displayUrl}
-          title={fullUrl}
+          header={server.name || server.description || <Header translate="no">{displayUrl}</Header>}
+          title={<span translate="no">{fullUrl}</span>}
           actions={[
             <StyledCopyButton
               data={fullUrl}
@@ -202,7 +239,7 @@ export function ServerDropdown({
 
   return (
     <Dropdown trigger={trigger} withArrow alignment="start">
-      <DropdownMenu>{items}</DropdownMenu>
+      <ServerDropdownMenu>{items}</ServerDropdownMenu>
     </Dropdown>
   );
 }

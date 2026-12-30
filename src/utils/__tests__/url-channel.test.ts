@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   installDeepLinkSeparatorRepair,
+  isUrlSilentlyReplaced,
   reassertUrlHash,
   replaceUrlSilently,
   subscribeReassert,
@@ -37,6 +38,24 @@ describe('url channel', () => {
     replaceUrlSilently('/docs/section');
 
     expect(onHash).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the URL as silently replaced until a navigation reaches it', () => {
+    const tracker = trackRouterLocation({ hash: '', key: 'a' });
+    replaceUrlSilently('/docs/section#field');
+    expect(isUrlSilentlyReplaced()).toBe(true);
+
+    tracker.announce({ hash: '#field', key: 'a' });
+    expect(isUrlSilentlyReplaced()).toBe(true);
+
+    tracker.announce({ hash: '#field', key: 'b' });
+    expect(isUrlSilentlyReplaced()).toBe(false);
+  });
+
+  it('does not mark a URL that the replace left as it was', () => {
+    window.history.replaceState(null, '', '/docs/section#field');
+    replaceUrlSilently('/docs/section#field');
+    expect(isUrlSilentlyReplaced()).toBe(false);
   });
 
   it('keeps the history state of the entry it replaces', () => {

@@ -310,10 +310,14 @@ describe('buildMultipartParams', () => {
 
   it('splits a style-serialized object into deepObject or exploded parts', () => {
     expect(
-      buildMultipartParams({ filter: { a: 1, b: [2] } }, { filter: { style: 'deepObject' } }),
+      buildMultipartParams(
+        { filter: { a: 1, b: [2], c: { d: 3 } } },
+        { filter: { style: 'deepObject' } },
+      ),
     ).toEqual([
       { name: 'filter[a]', value: '1' },
       { name: 'filter[b]', value: '[2]' },
+      { name: 'filter[c][d]', value: '3' },
     ]);
     expect(
       buildMultipartParams({ filter: { a: 1 } }, { filter: { style: 'form', explode: true } }),

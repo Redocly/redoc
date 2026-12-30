@@ -7,6 +7,7 @@ import { itemVariant } from '../../../../types/common.js';
 import { graphqlContext } from '../../buildContext.js';
 import { createApiItem } from '../../utils/createApiItem.js';
 import { ignoreInternalItems } from '../../utils/ignoreInternalItems.js';
+import { isEveryMemberDeprecated } from '../../utils/isEveryMemberDeprecated.js';
 
 export function buildEnumItems({
   filter,
@@ -27,6 +28,7 @@ export function buildEnumItems({
       processedItems,
       filter,
       menuCommonFilter,
+      deprecated: isEveryMemberDeprecated(value),
       source: value,
       parentPath,
     });

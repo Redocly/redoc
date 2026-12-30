@@ -10,16 +10,16 @@ export function createOpenApiStoreContext(
 ): OpenApiStoreContext {
   return {
     ...createStoreContext(document),
-    resolver: createOpenApiResolver(document, ignoreNamedSchemas ?? new Set()),
+    resolver: createOpenApiResolver(document, ignoreNamedSchemas),
     componentExampleOf: new WeakMap(),
   };
 }
 
 const SCHEMA_REF = /^#\/components\/schemas\/([^/]+)$/;
 
-function createOpenApiResolver(
+export function createOpenApiResolver(
   document: Record<string, unknown>,
-  hidden: ReadonlySet<string>,
+  hidden: ReadonlySet<string> = new Set(),
 ): OpenApiResolver {
   const hiddenName = (ref: unknown): string | undefined => {
     if (hidden.size === 0 || typeof ref !== 'string') return undefined;

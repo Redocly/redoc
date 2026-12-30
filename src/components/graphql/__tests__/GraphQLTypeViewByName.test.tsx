@@ -21,7 +21,7 @@ const SDL = `
     """The user's unique id."""
     id: ID!
     name: String
-    legacyName: String @deprecated(reason: "Use name instead.")
+    legacyName: String @deprecated(reason: "See [the migration guide](https://example.com/guide).")
     """Contact **email** address."""
     email: String
   }
@@ -30,6 +30,7 @@ const SDL = `
     """Full access, see \`scopes\`."""
     ADMIN
     VIEWER
+    GUEST @deprecated(reason: "See [the access guide](https://example.com/access).")
   }
 `;
 
@@ -60,6 +61,25 @@ describe('GraphQLTypeViewByName', () => {
 
     const { container: enumContainer } = renderTypeView('Role');
     expect(enumContainer.querySelector('code')).toHaveTextContent('scopes');
+  });
+
+  it('renders markdown in a raw deprecation reason from the store', () => {
+    renderTypeView('User');
+
+    expect(screen.getByRole('link', { name: 'the migration guide' })).toHaveAttribute(
+      'href',
+      'https://example.com/guide',
+    );
+  });
+
+  it('marks only the deprecated enum value and renders its reason', () => {
+    renderTypeView('Role');
+
+    expect(screen.getByText('deprecated').parentElement).toHaveTextContent('GUEST');
+    expect(screen.getByRole('link', { name: 'the access guide' })).toHaveAttribute(
+      'href',
+      'https://example.com/access',
+    );
   });
 
   it('renders nothing when the type name is not in the schema', () => {

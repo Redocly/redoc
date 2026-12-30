@@ -13,7 +13,7 @@ import { contentType } from '../types/common.js';
 import { markSectionRendered } from '../components/common/LazySection.js';
 import { NotFoundPage } from './NotFoundPage.js';
 import { TopLevelEntryView } from './TopLevelEntryView.js';
-import { buildTopLevelEntries, buildEagerSlugs, resolveRouteByPathname } from '../utils/routing.js';
+import { buildTopLevelEntries, buildEagerSlugs, resolveShownRoute } from '../utils/routing.js';
 import { sectionHash } from '../utils/deepLinkHash.js';
 import { useApiDocsScroll } from '../hooks/useApiDocsScroll.js';
 import { useHashLinkRedirect } from '../hooks/useHashLinkRedirect.js';
@@ -48,7 +48,7 @@ function EntryPageComponent({ basePath }: EntryPageProps): ReactElement | null {
   const isHydrated = useIsHydrated();
 
   const activeRoute = useMemo<RouteItem | undefined>(
-    () => resolveRouteByPathname(routeIndex, location.pathname),
+    () => resolveShownRoute(routeIndex, location.pathname),
     [routeIndex, location.pathname],
   );
 

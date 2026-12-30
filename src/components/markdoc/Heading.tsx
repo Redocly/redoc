@@ -1,4 +1,4 @@
-import { createElement, memo } from 'react';
+import { createElement, memo, useContext } from 'react';
 import { styled } from 'styled-components';
 import { useAtomValue } from 'jotai';
 
@@ -11,6 +11,9 @@ import { MARKDOWN_CLASS_NAME } from '@redocly/theme/core/constants/markdown';
 import { DeepLinkAnchor, deepLinkHoverReveal } from '../common/DeepLinkAnchor.js';
 import { joinWithSeparator } from '../../utils/url.js';
 import { routingBasePathAtom } from '../../jotai/store.js';
+import { routeIndexAtom } from '../../jotai/routes.js';
+import { resolveRouteByPathname } from '../../utils/routing.js';
+import { ItemIdContext } from '../../hooks/useDeepLinkSection.js';
 import { useNavigationUrlNormalizer } from '../../hooks/useNormalizeUrl.js';
 
 function HeadingComponent({
@@ -31,7 +34,13 @@ function HeadingComponent({
 }>): JSX.Element {
   const routingBasePath = useAtomValue(routingBasePathAtom);
   const normalizeUrl = useNavigationUrlNormalizer();
+  const routeIndex = useAtomValue(routeIndexAtom);
+  const itemPath = useContext(ItemIdContext);
   const headingId = id?.toLowerCase();
+  const route = normalizeUrl(joinWithSeparator(routingBasePath, deepLinkHash ?? headingId));
+  const isRoute = Boolean(deepLinkHash) || resolveRouteByPathname(routeIndex, route) !== undefined;
+  const pagePath =
+    itemPath && resolveRouteByPathname(routeIndex, itemPath) ? normalizeUrl(itemPath) : '';
   return createElement(
     `h${level}`,
     {
@@ -43,10 +52,7 @@ function HeadingComponent({
     },
     <HeadingContentWrapper>
       {headingId && (
-        <DeepLinkAnchor
-          to={normalizeUrl(joinWithSeparator(routingBasePath, deepLinkHash ?? headingId))}
-          label={`link to ${id}`}
-        />
+        <DeepLinkAnchor to={isRoute ? route : `${pagePath}#${headingId}`} label={`link to ${id}`} />
       )}
       <span>{children}</span>
     </HeadingContentWrapper>,

@@ -10,7 +10,7 @@ import type {
 import { pickRenderableDescription } from '../../adapters/helpers.js';
 import {
   ARRAY_TYPE_PREFIX,
-  isPatternParts,
+  isDescribedPatterns,
   isSchemaNode,
   isStructuredExample,
 } from '../../types/schema.js';
@@ -31,6 +31,7 @@ const INTERNAL_EXTENSIONS = new Set([
   'x-parentRefs',
   'x-original-ref',
   'x-proto-file',
+  'x-proto-name',
   'x-proto-oneof',
   'x-proto-optional',
   'x-proto-type',
@@ -260,8 +261,11 @@ function composeVariantsDisplayType(variants: SchemaNode[]): string {
   return [
     ...new Set(
       (matchable.length ? matchable : variants).map((variant) => {
-        const variantType = schemaType(variant);
-        const { typePrefix, displayType } = buildDisplayType(variant, variantType);
+        const { oneOf: _oneOf, anyOf: _anyOf, ...own } = variant;
+        const nested =
+          getCompositionVariants(variant) && (variant.type !== undefined || variant.properties);
+        const shown = nested ? (isNullable(variant) ? { ...own, nullable: true } : own) : variant;
+        const { typePrefix, displayType } = buildDisplayType(shown, schemaType(shown));
         const refBasename = variant['x-original-ref']?.split('/').pop();
         const variantName = variant.title || refBasename;
         let name =
@@ -392,7 +396,7 @@ function stringifyWithLineBreaks(value: unknown): string {
 export function toPropertyExample(
   value: unknown,
   exampleSerializer?: (value: unknown) => string,
-): PropertyType['example'] {
+): NonNullable<PropertyType['example']> {
   if (exampleSerializer) return exampleSerializer(value);
   return isStructuredExample(value) ? value : stringifyWithLineBreaks(value);
 }
@@ -537,12 +541,24 @@ export function buildPropertyShell(
   if (schema.deprecated) property.isDeprecated = true;
 
   if (schema.description) property.description = schema.description;
-  if (isPatternParts(schema.pattern)) property.patterns = schema.pattern;
-  else if (schema.pattern) property.pattern = schema.pattern;
-  const listExample = Array.isArray(schema.examples) ? schema.examples[0] : undefined;
-  const example = schema.example !== undefined ? schema.example : listExample;
+  if (isDescribedPatterns(schema.pattern)) {
+    const { parts, description: general } = schema.pattern;
+    property.patterns = parts;
+    // The merge can keep the description of a pattern, which the row of that pattern shows.
+    if (general && parts.some((part) => part.description === property.description)) {
+      property.description = general;
+    }
+  } else if (schema.pattern) property.pattern = schema.pattern;
+  const listExamples = Array.isArray(schema.examples) ? schema.examples : [];
+  const [example, ...otherExamples] =
+    schema.example !== undefined ? [schema.example] : listExamples;
   if (example !== undefined) {
     property.example = toPropertyExample(example, exampleSerializer);
+    if (otherExamples.length > 0) {
+      property.otherExamples = otherExamples.map((value) =>
+        toPropertyExample(value, exampleSerializer),
+      );
+    }
   }
   if (schema.default !== undefined) {
     property.default = stringifyWithLineBreaks(schema.default);

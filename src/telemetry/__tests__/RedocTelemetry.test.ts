@@ -10,8 +10,10 @@ const cloudEventDataMock = vi.fn();
 vi.mock('@redocly/redoc-opentelemetry', () => ({
   Telemetry: class Telemetry {
     otelClient = {};
+    sessionId: string | null = null;
     tracer = { traceStep: () => undefined };
     init(config: unknown): void {
+      this.sessionId = 'ses_page';
       initMock.call(this, config);
     }
     send(event: unknown, data?: unknown): void {
@@ -341,6 +343,7 @@ describe('RedocTelemetry', () => {
       expect(withTracerMock.mock.contexts[0]).toBe(sdkClient);
       expect(telemetry.tracer).toBe(sdkClient.tracer);
       expect(telemetry.otelClient).toBe(sdkClient.otelClient);
+      expect(telemetry.sessionId).toBe('ses_page');
     });
   });
 });

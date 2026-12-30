@@ -4,6 +4,11 @@ import type { SchemaNode } from '../../types/schema.js';
 
 import { schemaDialect } from '../../types/common.js';
 import { buildVariantStateKey } from '../../utils/variant-state-key.js';
+import {
+  afterVariantPick,
+  MAX_EXPANDED_VARIANT_OPTIONS,
+  nextVariantGroupKind,
+} from '../../utils/variant-groups.js';
 import { appendVariantSuffix } from '../../utils/deep-link.js';
 import { deriveVariantLabel } from '../schema/variant-label.js';
 import { refPointerToStoreId, resolveStorePointer } from '../../utils/refPointer.js';
@@ -134,6 +139,30 @@ const ONE_OF_LOCAL_PART = 'One of:';
 const ANY_OF_LOCAL_PART = 'Any of:';
 const ONE_OF_SCOPE_MARKER = /&oneof=(\d+)/g;
 const DEFAULT_MAPPING_LABEL = 'Default mapping';
+const DISCRIMINATOR_SCOPE_MARKER = /&d=(\d+)/g;
+
+/** The picks of `activeOneOf` without those made in a discriminator option that is not selected. */
+function picksOfSelectedOptions(
+  activeOneOf: Record<string, number> | undefined,
+  activeDiscriminator: Record<string, number> | undefined,
+): Record<string, number> | undefined {
+  if (!activeOneOf) return activeOneOf;
+  // A nested discriminator on the same property implies its option and stores no key for it.
+  const selectedAt = (parent: string): number | undefined => {
+    const prefix = parent && `${parent}/`;
+    return Object.entries(activeDiscriminator ?? {}).find(
+      ([key]) => key.startsWith(prefix) && !key.slice(prefix.length).includes('/'),
+    )?.[1];
+  };
+  return Object.fromEntries(
+    Object.entries(activeOneOf).filter(([key]) =>
+      [...key.matchAll(DISCRIMINATOR_SCOPE_MARKER)].every((marker) => {
+        const selected = selectedAt(key.slice(0, marker.index));
+        return selected === undefined || selected === Number(marker[1]);
+      }),
+    ),
+  );
+}
 
 function isDeprecated(node: Record<string, unknown> | undefined): boolean {
   return !!node?.deprecated;
@@ -260,6 +289,134 @@ function buildOneOfAxis(
   };
 }
 
+type VariantGroup = { list: unknown[]; openRefs: ReadonlySet<string> };
+
+/** `parts` has the schema node or `$ref` that each part comes from as its key, so it merges once. */
+type VariantGroups = {
+  parts: Map<unknown, unknown>;
+  oneOf: VariantGroup[];
+  anyOf: VariantGroup[];
+};
+
+function opaquePart(schema: unknown): VariantGroups['parts'] {
+  const isPlainRef =
+    isNonEmptyObject(schema) && typeof schema.$ref === 'string' && Object.keys(schema).length === 1;
+  return new Map([[isPlainRef ? schema.$ref : schema, schema]]);
+}
+
+function collectVariantGroups(
+  schema: unknown,
+  schemaStore: Record<string, SchemaEntry>,
+  refSiblingsApply = false,
+  openRefs: ReadonlySet<string> = new Set(),
+  seenRefs: Set<string> = new Set(),
+  openNodes: ReadonlySet<object> = new Set(),
+): VariantGroups {
+  const opaque: VariantGroups = { parts: opaquePart(schema), oneOf: [], anyOf: [] };
+  if (!isNonEmptyObject(schema) || openNodes.has(schema)) return opaque;
+
+  if (typeof schema.$ref === 'string') {
+    const { $ref: _ref, ...siblings } = schema;
+    const id = refPointerToStoreId(schema.$ref);
+    const target = schemaStore[id]?.data;
+    if (!target || containsItself(target)) return opaque;
+    const siblingParts = new Map(
+      refSiblingsApply && isNonEmptyObject(siblings) ? [[schema, siblings]] : [],
+    );
+    if (openRefs.has(id) || seenRefs.has(id)) return { parts: siblingParts, oneOf: [], anyOf: [] };
+    seenRefs.add(id);
+    const groups = collectVariantGroups(
+      target,
+      schemaStore,
+      refSiblingsApply,
+      new Set([...openRefs, id]),
+      seenRefs,
+      openNodes,
+    );
+    if (countVariantGroups(groups) === 0) return opaque;
+    return { ...groups, parts: new Map([...groups.parts, ...siblingParts]) };
+  }
+
+  const { allOf, oneOf, anyOf, ...own } = schema;
+  if (getDiscriminator(schema) && declaresOwnVariants(schema)) return opaque;
+  const insideAllOf = new Set([...openNodes, schema]);
+  const members = (Array.isArray(allOf) ? allOf : []).map((part) =>
+    collectVariantGroups(part, schemaStore, refSiblingsApply, openRefs, seenRefs, insideAllOf),
+  );
+  const ownGroup = (list: unknown): VariantGroup[] =>
+    Array.isArray(list) && list.length > 0 ? [{ list, openRefs }] : [];
+  return {
+    parts: new Map([
+      ...members.flatMap(({ parts }) => [...parts]),
+      ...(isNonEmptyObject(own) ? [[schema, own] as const] : []),
+    ]),
+    oneOf: [...members.flatMap((member) => member.oneOf), ...ownGroup(oneOf)],
+    anyOf: [...members.flatMap((member) => member.anyOf), ...ownGroup(anyOf)],
+  };
+}
+
+function countVariantGroups({ oneOf, anyOf }: VariantGroups): number {
+  return oneOf.length + anyOf.length;
+}
+
+function hasSeveralVariantGroups(
+  schema: Record<string, unknown>,
+  schemaStore: Record<string, SchemaEntry>,
+): boolean {
+  return countVariantGroups(collectVariantGroups(schema, schemaStore)) > 1;
+}
+
+/** Drops the picks of inner groups, which the suffix match of `resolveActiveVariantIndex` also finds. */
+function withoutInnerPicks(
+  activeOneOf: Record<string, number> | undefined,
+  stateKey: string,
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(activeOneOf ?? {}).filter(
+      ([key]) => !key.endsWith(stateKey) || !/&oneof=\d+\/?$/.test(key.slice(0, -stateKey.length)),
+    ),
+  );
+}
+
+function selectVariantOfEachGroup(
+  schema: Record<string, unknown>,
+  schemaStore: Record<string, SchemaEntry>,
+  path: string[],
+  activeOneOf: Record<string, number> | undefined,
+  refSiblingsApply: boolean,
+): { root: Record<string, unknown>; parts: unknown[]; path: string[] } | undefined {
+  let pending = collectVariantGroups(schema, schemaStore, refSiblingsApply);
+  if (countVariantGroups(pending) < 2) return undefined;
+
+  let optionPath = path;
+  let expanded = 0;
+  for (let kind = nextVariantGroupKind(pending); kind; kind = nextVariantGroupKind(pending)) {
+    const [{ list, openRefs }] = pending[kind];
+    const axis = buildOneOfAxis(list, {}, schemaStore, optionPath, kind);
+    const idx = axis
+      ? resolveActiveVariantIndex(axis, undefined, withoutInnerPicks(activeOneOf, axis.stateKey))
+      : 0;
+    const option: VariantGroups =
+      expanded++ < MAX_EXPANDED_VARIANT_OPTIONS
+        ? collectVariantGroups(list[idx], schemaStore, refSiblingsApply, openRefs)
+        : { parts: opaquePart(list[idx]), oneOf: [], anyOf: [] };
+    pending = {
+      parts: new Map([...pending.parts, ...option.parts]),
+      ...afterVariantPick(pending, kind, option),
+    };
+    optionPath = appendVariantSuffix(optionPath, `&oneof=${idx}`);
+  }
+
+  const rootKeys = ['type', 'xml', ...SAMPLED_VALUE_KEYS].filter(
+    (key) => schema[key] !== undefined,
+  );
+  return {
+    root: Object.fromEntries(rootKeys.map((key) => [key, schema[key]])),
+    parts: [...pending.parts.values()],
+    path: optionPath,
+  };
+}
+
 const RESTRICTING_KEYS = ['const', 'enum'];
 const SAMPLED_VALUE_KEYS = [...RESTRICTING_KEYS, 'example', 'examples', 'default'];
 
@@ -356,6 +513,8 @@ function rootAxisForSchemaData(
     }
   }
 
+  if (hasSeveralVariantGroups(schemaData, schemaStore)) return undefined;
+
   if (Array.isArray(schemaData.oneOf) && schemaData.oneOf.length > 0) {
     const axis = buildOneOfAxis(schemaData.oneOf, schemaData, schemaStore, parentPath, 'oneOf');
     if (axis && axis.options.length > 0) return axis;
@@ -372,10 +531,10 @@ function rootAxisForSchemaData(
 export function collectNestedVariantAxes(
   schemaData: Record<string, unknown> | undefined,
   schemaStore: Record<string, SchemaEntry>,
-  out: Map<string, SchemaVariantAxis> = new Map(),
+  out: SchemaVariantAxis[] = [],
   visitedRefs: Set<string> = new Set(),
   path: string[] = [],
-): Map<string, SchemaVariantAxis> {
+): SchemaVariantAxis[] {
   // The sampler returns a schema's own example as is, so no variant below it changes the sample.
   if (
     !schemaData ||
@@ -384,6 +543,19 @@ export function collectNestedVariantAxes(
   ) {
     return out;
   }
+
+  const addAxis = (axis: SchemaVariantAxis | undefined): void => {
+    if (!axis || axis.options.length <= 1) return;
+    const isKnown = out.some(
+      (known) =>
+        known.stateKey === axis.stateKey &&
+        known.options.every(
+          ({ schemaId, label }, index) =>
+            schemaId === axis.options[index]?.schemaId && label === axis.options[index]?.label,
+        ),
+    );
+    if (!isKnown) out.push(axis);
+  };
 
   const walkChild = (value: unknown, childPath: string[] = path): void => {
     if (!value || typeof value !== 'object') return;
@@ -395,18 +567,12 @@ export function collectNestedVariantAxes(
       visitedRefs.add(refId);
       const refData = schemaStore[refId]?.data;
       if (!refData || containsItself(refData)) return;
-      const axis = rootAxisForSchemaData(refData, schemaStore, childPath);
-      if (axis && axis.options.length > 1) {
-        out.set(axis.stateKey, axis);
-      }
+      addAxis(rootAxisForSchemaData(refData, schemaStore, childPath));
       collectNestedVariantAxes(refData, schemaStore, out, visitedRefs, childPath);
       return;
     }
 
-    const axis = rootAxisForSchemaData(record, schemaStore, childPath);
-    if (axis && axis.options.length > 1) {
-      out.set(axis.stateKey, axis);
-    }
+    addAxis(rootAxisForSchemaData(record, schemaStore, childPath));
     collectNestedVariantAxes(record, schemaStore, out, visitedRefs, childPath);
   };
 
@@ -443,9 +609,9 @@ export function findSchemaVariantAxis(
   const rootAxis = rootAxisForSchemaData(entry.data, schemaStore, []);
   if (rootAxis && rootAxis.options.length > 0) return rootAxis;
 
-  if (!includeNested) return undefined;
+  if (!includeNested || hasSeveralVariantGroups(entry.data, schemaStore)) return undefined;
 
-  const [first, ...rest] = collectNestedVariantAxes(entry.data, schemaStore).values();
+  const [first, ...rest] = collectNestedVariantAxes(entry.data, schemaStore);
   if (!first || rest.length === 0) return first;
   const reached = new Set(
     collectVariantLeaves(first, schemaStore).flatMap(({ picks }) =>
@@ -568,6 +734,12 @@ function addOuterOption(outer: SchemaVariantLeaf, inner: SchemaVariantLeaf): Sch
   };
 }
 
+/** The field path of the fields and switchers inside option `idx` of `axis`, as the panel has it. */
+function optionPath(axis: SchemaVariantAxis, idx: number): string[] {
+  const marker = axis.kind === 'discriminator' ? `&d=${idx}` : `&oneof=${idx}`;
+  return appendVariantSuffix(axis.parentPath, marker);
+}
+
 function nestedAxisOf(
   axis: SchemaVariantAxis,
   option: SchemaVariantOption,
@@ -578,12 +750,7 @@ function nestedAxisOf(
   const data = schemaStore[option.schemaId]?.data;
   if (!data || visited.has(option.schemaId) || !declaresOwnVariants(data)) return undefined;
 
-  const marker = axis.kind === 'discriminator' ? `&d=${idx}` : `&oneof=${idx}`;
-  const nested = rootAxisForSchemaData(
-    data,
-    schemaStore,
-    appendVariantSuffix(axis.parentPath, marker),
-  );
+  const nested = rootAxisForSchemaData(data, schemaStore, optionPath(axis, idx));
   return nested && hasStoredOptions(nested) ? nested : undefined;
 }
 
@@ -751,7 +918,9 @@ function mergeVariantIntoHost(
   if (
     !refSiblingsApply &&
     typeof variant.$ref === 'string' &&
-    [...SAMPLED_HOST_KEYS, ...SAMPLED_VALUE_KEYS].some((key) => host[key] !== undefined)
+    [...SAMPLED_HOST_KEYS, ...SAMPLED_VALUE_KEYS, 'readOnly', 'writeOnly'].some(
+      (key) => host[key] !== undefined,
+    )
   ) {
     const root = ['type', ...SAMPLED_VALUE_KEYS].filter((key) => host[key] !== undefined);
     return { ...Object.fromEntries(root.map((key) => [key, host[key]])), allOf: [host, variant] };
@@ -813,6 +982,7 @@ export function applyActiveVariantsToSchema({
   activeOneOf,
   openapiVersion,
   dialect,
+  path = [],
 }: {
   schema: Record<string, unknown>;
   schemaStore: Record<string, SchemaEntry>;
@@ -821,8 +991,11 @@ export function applyActiveVariantsToSchema({
   openapiVersion?: string;
   /** The dialect of the store entry that `schema` belongs to. */
   dialect?: SchemaEntry['dialect'];
+  /** The field path of `schema` when it is the selected option of the switcher of the panel. */
+  path?: string[];
 }): Record<string, unknown> {
   if (containsItself(schema)) return {};
+  activeOneOf = picksOfSelectedOptions(activeOneOf, activeDiscriminator);
   const refSiblingsApply = openapiAppliesRefSiblings(openapiVersion);
   const collapse = (value: unknown, path: string[], isEntryRoot = false): unknown => {
     if (!value || typeof value !== 'object') return value;
@@ -843,6 +1016,15 @@ export function applyActiveVariantsToSchema({
       if (host) return collapse(host, path);
     }
 
+    const selected = selectVariantOfEachGroup(
+      node,
+      schemaStore,
+      path,
+      activeOneOf,
+      refSiblingsApply,
+    );
+    if (selected) return { ...selected.root, allOf: collapse(selected.parts, selected.path) };
+
     if (!getDiscriminator(node)) {
       for (const kind of ['oneOf', 'anyOf'] as const) {
         const list = node[kind];
@@ -855,7 +1037,10 @@ export function applyActiveVariantsToSchema({
 
         // Spread, not allOf-wrap: allOf-merging a null variant brings the `{}` bug back.
         const { oneOf: _o, anyOf: _a, ...siblings } = node;
-        return collapse(mergeVariantIntoHost(siblings, variant, refSiblingsApply), path);
+        return collapse(
+          mergeVariantIntoHost(siblings, variant, refSiblingsApply),
+          appendVariantSuffix(path, `&oneof=${list[activeIdx] ? activeIdx : 0}`),
+        );
       }
     }
 
@@ -880,7 +1065,7 @@ export function applyActiveVariantsToSchema({
     return next;
   };
 
-  return collapse(schema, [], true) as Record<string, unknown>;
+  return collapse(schema, path, true) as Record<string, unknown>;
 }
 
 /** proto3 JSON sets at most one member of a oneof (`x-proto-oneof`): keep the selected one. */
@@ -967,6 +1152,8 @@ function rewriteEntryRoot(
     );
   }
 
+  if (hasSeveralVariantGroups(data, schemaStore)) return data;
+
   for (const compositionKey of ['oneOf', 'anyOf'] as const) {
     const list = data[compositionKey];
     if (!Array.isArray(list)) continue;
@@ -1011,6 +1198,7 @@ export function applyActiveVariantsToStore({
   activeOneOf?: Record<string, number>;
   openapiVersion?: string;
 }): Record<string, Record<string, unknown>> {
+  activeOneOf = picksOfSelectedOptions(activeOneOf, activeDiscriminator);
   const dataOf = (id: string): Record<string, unknown> | undefined => schemaStore[id]?.data;
   const rootOf = memoized((id) => {
     const data = dataOf(id);

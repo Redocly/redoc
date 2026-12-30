@@ -1,7 +1,7 @@
 import { LayoutVariant, type RedocConfig } from '@redocly/config';
 
 import type { ApiSpecType } from '../types/common.js';
-import type { ApiDocsOptions, RawApiDocsOptions } from '../types/options.js';
+import type { ApiDocsOptions, GrpcProtocol, RawApiDocsOptions } from '../types/options.js';
 import type { CodeSamplesConfig } from '../types/code-samples-config.js';
 
 import { apiSpecType } from '../types/common.js';
@@ -100,8 +100,13 @@ export function normalizeScrollYOffset(value: RedocConfig['scrollYOffset']): () 
   }
   if (typeof value === 'function') {
     return () => {
-      const res = value();
-      return typeof res === 'number' ? res : 0;
+      try {
+        const res = value();
+        return typeof res === 'number' ? res : 0;
+      } catch (error) {
+        console.warn('Using 0 for "scrollYOffset": the function threw an error:', error);
+        return 0;
+      }
     };
   }
   return () => 0;
@@ -165,6 +170,26 @@ export function normalizeServers(
     typeof description === 'string' ? { url, description } : { url },
   );
   return copies.length > 0 ? copies : undefined;
+}
+
+const GRPC_PROTOCOLS: readonly unknown[] = ['connect', 'grpc', 'grpc-web'] satisfies GrpcProtocol[];
+
+export function normalizeGrpcProtocols(value: unknown): ApiDocsOptions['protocols'] {
+  const list = typeof value === 'string' ? value.split(',').map((entry) => entry.trim()) : value;
+  const entries: unknown[] = Array.isArray(list) ? list : [];
+  const known = entries.filter((entry): entry is GrpcProtocol => GRPC_PROTOCOLS.includes(entry));
+  if (known.length !== entries.length) {
+    console.warn('Ignoring unknown "protocols" entries:', value);
+  }
+  return known.length > 0 ? [...new Set(known)] : undefined;
+}
+
+export function normalizeGrpcHeaders(value: unknown): ApiDocsOptions['headers'] {
+  if (Array.isArray(value)) return value;
+  if (value !== undefined && value !== null) {
+    console.warn('Ignoring "headers": expected an array of { name, ... }:', value);
+  }
+  return undefined;
 }
 
 function hasStringUrl(entry: unknown): entry is { url: string; [key: string]: unknown } {

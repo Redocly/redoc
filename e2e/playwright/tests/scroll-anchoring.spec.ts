@@ -9,6 +9,7 @@ const OPTS = '?schemaDefinitionsTagName=Schemas';
 
 const NEAR_TOP_PX = 200;
 const CONTENT_ABOVE_PX = 120;
+const SCROLL_UP_PX = 300;
 
 async function expectSectionPinnedToTop(apiDocs: ApiDocsPage, routeSlug: string): Promise<void> {
   await apiDocs.waitForScrollIdle();
@@ -120,6 +121,8 @@ test.describe('Scroll-spy URL sync', () => {
     page,
   }) => {
     await apiDocs.open('/menu/user/logoutuser');
+    // Until the sections above mount, the page is so short that the wheel-up reaches its top.
+    await expect(page.getByRole('heading', { name: 'Logs user into the system' })).toBeVisible();
     await apiDocs.waitForScrollIdle();
 
     await page.mouse.move(700, 400);
@@ -142,16 +145,23 @@ test.describe('Scroll-spy URL sync', () => {
     await apiDocs.open('/streaming-test-cases/jsonl');
     await expectSectionPinnedToTop(apiDocs, '/streaming-test-cases/jsonl');
 
+    const sectionTop = async () =>
+      (await apiDocs.sectionById('/streaming-test-cases/jsonl').boundingBox())?.y ?? Number.NaN;
+
+    // The overview above can render after the section is pinned.
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(SCROLL_UP_PX);
+    const sectionTopBefore = await sectionTop();
+
     await page.mouse.move(700, 400);
-    await page.mouse.wheel(0, -300);
+    await page.mouse.wheel(0, -SCROLL_UP_PX);
     await expect.poll(() => new URL(page.url()).pathname).toBe('/streaming-test-cases');
+    await expect(apiDocs.menuLabel('Streaming Content Types Test Cases API')).toHaveAttribute(
+      'data-active',
+      'true',
+    );
     await apiDocs.waitForScrollIdle();
 
-    const scrollYAfterFlip = await page.evaluate(() => window.scrollY);
-    expect(scrollYAfterFlip).toBeGreaterThan(0);
-
-    await page.waitForTimeout(500);
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrollYAfterFlip);
+    expect(Math.abs((await sectionTop()) - sectionTopBefore - SCROLL_UP_PX)).toBeLessThanOrEqual(2);
   });
 });
 

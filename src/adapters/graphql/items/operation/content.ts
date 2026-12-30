@@ -7,6 +7,7 @@ import type { ParseMarkdownOptions } from '../../../utils/parseMarkdown.js';
 
 import { contentType, nodeTypes, panelKind } from '../../../../types/common.js';
 import { parseMarkdown } from '../../../utils/parseMarkdown.js';
+import { serializeAppliedDirectives } from '../../serializeType.js';
 
 type OperationType = 'query' | 'mutation' | 'subscription';
 
@@ -55,6 +56,18 @@ export function buildOperationContent(
     graphqlFieldName: operation.name,
     graphqlOperationType: operationType,
   });
+
+  if (serializeAppliedDirectives(operation)) {
+    children.push({
+      nodeType: nodeTypes.ITEM,
+      variant: 'applied-directives',
+      label: 'Directives',
+      labelTranslationKey: 'directives',
+      graphqlTypeName: rootTypeName,
+      graphqlFieldName: operation.name,
+      graphqlOperationType: operationType,
+    });
+  }
 
   if (operation.args && operation.args.length > 0) {
     children.push({

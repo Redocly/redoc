@@ -58,7 +58,7 @@ export const FieldNameBox = styled.div`
   }
 `;
 
-export const FieldName = styled.span<{ $isDeprecated?: boolean }>`
+export const FieldName = styled.span.attrs({ translate: 'no' })<{ $isDeprecated?: boolean }>`
   position: relative;
   color: var(--schemas-property-name-text-color, var(--text-color-primary));
   font-size: var(--schemas-property-name-font-size, var(--font-size-base));
@@ -87,7 +87,7 @@ export const ExpandableFieldBody = styled.div<{ $contrast?: boolean }>`
     `};
 `;
 
-export const InlineCode = styled.span<{ $required?: boolean }>`
+export const InlineCode = styled.span.attrs({ translate: 'no' })<{ $required?: boolean }>`
   border: 1px solid
     var(--schema-inline-border-color, var(--border-color-primary));
   border-radius: var(--border-radius);
@@ -123,7 +123,6 @@ export const NonNullLabel = styled.span`
   font-weight: var(--font-weight-regular);
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);
-  margin-right: var(--spacing-xxs, 4px);
 `;
 
 export const ArgsCollapsed = styled.span<{ $size?: 'base' | 'lg' }>`
@@ -150,7 +149,7 @@ export const MessageBadge = styled.span<{
   font-weight: var(--font-weight-regular);
   font-size: var(--schema-property-labels-font-size, var(--font-size-sm));
   line-height: var(--line-height-base);
-  margin-right: var(--spacing-xxs, 4px);
+  margin-left: var(--spacing-xxs, 4px);
   color: ${({ $type }) =>
     $type === 'error'
       ? 'var(--schema-property-required-label-text-color, var(--color-error-base, #d32f2f))'

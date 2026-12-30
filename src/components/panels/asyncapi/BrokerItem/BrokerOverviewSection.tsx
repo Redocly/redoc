@@ -8,6 +8,7 @@ import { Tag } from '@redocly/theme/components/Tag/Tag';
 import { ExternalDocumentation } from '../../../common/ExternalDocumentation.js';
 import { Markdown } from '../../../common/Markdown.js';
 import { collectMarkdownPlainText } from '../../../../adapters/utils/markdoc.js';
+import { acceptedScopes } from '../../../../utils/security-requirements.js';
 import { Divider as SecurityDivider } from '../../../Security/Divider.js';
 import { SecurityFlowDetail } from '../../../Security/SecurityFlowDetail.js';
 import {
@@ -45,7 +46,7 @@ const renderInfoSection = (broker: BrokerData) => {
       {broker.pathname && (
         <Section>
           <Label>Pathname:</Label>
-          <Value>{broker.pathname}</Value>
+          <Value translate="no">{broker.pathname}</Value>
         </Section>
       )}
       <Section>
@@ -115,7 +116,7 @@ const renderVariablesSection = (
             <Variable>
               Default
               <Tag size="small" borderless textTransform="none">
-                {value.default}
+                <span translate="no">{value.default}</span>
               </Tag>
             </Variable>
           )}
@@ -133,7 +134,7 @@ const renderVariablesSection = (
               <TagWrapper>
                 {value.enum.map((el: string) => (
                   <Tag key={el} size="small" borderless textTransform="none">
-                    {el}
+                    <span translate="no">{el}</span>
                   </Tag>
                 ))}
               </TagWrapper>
@@ -190,7 +191,7 @@ const renderSecuritySection = (security: NonNullable<BrokerData['security']>) =>
         {requirement.schemes.map((scheme, schemeIndex) => (
           <Fragment key={`${scheme.name}-${schemeIndex}`}>
             {schemeIndex > 0 && <SecurityDivider label="and" />}
-            <SecurityFlowDetail scheme={scheme} />
+            <SecurityFlowDetail scheme={scheme} acceptedScopes={acceptedScopes(scheme, security)} />
           </Fragment>
         ))}
       </Fragment>
@@ -249,7 +250,7 @@ const Variable = styled.span`
   color: var(--text-color-primary);
 `;
 
-const BrokerVariableName = styled(Variable)`
+const BrokerVariableName = styled(Variable).attrs({ translate: 'no' })`
   padding-bottom: var(--spacing-xxs);
   font-weight: var(--font-weight-semibold);
 `;

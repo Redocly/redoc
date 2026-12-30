@@ -26,6 +26,7 @@ import {
 } from '../../utils/form-part-schema.js';
 import { isRecord } from '../../utils/is-record.js';
 import { matchesMediaTypeRange, mediaTypeEssence } from '../../utils/media-type.js';
+import { deepObjectEntries } from '../../utils/serialize-parameter.js';
 import { jsonToXml } from '../../utils/xml.js';
 
 export const BINARY_DATA_PLACEHOLDER = '[Binary data]';
@@ -657,21 +658,23 @@ function styledParts(
   );
   if (Array.isArray(defined) && explode && style !== 'deepObject') {
     return isFile
-      ? fileParts(name, defined, undefined, headers)
+      ? fileParts(name, defined, undefined, headers, encoding.fileName)
       : defined.map((item) => valuePart(name, item));
   }
   if (!isStructured(defined)) {
-    return isFile ? fileParts(name, [defined], undefined, headers) : [valuePart(name, defined)];
+    return isFile
+      ? fileParts(name, [defined], undefined, headers, encoding.fileName)
+      : [valuePart(name, defined)];
   }
 
   const delimiter = style === 'spaceDelimited' ? ' ' : style === 'pipeDelimited' ? '|' : ',';
   if (Array.isArray(defined)) {
     return [valuePart(name, defined.map(stringifyFormFieldValue).join(delimiter))];
   }
-  const entries = Object.entries(defined);
   if (style === 'deepObject') {
-    return entries.map(([key, item]) => valuePart(`${name}[${key}]`, item));
+    return deepObjectEntries(name, defined).map(([key, item]) => valuePart(key, item));
   }
+  const entries = Object.entries(defined);
   if (explode) {
     return entries.map(([key, item]) => valuePart(key, item));
   }

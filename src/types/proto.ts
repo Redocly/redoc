@@ -81,11 +81,14 @@ export type ProtoHttpRule = {
   responseBody?: string;
 };
 
+export type ProtoVisibility = 'export' | 'local';
+
 export type ProtoMessage = {
   name: string;
   fullName: string;
   file: string;
   parent?: string;
+  visibility?: ProtoVisibility;
   description?: ProtoDescription;
   deprecated?: boolean;
   fields: ProtoField[];
@@ -124,6 +127,7 @@ export type ProtoEnum = {
   fullName: string;
   file: string;
   parent?: string;
+  visibility?: ProtoVisibility;
   description?: ProtoDescription;
   deprecated?: boolean;
   values: ProtoEnumValue[];

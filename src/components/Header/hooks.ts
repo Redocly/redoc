@@ -16,6 +16,7 @@ const HEADER_SUFFIX_ALIASES: Record<string, string> = { responses: 'response' };
 
 export function matchesHeaderSuffix(deepLinkKey: string, headerSuffix: string): boolean {
   if (!deepLinkKey || !headerSuffix) return false;
+  if (deepLinkKey === headerSuffix) return true;
   const target = HEADER_SUFFIX_ALIASES[headerSuffix] ?? headerSuffix;
   return deepLinkKey.split('&').some((segment) => {
     const eq = segment.indexOf('=');

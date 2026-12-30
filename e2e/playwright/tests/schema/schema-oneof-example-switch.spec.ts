@@ -24,6 +24,39 @@ test.describe('OneOf switch updates generated examples', () => {
     await expect(requestSample).not.toContainText('"pnrId"');
   });
 
+  test('openapi: the sample follows two oneOf groups of one allOf, and a new outer option resets the inner one', async ({
+    page,
+  }) => {
+    const apiDocs = new ApiDocsPage(page);
+    await goto(page, '/oneof-anyof-test');
+    await apiDocs.clickThroughMenu('People', 'Create a person');
+
+    const section = apiDocs.section('/oneof-anyof-test/people/createperson').getSection();
+    const tab = (name: string) => section.getByRole('tab', { name, exact: true });
+    const requestSample = section
+      .locator('.panel-request-samples [data-testid="source-code"]')
+      .filter({ hasText: '"id"' })
+      .first();
+    await expect(requestSample).toContainText('"haircolor"');
+    await expect(requestSample).toContainText('"schoolName"');
+
+    await tab('Man').click();
+    await tab('Old').click();
+
+    await expect(tab('Old')).toHaveAttribute('aria-selected', 'true');
+    await expect(requestSample).toContainText('"weight"');
+    await expect(requestSample).toContainText('"employerName"');
+    await expect(requestSample).not.toContainText('"haircolor"');
+    await expect(requestSample).not.toContainText('"schoolName"');
+
+    await tab('Woman').click();
+
+    await expect(tab('Young')).toHaveAttribute('aria-selected', 'true');
+    await expect(requestSample).toContainText('"haircolor"');
+    await expect(requestSample).toContainText('"schoolName"');
+    await expect(requestSample).not.toContainText('"employerName"');
+  });
+
   test('asyncapi: selecting a nested oneOf variant updates the payload example (null renders as null)', async ({
     page,
   }) => {

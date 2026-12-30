@@ -44,6 +44,13 @@ const rowTexts = () =>
   screen.getAllByRole('row').map((row) => [...row.children].map((cell) => cell.textContent));
 
 describe('PropertyDescription', () => {
+  it('shows only the description when there are no pattern parts', () => {
+    renderDescription({ description: 'plain', pattern: '^a$' });
+
+    expect(screen.getByText('plain')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
   it.each(['first', 'second'])('shows each description once, next to its pattern (%s)', (own) => {
     renderDescription({ description: own, patterns });
 

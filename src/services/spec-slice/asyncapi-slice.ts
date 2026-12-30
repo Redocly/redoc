@@ -33,6 +33,10 @@ export function extractAsyncApiSlice(
     return { document: cloneStrip(document, new Map()) };
   }
 
+  if (scope.kind === 'async-operation') {
+    document = withOperationMessagesOnly(document, scope.operationId);
+  }
+
   const selection = selectChannelsAndOperations(document, scope);
   if (!selection) return undefined;
   const { keptChannels, keptOperations } = selection;
@@ -89,6 +93,153 @@ export function asyncApiSliceTarget(
   const address = addressOf(channelRefTarget(operation));
   const action = operation.action.toUpperCase();
   return address === undefined ? action : `${action} ${address}`;
+}
+
+type Located = { value: unknown; path: string[] };
+type ReadProperty = (owner: Record<string, unknown>, key: string) => void;
+
+const MAX_REF_HOPS = 100;
+
+/**
+ * The value that `value` refers to through its chain of local `$ref`s, and where it is. A `$ref`
+ * on the path of a pointer is followed too. `onRead` gets each property that a pointer reads.
+ */
+function followRefs(
+  document: Record<string, unknown>,
+  value: unknown,
+  path: string[],
+  onRead?: ReadProperty,
+  hops = { left: MAX_REF_HOPS },
+): Located {
+  let located: Located = { value, path };
+  while (isRecord(located.value) && typeof located.value.$ref === 'string') {
+    const ref = located.value.$ref;
+    if (!ref.startsWith('#/') || hops.left-- <= 0) break;
+    let decoded = ref;
+    try {
+      decoded = decodeURIComponent(ref);
+    } catch {
+      // A ref that is not percent-encoded is read as it is.
+    }
+    let target: Located = { value: document, path: [] };
+    for (const token of parsePointerTokens(decoded)) {
+      const owner = followRefs(document, target.value, target.path, onRead, hops);
+      if (!isRecord(owner.value)) {
+        target = { value: undefined, path: [] };
+        break;
+      }
+      onRead?.(owner.value, token);
+      target = { value: owner.value[token], path: [...owner.path, token] };
+    }
+    if (target.value === undefined) break;
+    located = target;
+  }
+  return located;
+}
+
+function replaceAt(
+  node: Record<string, unknown>,
+  path: string[],
+  value: unknown,
+): Record<string, unknown> {
+  const [key, ...rest] = path;
+  const child = node[key];
+  return {
+    ...node,
+    [key]: rest.length && isRecord(child) ? replaceAt(child, rest, value) : value,
+  };
+}
+
+type OperationChannel = {
+  path: string[];
+  channel: Record<string, unknown>;
+  entries: Record<string, unknown>;
+  listed: Set<unknown> | undefined;
+};
+
+/**
+ * A copy of `document` in which the channel of the operation, and the channel of its reply, hold
+ * only the messages that the operation and the reply list, and the messages that the rest of the
+ * operation points into. A channel keeps all its messages when the operation or the reply that
+ * uses it lists none.
+ */
+function withOperationMessagesOnly(
+  document: Record<string, unknown>,
+  operationId: string,
+): Record<string, unknown> {
+  const operations = isRecord(document.operations) ? document.operations : {};
+  const operation = operations[operationId];
+  if (!isRecord(operation)) return document;
+
+  const channels = new Map<unknown, OperationChannel>();
+  const addChannel = (channelOwner: Located, messages: unknown): void => {
+    if (!isRecord(channelOwner.value)) return;
+    const { value: channel, path } = followRefs(document, channelOwner.value.channel, [
+      ...channelOwner.path,
+      'channel',
+    ]);
+    if (!isRecord(channel) || !isRecord(channel.messages)) return;
+    const listed = Array.isArray(messages)
+      ? messages.map((message) => followRefs(document, message, []).value)
+      : undefined;
+    const known = channels.get(channel.messages);
+    if (!known) {
+      channels.set(channel.messages, {
+        path,
+        channel,
+        entries: channel.messages,
+        listed: listed && new Set(listed),
+      });
+    } else if (known.listed && listed) {
+      for (const message of listed) known.listed.add(message);
+    } else {
+      known.listed = undefined;
+    }
+  };
+
+  const operationAt: Located = { value: operation, path: ['operations', operationId] };
+  addChannel(operationAt, operation.messages);
+  const reply = followRefs(document, operation.reply, [...operationAt.path, 'reply']);
+  addChannel(reply, isRecord(reply.value) ? reply.value.messages : undefined);
+
+  const kept = new Map<unknown, Set<string>>();
+  const reached: unknown[] = [operation];
+  const keep: ReadProperty = (owner, key) => {
+    const ids = kept.get(owner);
+    if (!ids || ids.has(key)) return;
+    ids.add(key);
+    reached.push(owner[key]);
+  };
+  for (const { entries, listed } of channels.values()) {
+    if (!listed) continue;
+    kept.set(entries, new Set());
+    for (const [id, message] of Object.entries(entries)) {
+      if (listed.has(followRefs(document, message, []).value)) keep(entries, id);
+    }
+  }
+
+  const seen = new Set<unknown>();
+  while (reached.length) {
+    const node = reached.pop();
+    if (typeof node !== 'object' || node === null || seen.has(node) || kept.has(node)) continue;
+    seen.add(node);
+    if (isRecord(node) && typeof node.$ref === 'string') {
+      reached.push(followRefs(document, node, [], keep).value);
+    }
+    for (const child of Object.values(node)) reached.push(child);
+  }
+
+  let result = document;
+  for (const { path, channel, entries } of channels.values()) {
+    const ids = kept.get(entries);
+    if (!ids || ids.size === Object.keys(entries).length) continue;
+    const { messages: _all, ...pruned } = channel;
+    if (ids.size) {
+      pruned.messages = Object.fromEntries(Object.entries(entries).filter(([id]) => ids.has(id)));
+    }
+    result = replaceAt(result, path, pruned);
+  }
+  return result;
 }
 
 type Selection = { keptChannels: Set<string>; keptOperations: Set<string> };

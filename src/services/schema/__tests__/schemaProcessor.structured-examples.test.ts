@@ -192,10 +192,17 @@ describe('schemaProcessor structured example values', () => {
     expect((result.properties ?? {})['payload']?.example).toEqual({ id: 'x' });
   });
 
-  it('shows the first value of a JSON Schema examples list', () => {
-    const result = schemaProcessor({ type: 'number', examples: [55, 60] }, emptyDoc);
+  it('shows every value of a JSON Schema examples list', () => {
+    const result = schemaProcessor({ type: 'number', examples: [55, 60, 65] }, emptyDoc);
     expect(result.example).toBe('55');
+    expect(result.otherExamples).toEqual(['60', '65']);
     expect(result.examples).toBeUndefined();
+  });
+
+  it('shows a JSON Schema examples list of one value as a single example', () => {
+    const result = schemaProcessor({ type: 'number', examples: [55] }, emptyDoc);
+    expect(result.example).toBe('55');
+    expect(result.otherExamples).toBeUndefined();
   });
 
   it('keeps a null example', () => {
@@ -204,8 +211,9 @@ describe('schemaProcessor structured example values', () => {
   });
 
   it('prefers example over an examples list', () => {
-    const result = schemaProcessor({ type: 'number', example: 10, examples: [55] }, emptyDoc);
+    const result = schemaProcessor({ type: 'number', example: 10, examples: [55, 60] }, emptyDoc);
     expect(result.example).toBe('10');
+    expect(result.otherExamples).toBeUndefined();
   });
 
   it('shows an examples list placed next to a $ref', () => {

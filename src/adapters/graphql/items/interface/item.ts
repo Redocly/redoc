@@ -6,6 +6,7 @@ import type { GraphqlMenuGroupItemsBuildParams } from '../types.js';
 import { itemVariant } from '../../../../types/common.js';
 import { graphqlContext } from '../../buildContext.js';
 import { createApiItem } from '../../utils/createApiItem.js';
+import { isEveryMemberDeprecated } from '../../utils/isEveryMemberDeprecated.js';
 
 export function buildInterfaceItems({
   filter,
@@ -26,6 +27,7 @@ export function buildInterfaceItems({
       processedItems,
       filter,
       menuCommonFilter,
+      deprecated: isEveryMemberDeprecated(value),
       source: value,
       parentPath,
     });

@@ -4,14 +4,22 @@ import type { ParseMarkdownOptions } from '../../../utils/parseMarkdown.js';
 
 import { contentType, itemVariant, nodeTypes, panelKind } from '../../../../types/common.js';
 import { parseMarkdown } from '../../../utils/parseMarkdown.js';
+import { isEveryMemberDeprecated } from '../../utils/isEveryMemberDeprecated.js';
 
 export function buildInputContent(
   input: GraphQLInputObjectType,
   markdownOptions: ParseMarkdownOptions,
 ): ApiItemContent {
   const schemaId = `types/${input.name}`;
+  const deprecated = isEveryMemberDeprecated(input) || undefined;
   const containerChildren: ContentNode[] = [
-    { nodeType: nodeTypes.HEADER, level: 3, label: input.name, showPageActions: true },
+    {
+      nodeType: nodeTypes.HEADER,
+      level: 3,
+      label: input.name,
+      showPageActions: true,
+      graphqlDeprecated: deprecated,
+    },
   ];
 
   const descriptionContent = parseMarkdown(input.description, markdownOptions);
@@ -69,7 +77,7 @@ export function buildInputContent(
   return {
     contentType: contentType.ITEM,
     itemVariant: itemVariant.INPUT,
-    meta: { name: input.name },
+    meta: { name: input.name, deprecated },
     children: [{ nodeType: nodeTypes.CONTAINER, children: containerChildren, panels }],
   };
 }

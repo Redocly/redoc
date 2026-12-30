@@ -1,5 +1,7 @@
 # Official Redoc Docker Image
 
+OpenAPI/Swagger-generated API Reference Documentation with support for AsyncAPI, GraphQL, gRPC & MCP.
+
 ## Usage
 
 ### Docker
@@ -21,10 +23,12 @@ Serve local file and watch for updates:
       -v $(pwd)/specs/:/usr/share/nginx/html/specs/ \
       -e SPEC_URL=specs/openapi.yaml redocly/redoc
 
-Serve an AsyncAPI or GraphQL definition (Redoc renders OpenAPI, AsyncAPI, and GraphQL).
+Serve an AsyncAPI, GraphQL, or gRPC definition (for gRPC, set `SPEC_URL` to the `.proto` file):
 
     docker run -it --rm -p 80:80 \
       -e SPEC_URL='http://localhost:8000/asyncapi.yaml' redocly/redoc
+
+To document an MCP server, serve the OpenAPI file that describes it with the `x-mcp` extension.
 
 ### Read-only root filesystem
 

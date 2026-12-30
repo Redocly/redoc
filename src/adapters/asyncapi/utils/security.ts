@@ -12,6 +12,7 @@ import type { ParseMarkdownOptions } from '../../utils/parseMarkdown.js';
 
 import { readRbacScope, rbacProp } from '../../rbac.js';
 import { parseMarkdown } from '../../utils/parseMarkdown.js';
+import { reportError } from '../../../telemetry/reportError.js';
 import { JsonPointer } from '../../openapi/utils/JsonPointer.js';
 import { resolveInDoc } from './resolveInDoc.js';
 import { isRecord } from '../../../utils/is-record.js';
@@ -32,7 +33,7 @@ export function buildSecuritySchemeEntry(
     in: scheme.in,
     paramName: scheme.name,
     openIdConnectUrl: scheme.openIdConnectUrl,
-    scopes: scheme.scopes,
+    scopes: stringScopes(scheme.scopes, id),
     flows: scheme.flows ? toOAuthFlows(scheme.flows) : undefined,
   };
 }
@@ -98,8 +99,9 @@ export function buildSecurityRequirements(
   return security.flatMap((requirement) => {
     if (!isRecord(requirement)) return [];
     const schemes = isRequirementObject(requirement)
-      ? Object.entries(requirement).flatMap(([name, scopes]) => {
-          if (!Array.isArray(scopes)) return [];
+      ? Object.entries(requirement).flatMap(([name, listed]) => {
+          const scopes = stringScopes(listed, name);
+          if (!scopes) return [];
           const detail = componentDetail(name, storeCtx);
           if (!detail) return [];
           return [
@@ -113,6 +115,19 @@ export function buildSecurityRequirements(
       : [schemeDetail(requirement, storeCtx, document, options)].filter((detail) => !!detail);
     return schemes.length > 0 ? [{ schemes }] : [];
   });
+}
+
+/** `scopes` with only its strings; `undefined` when it is not a list. Reports a list that holds something else. */
+function stringScopes(scopes: unknown, schemeName: string): string[] | undefined {
+  if (!Array.isArray(scopes)) return undefined;
+  const strings = scopes.filter((scope): scope is string => typeof scope === 'string');
+  if (strings.length === scopes.length) return scopes;
+  reportError(
+    'invalidValue',
+    new TypeError('Each security scope must be a string'),
+    `Skipped the invalid scopes of the security scheme "${schemeName}"`,
+  );
+  return strings;
 }
 
 function isRequirementObject(

@@ -1,5 +1,6 @@
 import type { ContentNode } from '../../../types/content.js';
 
+import { hasRbacScope } from '../../../adapters/rbac.js';
 import { nodeTypes } from '../../../types/common.js';
 import { extractFullText } from '../../../adapters/utils/markdoc.js';
 
@@ -8,6 +9,7 @@ export function extractText(children: ContentNode[]): string {
 
   const visit = (nodes: ContentNode[]): void => {
     for (const node of nodes) {
+      if (hasRbacScope(node)) continue;
       if (node.nodeType === nodeTypes.MARKDOC) {
         const markdocNode = node;
         if (isOnlyInlineCode(markdocNode.content)) continue;

@@ -156,7 +156,7 @@ export function MessageReferencesPanelItem({
   );
 }
 
-const StyledPanel = styled(Panel)`
+const StyledPanel = styled(Panel).attrs({ className: 'table-panel' })`
   [data-component-name='Panel/PanelBody'] {
     background-color: var(--layer-color-ontonal);
     padding: 0;

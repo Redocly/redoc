@@ -15,6 +15,8 @@ import {
   reportError,
   type ReportedError,
 } from '../telemetry/reportError.js';
+import { emptyContent } from './helpers.js';
+import { sortOperations } from './sortOperations.js';
 
 import type { MarkdownParser } from './utils/parseMarkdown.js';
 
@@ -95,39 +97,58 @@ function fallbackOverviewItem(
     labelTranslationKey: title ? undefined : `${type}.info.title`,
     link: basePath,
     routeSlug: basePath,
-    content: processContent ? { contentType: contentType.OVERVIEW, children: [] } : null,
+    content: processContent ? emptyContent(contentType.OVERVIEW) : null,
   };
 }
 
-/** Runs the adapter; a throw outside an item is reported and yields the overview item alone. */
+type AdapterResult = {
+  items: ApiItem[];
+  store: ApiStore;
+  componentExampleOf?: WeakMap<object, string>;
+};
+
+async function runAdapter(
+  props: ApiDocProps,
+  options: ApiDocsOptions,
+  processContent: boolean,
+): Promise<AdapterResult | undefined> {
+  if (isOpenApiDefinition(props)) {
+    const { processOpenApiDocument } = await import('./openapi/index.js');
+    return processOpenApiDocument({ ...props, options, processContent });
+  }
+  if (isAsyncApiDefinition(props)) {
+    const { processAsyncApiDocument } = await import('./asyncapi/index.js');
+    return processAsyncApiDocument({ ...props, options, processContent });
+  }
+  if (isGraphqlDefinition(props)) {
+    const { processGraphqlDocument } = await import('./graphql/index.js');
+    return processGraphqlDocument({ ...props, options, processContent });
+  }
+  if (isGrpcDefinition(props)) {
+    const { processGrpcDocument } = await import('./grpc/index.js');
+    return processGrpcDocument({ ...props, options, processContent });
+  }
+  return undefined;
+}
+
+/**
+ * Runs the adapter and puts its items in display order; a throw outside an item is reported and
+ * yields the overview item alone.
+ */
 async function processDocument(
   props: ApiDocProps,
   processContent = true,
-): Promise<
-  { items: ApiItem[]; store: ApiStore; componentExampleOf?: WeakMap<object, string> } | undefined
-> {
+): Promise<AdapterResult | undefined> {
   const options: ApiDocsOptions = {
     ...normalizeOptions(props.options),
     markdownParser: props.markdownParser,
   };
   try {
-    if (isOpenApiDefinition(props)) {
-      const { processOpenApiDocument } = await import('./openapi/index.js');
-      return await processOpenApiDocument({ ...props, options, processContent });
+    const result = await runAdapter(props, options, processContent);
+    if (result && options.sortOperationsAlphabetically) {
+      sortOperations(result.items, props.type, props.basePath);
     }
-    if (isAsyncApiDefinition(props)) {
-      const { processAsyncApiDocument } = await import('./asyncapi/index.js');
-      return processAsyncApiDocument({ ...props, options, processContent });
-    }
-    if (isGraphqlDefinition(props)) {
-      const { processGraphqlDocument } = await import('./graphql/index.js');
-      return processGraphqlDocument({ ...props, options, processContent });
-    }
-    if (isGrpcDefinition(props)) {
-      const { processGrpcDocument } = await import('./grpc/index.js');
-      return processGrpcDocument({ ...props, options, processContent });
-    }
-    return undefined;
+    return result;
   } catch (error) {
     const title = documentTitle(props.document);
     reportError(

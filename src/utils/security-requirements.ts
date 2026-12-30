@@ -8,6 +8,7 @@ import type { SecuritySchemeEntry } from '../types/store.js';
 
 import { nodeTypes } from '../types/common.js';
 import { rbacFrom } from '../adapters/rbac.js';
+import { normalizeScopes } from './security-scope.js';
 
 /**
  * The requirements of a security node with each scheme in full. A reference takes its details from
@@ -29,9 +30,26 @@ export function resolveSecurityRequirements(
   });
 }
 
+export function acceptedScopes(
+  scheme: SecuritySchemeDetail,
+  requirements: SecurityRequirementDetail[],
+): string[] {
+  return requirements
+    .flatMap(({ schemes }) => schemes)
+    .filter((other) => isSameScheme(other, scheme))
+    .flatMap(({ scopes }) => normalizeScopes(scopes));
+}
+
+export function isSameScheme(
+  { scopes: _scopes, ...scheme }: SecuritySchemeDetail,
+  { scopes: _otherScopes, ...other }: SecuritySchemeDetail,
+): boolean {
+  return JSON.stringify(scheme) === JSON.stringify(other);
+}
+
 function toDetail(ref: SecuritySchemeRef, entry: SecuritySchemeEntry): SecuritySchemeDetail {
   return {
-    name: ref.id,
+    name: entry.id,
     type: entry.type,
     scheme: entry.scheme,
     bearerFormat: entry.bearerFormat,

@@ -285,11 +285,13 @@ test.describe('interaction payload privacy', () => {
     const all = Object.values(spans()).flat();
     expect(all.length).toBeGreaterThan(0);
     for (const attributes of all) {
-      for (const [key, value] of Object.entries(attributes)) {
-        if (typeof value === 'string' && key.startsWith('cloudevents.event_data.')) {
-          expect(value, `${key} must not carry the hosting origin`).not.toContain(origin);
-        }
-      }
+      const withOrigin = Object.entries(attributes).filter(
+        ([key, value]) =>
+          key.startsWith('cloudevents.event_data.') &&
+          typeof value === 'string' &&
+          value.includes(origin),
+      );
+      expect(withOrigin, 'event data must not carry the hosting origin').toEqual([]);
       expect(attributes).not.toHaveProperty('cloudevents.event_data.page.referrer');
     }
 

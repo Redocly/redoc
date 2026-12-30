@@ -18,6 +18,7 @@ import { ServerDropdown } from './ServerDropdown.js';
 import { useCopySampleTelemetry } from '../../../telemetry/index.js';
 import { getSyntaxHighlightLang } from '../../../utils/languages.js';
 import { GRPC_CALL_KIND_LABELS } from '../../../utils/grpc-call-kind.js';
+import { grpcServers } from '../../../utils/grpc-servers.js';
 import { PAYLOAD_LANGUAGE_TAB, type LanguageTab } from './useCodeSampleLanguages.js';
 
 type GrpcCodeSamples = {
@@ -41,7 +42,8 @@ export function GrpcRequestItem({ node }: { node: GrpcRequestPanelItem }): React
   const section = useMemo(() => ({ t: 'request', schemaId }), [schemaId]);
   const sampleSchemaId = useBodySamplingSchemaId(schemaId, undefined, section);
   const [sample] = useResolvedExamples(sampleSchemaId, undefined, undefined, undefined, section);
-  const { servers } = useAtomValue(storeAtom);
+  const documentServers = useAtomValue(storeAtom).servers;
+  const servers = useMemo(() => grpcServers(documentServers), [documentServers]);
   // oxlint-disable-next-line prefer-const -- CE strips the reassignment below.
   let codeSamples = PAYLOAD_ONLY;
   const { languages, activeTab, setLanguage, code } = codeSamples;
@@ -62,7 +64,7 @@ export function GrpcRequestItem({ node }: { node: GrpcRequestPanelItem }): React
       className="panel-request-samples"
       header={() => (
         <StyledPanelHeader isExpandable={false}>
-          {servers?.length ? (
+          {servers.length ? (
             <ServerDropdown
               servers={servers}
               method={call.kind}

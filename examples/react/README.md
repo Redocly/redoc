@@ -27,7 +27,7 @@ import { RedocStandalone } from 'redoc';
 Put `your-api.yaml` in `public/` so Vite serves it at `/your-api.yaml`; a file elsewhere in the
 project is not served, and the dev server answers with `index.html` instead.
 
-The spec type (OpenAPI, AsyncAPI or GraphQL) is detected from the document; to mount the docs under
+The spec type (OpenAPI, AsyncAPI, GraphQL or gRPC) is detected from the document; to mount the docs under
 a sub-path pass `basePath`.
 
 ## gRPC

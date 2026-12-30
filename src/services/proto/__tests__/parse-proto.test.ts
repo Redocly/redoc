@@ -898,12 +898,29 @@ message User {
     ]);
   });
 
+  it('does not load a file that is imported for its options only', async () => {
+    const onMissingImport = vi.fn();
+    const definition = await parseProto({
+      entry: 'a.proto',
+      read: memoryReader({
+        'a.proto':
+          'edition = "2024";\npackage p;\nimport option "rules.proto";\nmessage A { string id = 1 [(rules).min_len = 3]; }\n',
+      }),
+      onMissingImport,
+    });
+
+    expect(onMissingImport).not.toHaveBeenCalled();
+    expect(definition.messages.map((message) => message.fullName)).toEqual(['p.A']);
+  });
+
   it.each([
     { header: 'syntax = "proto3";', expected: { syntax: 'proto3' } },
     { header: "// Copyright.\n\n\nsyntax = 'proto2';", expected: { syntax: 'proto2' } },
     { header: '', expected: { syntax: 'proto2' } },
     { header: '/*\nsyntax = "proto2";\n*/\nsyntax = "proto3";', expected: { syntax: 'proto3' } },
     { header: 'edition = "2023";', expected: { syntax: 'editions', edition: '2023' } },
+    { header: 'edition = "2024";', expected: { syntax: 'editions', edition: '2024' } },
+    { header: 'edition = "2026";', expected: { syntax: 'editions', edition: '2026' } },
   ])('reads the syntax from `$header`', async ({ header, expected }) => {
     const definition = await parseSource(`${header}\npackage p;\nmessage M {}\n`);
 

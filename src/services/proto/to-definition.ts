@@ -151,6 +151,7 @@ function toMessage(type: Type): ProtoMessage {
     fullName: fullNameOf(type),
     file: fileOf(type),
     parent: type.parent instanceof protobuf.Type ? fullNameOf(type.parent) : undefined,
+    visibility: type.visibility,
     description: descriptionOf(type.comment),
     deprecated: isDeprecated(type.options),
     fields: fieldsOf(type).map(toField),
@@ -220,6 +221,7 @@ function toEnum(protoEnum: Enum): ProtoEnum {
     fullName: fullNameOf(protoEnum),
     file: fileOf(protoEnum),
     parent: protoEnum.parent instanceof protobuf.Type ? fullNameOf(protoEnum.parent) : undefined,
+    visibility: protoEnum.visibility,
     description: descriptionOf(protoEnum.comment),
     deprecated: isDeprecated(protoEnum.options),
     values: Object.entries(protoEnum.values).map(([name, number]) => {

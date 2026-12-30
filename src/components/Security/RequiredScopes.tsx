@@ -29,7 +29,7 @@ export function RequiredScopes({ scopes }: { scopes?: string[] }): ReactElement 
           arrowPosition="left"
           text={`+${hiddenCount}`}
           tip={
-            <TooltipScopesList>
+            <TooltipScopesList translate="no">
               {hiddenScopes.map((scope) => (
                 <div key={scope}>{scope}</div>
               ))}

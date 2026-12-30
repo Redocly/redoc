@@ -10,13 +10,15 @@ const OPENAPI = '/pages/options-attributes.html?spec-url=/fixtures/search-cases.
 const ASYNCAPI = '/pages/options-attributes.html?spec-url=/fixtures/search-events.yaml';
 const GRAPHQL = '/pages/options-attributes.html?spec-url=/fixtures/search-cases.graphql';
 
+const OVERVIEW_HREF = /^#\/$/;
+
 type Case = {
   part: string;
   query: string;
-  /** Substrings the first result's href must contain; `exactHref` pins the whole value. */
-  expectHref: string[];
-  exactHref?: string;
-  notHref?: string;
+  /** What the lowercased href of the first result must match: a substring or a pattern. */
+  expectHref: [string | RegExp, ...(string | RegExp)[]];
+  /** Substrings that href must not contain. */
+  notHref?: string[];
 };
 
 const OPENAPI_CASES: Case[] = [
@@ -69,7 +71,7 @@ const OPENAPI_CASES: Case[] = [
     part: 'operation by http method',
     query: 'POST',
     expectHref: ['orders/placeorder'],
-    notHref: 'warehouses',
+    notHref: ['warehouses'],
   },
   {
     part: 'callback field',
@@ -85,13 +87,13 @@ const OPENAPI_CASES: Case[] = [
     part: 'substring trap',
     query: 'Number of days per page',
     expectHref: ['path=daysperpage'],
-    notHref: 'dryrun',
+    notHref: ['dryrun'],
   },
   {
     part: 'same word set in two fields',
     query: 'Passenger has left a note for the driver',
     expectHref: ['path=departurenote'],
-    notHref: 'arrivalnote',
+    notHref: ['arrivalnote'],
   },
   {
     part: 'MCP tool input field',
@@ -116,20 +118,17 @@ const OPENAPI_CASES: Case[] = [
   {
     part: 'overview by server variable',
     query: 'Region that answers the gateway call',
-    expectHref: [],
-    exactHref: '#/',
+    expectHref: [OVERVIEW_HREF],
   },
   {
     part: 'overview by server description',
     query: 'Production gateway answering the checklist calls',
-    expectHref: [],
-    exactHref: '#/',
+    expectHref: [OVERVIEW_HREF],
   },
   {
     part: 'overview by license',
     query: 'Checklist Public License',
-    expectHref: [],
-    exactHref: '#/',
+    expectHref: [OVERVIEW_HREF],
   },
   {
     part: 'MCP prompt argument',
@@ -161,7 +160,7 @@ const OPENAPI_CASES: Case[] = [
     part: 'response description',
     query: 'Order accepted into the ledger',
     expectHref: ['orders/placeorder', 'response&c=201'],
-    notHref: 'path=',
+    notHref: ['path='],
   },
   {
     part: 'response field',
@@ -222,7 +221,7 @@ const OPENAPI_CASES: Case[] = [
     part: 'tag page by description',
     query: 'Order lifecycle endpoints',
     expectHref: ['orders'],
-    notHref: 'orders/',
+    notHref: ['orders/'],
   },
   {
     part: 'webhook by description',
@@ -237,20 +236,18 @@ const OPENAPI_CASES: Case[] = [
   {
     part: 'overview by contact email',
     query: 'checklist@search-cases.local',
-    expectHref: [],
-    exactHref: '#/',
+    expectHref: [OVERVIEW_HREF],
   },
   {
     part: 'overview by terms link',
     query: 'search-cases.local/terms-of-service',
-    expectHref: [],
-    exactHref: '#/',
+    expectHref: [OVERVIEW_HREF],
   },
   {
     part: 'MCP tool by description',
     query: 'Finds an order by its ledger identifier for an agent',
     expectHref: ['tools/lookuporder'],
-    notHref: 'path=',
+    notHref: ['path='],
   },
   {
     part: 'MCP tool output field',
@@ -271,7 +268,7 @@ const OPENAPI_CASES: Case[] = [
     part: 'MCP prompt by description',
     query: 'Draft an apology message for a late order',
     expectHref: ['prompts/draftapology'],
-    notHref: 'path=',
+    notHref: ['path='],
   },
 ];
 
@@ -289,8 +286,7 @@ const ASYNCAPI_CASES: Case[] = [
   {
     part: 'overview by broker variable',
     query: 'Geographic region for the rehearsal brokers',
-    expectHref: [],
-    exactHref: '#/',
+    expectHref: [OVERVIEW_HREF],
   },
   {
     part: 'topic by broker host',
@@ -336,8 +332,7 @@ const ASYNCAPI_CASES: Case[] = [
   {
     part: 'overview by default broker',
     query: 'Kafka broker for the checklist events',
-    expectHref: [],
-    exactHref: '#/',
+    expectHref: [OVERVIEW_HREF],
   },
   {
     part: 'operation by title',
@@ -446,26 +441,21 @@ const CASES_PER_TEST = 14;
 function runCases(pageUrl: string, cases: Case[]): void {
   for (let start = 0; start < cases.length; start += CASES_PER_TEST) {
     const batch = cases.slice(start, start + CASES_PER_TEST);
-    const label =
-      cases.length > CASES_PER_TEST
-        ? `cases ${start + 1}–${start + batch.length}`
-        : `all ${batch.length} cases`;
 
-    test(label, async ({ page }) => {
+    test(`cases ${start + 1}–${start + batch.length} of ${cases.length}`, async ({ page }) => {
       await new StandalonePage(page).goto(pageUrl);
       const search = new Search(page);
       await search.open();
 
-      for (const { part, query, expectHref, exactHref, notHref } of batch) {
+      for (const { part, query, expectHref, notHref = [] } of batch) {
         await test.step(`${part}: "${query}"`, async () => {
           await search.searchFor('');
           await expect(search.results).toHaveCount(0);
           await search.searchFor(query);
           await expect(search.results.first()).toBeVisible();
           const [first] = await hrefs(search.results);
-          for (const fragment of expectHref) expect(first).toContain(fragment.toLowerCase());
-          if (exactHref) expect(first).toBe(exactHref);
-          if (notHref) expect(first).not.toContain(notHref);
+          for (const expected of expectHref) expect(first).toMatch(expected);
+          for (const fragment of notHref) expect(first).not.toContain(fragment);
         });
       }
     });
@@ -477,9 +467,15 @@ function field(page: Page, id: string): Locator {
 }
 
 test.describe('search finds the parts that are hard to check by hand', () => {
-  test.describe('OpenAPI + MCP', () => runCases(OPENAPI, OPENAPI_CASES));
-  test.describe('AsyncAPI', () => runCases(ASYNCAPI, ASYNCAPI_CASES));
-  test.describe('GraphQL', () => runCases(GRAPHQL, GRAPHQL_CASES));
+  test.describe('OpenAPI + MCP', () => {
+    runCases(OPENAPI, OPENAPI_CASES);
+  });
+  test.describe('AsyncAPI', () => {
+    runCases(ASYNCAPI, ASYNCAPI_CASES);
+  });
+  test.describe('GraphQL', () => {
+    runCases(GRAPHQL, GRAPHQL_CASES);
+  });
 
   test('a hit on an enum value the row does not show surfaces it as an Enum line', async ({
     page,
@@ -580,9 +576,12 @@ test.describe('landing on a result re-applies the selection it names', () => {
     await expect(exampleSelector).toHaveText('Bank transfer at the kiosk');
     expect(page.url()).toContain('ex=banktransfer');
 
-    // The reader switches by hand; the URL still names the bank-transfer example.
     await exampleSelector.click();
     await page.getByText('Corporate card checkout', { exact: true }).click();
+    await expect(exampleSelector).toHaveText('Corporate card checkout');
+    expect(page.url()).toContain('ex=corporatecard');
+
+    await page.reload();
     await expect(exampleSelector).toHaveText('Corporate card checkout');
 
     await (await search.expectHitsFor('Bank transfer at the kiosk')).first().click();

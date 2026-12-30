@@ -15,13 +15,6 @@ type SchemaVariantOptionEntry = [string, SwitcherOptionType];
 
 const DEFAULT_MAPPING_LABEL = 'Default mapping';
 
-function formatVariantLabel(displayKey: string, opt: SwitcherOptionType): string {
-  if (opt.isDeprecated) {
-    return `${displayKey} (deprecated)`;
-  }
-  return displayKey;
-}
-
 function buildVariantSegmentedOptions(
   entries: SchemaVariantOptionEntry[],
   defaultMappingLabel: string,
@@ -38,22 +31,19 @@ function buildVariantSegmentedOptions(
       };
     }
 
-    return {
-      label: formatVariantLabel(key, opt),
-      value: idx,
-      // Strike through with CSS rather than combining marks in the label text,
-      // so emoji and scripts like Hindi keep their shaping and the plain
-      // label stays searchable in the dropdown.
-      ...(opt.isDeprecated
-        ? {
-            element: (
-              <>
-                <s>{key}</s> (deprecated)
-              </>
-            ),
-          }
-        : {}),
-    };
+    if (opt.isDeprecated) {
+      return {
+        label: `${key} (deprecated)`,
+        value: idx,
+        element: (
+          <>
+            <s>{key}</s> (deprecated)
+          </>
+        ),
+      };
+    }
+
+    return { label: key, value: idx };
   });
 }
 

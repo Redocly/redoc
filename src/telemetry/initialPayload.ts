@@ -299,7 +299,6 @@ const REDOC_2_OPTION_KEYS: ReadonlySet<string> = new Set([
   'sideNavStyle',
   'simpleOneOfTypeLabel',
   'sortEnumValuesAlphabetically',
-  'sortOperationsAlphabetically',
   'sortPropsAlphabetically',
   'sortTagsAlphabetically',
   'theme',

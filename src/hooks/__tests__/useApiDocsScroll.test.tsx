@@ -222,6 +222,24 @@ describe('useApiDocsScroll', () => {
       expect(scrollIntoViewSpy).toHaveBeenCalledTimes(1);
     });
 
+    it('lands at the top when a rebuild with the same routes makes the active route the landing page', () => {
+      const { el } = makeElementWithScrollSpy();
+      querySelectorSpy.mockImplementation((selector: string) =>
+        selector === '[data-section-id="/pets"]' ? el : null,
+      );
+      const routes = [makeRoute({ path: '/overview' }), makeRoute()];
+      const { rerender } = renderUseApiDocsScroll({ routes });
+      expect(scrollToSpy).not.toHaveBeenCalled();
+
+      const routeIndex = buildApiDocsRouteIndex(
+        routes.map(({ path, label, content }) => makeLinkItem(path, label, content)),
+      );
+      routeIndex.landingPage = routeIndex.allRoutes[1];
+      rerender({ routeIndex, isHydrated: false });
+
+      expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
+    });
+
     it('skips the section lookup when no active route is matched', () => {
       renderUseApiDocsScroll({ activeRoute: undefined });
       expect(querySelectorSpy).not.toHaveBeenCalled();

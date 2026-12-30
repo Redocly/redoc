@@ -6,7 +6,7 @@ import type { CodeSampleSource } from '../services/code-samples/index.js';
 import type { BadgeData, ContentNodeVariant, ServerData, nodeTypes, panelKind } from './common.js';
 import type { GroupItem, ApiItemContent, SecuritySchemeEntry } from './store.js';
 import type { BrokerData } from './asyncapi.js';
-import type { BadgeType, ExampleType } from './schema.js';
+import type { BadgeType, RawExampleType } from './schema.js';
 import type { FormFieldEncoding } from '../utils/form-urlencoded.js';
 
 export type { ApiItemContent };
@@ -67,6 +67,8 @@ export type HeaderNode = {
   protocolTag?: { label: string; color?: string };
 
   deepLinkSuffix?: string;
+  /** Store id of the schema that the expand-all button of a header without `deepLinkSuffix` controls. */
+  expandableSchemaId?: string;
 
   graphqlReturnType?: string;
   graphqlArgs?: { name: string }[];
@@ -94,7 +96,7 @@ export type ParameterData = {
   required?: boolean;
   deprecated?: boolean;
   example?: unknown;
-  examples?: Record<string, ExampleType>;
+  examples?: Record<string, RawExampleType>;
   badges?: BadgeType[];
   extensions?: Record<string, unknown>;
 };
@@ -105,9 +107,13 @@ export type ItemContentNode = {
   variant: ContentNodeVariant;
   label?: string;
   labelTranslationKey?: string;
+  /** Outline level of the heading with `label`; without it, the usual level of the API type. */
+  level?: number;
   schemaId?: string;
   exampleIds?: string[];
   parameters?: ParameterData[];
+  /** The servers that an operation declares for itself (`servers` variant). */
+  servers?: ServerData[];
   required?: boolean;
   /**
    * Webhook/callback `body` or `responses` node, sent the opposite way to a regular operation: a
@@ -133,6 +139,8 @@ export type ItemContentNode = {
     mediaTypeContent?: Record<string, MediaTypeContent>;
     headers?: OpenAPIResponse['headers'];
     headerSchemaId?: string;
+    /** The media type of each header that declares `content`, by header name. */
+    headerEncoding?: Record<string, FormFieldEncoding>;
   }>;
 
   callback?: {
@@ -167,6 +175,7 @@ export type ItemContentNode = {
     name: string;
     description?: string | Node[] | Node;
     deprecated?: boolean;
+    deprecationReason?: string | Node[] | Node;
     type?: string;
     number?: number;
   }>;
@@ -579,10 +588,18 @@ export type McpNode = MultiChildPanelBase<
   | typeof panelKind.CONNECT_MCP_BUTTON
 >;
 
+/** The stored header schema of one multipart part. */
+export type PartHeaders = {
+  headerSchemaId: string;
+  /** The media type of each header that declares `content`, by header name. */
+  headerEncoding?: Record<string, FormFieldEncoding>;
+};
+
 export type MediaTypeContent = {
   schemaId?: string;
   exampleIds?: string[];
   encoding?: Record<string, FormFieldEncoding>;
+  encodingHeaders?: Record<string, PartHeaders>;
   prefixEncoding?: FormFieldEncoding[];
   itemEncoding?: FormFieldEncoding;
   isItemSchema?: boolean;

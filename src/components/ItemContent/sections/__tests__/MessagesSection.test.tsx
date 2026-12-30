@@ -347,4 +347,19 @@ describe('MessagesSection', () => {
     expect(screen.queryByText('Payload')).not.toBeInTheDocument();
     expect(screen.queryByTestId('schema-view')).not.toBeInTheDocument();
   });
+
+  it('marks the content type translate="no", and not the payload label', () => {
+    renderMessagesSection('', createStore(), [
+      {
+        name: 'rideRequest',
+        label: 'Ride Request',
+        schemaId: 'payload-schema',
+        payloadLabel: 'Ride payload',
+        contentType: 'application/json',
+      },
+    ]);
+
+    expect(screen.getByText('application/json')).toHaveAttribute('translate', 'no');
+    expect(screen.getByText('Ride payload').closest('[translate]')).toBeNull();
+  });
 });

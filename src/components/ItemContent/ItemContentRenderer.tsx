@@ -10,7 +10,8 @@ import { ResponsesSection } from './sections/ResponsesSection.js';
 import { ValuesSection } from './sections/ValuesSection.js';
 import { MessagesSection } from './sections/MessagesSection.js';
 import { CallbacksSection } from './sections/CallbacksSection.js';
-import { GrpcMessageSection } from './sections/GrpcMessageSection.js';
+import { SchemaSection } from './sections/SchemaSection.js';
+import { ServersSection } from './sections/ServersSection.js';
 import { GraphQLFieldsSection } from '../graphql/sections/GraphQLFieldsSection.js';
 import { GraphQLArgsSection } from '../graphql/sections/GraphQLArgsSection.js';
 import { ReturnTypeSection } from '../graphql/sections/ReturnTypeSection.js';
@@ -18,6 +19,7 @@ import { PossibleTypesSection } from '../graphql/sections/PossibleTypesSection.j
 import { ImplementsSection } from '../graphql/sections/ImplementsSection.js';
 import { ImplementedBySection } from '../graphql/sections/ImplementedBySection.js';
 import { RequiresScopesSection } from '../graphql/sections/RequiresScopesSection.js';
+import { AppliedDirectivesSection } from '../graphql/sections/AppliedDirectivesSection.js';
 import { buildOpenApiSectionSuffix } from '../../utils/deep-link.js';
 import { useDeepLinkUrl } from '../../hooks/useDeepLinkSection.js';
 import { useSpecTranslate } from '../../hooks/useTranslate.js';
@@ -45,7 +47,12 @@ function ItemContentRendererComponent({ node }: ItemContentRendererProps): React
   return (
     <SectionWrapper $hasMarginTop={hasMarginTop}>
       {node.label && node.variant !== 'body' && node.variant !== 'responses' && (
-        <SectionHeader label={translatedLabel} deepLink={deepLink} suffix={suffix} />
+        <SectionHeader
+          label={translatedLabel}
+          deepLink={deepLink}
+          suffix={suffix}
+          level={node.level}
+        />
       )}
       <SectionContent itemNode={node} />
     </SectionWrapper>
@@ -64,11 +71,13 @@ function SectionContent({ itemNode }: { itemNode: ItemContentNode }): ReactEleme
     case 'body':
     case 'querystring-body':
       return <BodySection node={itemNode} />;
+    case 'servers':
+      return <ServersSection node={itemNode} />;
     case 'responses':
       return <ResponsesSection node={itemNode} />;
     case 'grpc-request':
     case 'grpc-response':
-      return <GrpcMessageSection node={itemNode} />;
+      return <SchemaSection node={itemNode} />;
     case 'values':
       return <ValuesSection node={itemNode} />;
     case 'messages':
@@ -87,6 +96,8 @@ function SectionContent({ itemNode }: { itemNode: ItemContentNode }): ReactEleme
       return <ImplementsSection node={itemNode} />;
     case 'implemented-by':
       return <ImplementedBySection node={itemNode} />;
+    case 'applied-directives':
+      return <AppliedDirectivesSection node={itemNode} />;
     default:
       return <></>;
   }

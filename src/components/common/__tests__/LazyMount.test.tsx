@@ -94,6 +94,19 @@ describe('LazyMount', () => {
     expect(observers).toHaveLength(0);
   });
 
+  it('mounts synchronously above the viewport, so content does not grow while the reader scrolls up', () => {
+    stubPlaceholderRect(-5000);
+
+    render(
+      <LazyMount>
+        <Child />
+      </LazyMount>,
+    );
+
+    expect(screen.getByTestId('child')).toBeInTheDocument();
+    expect(observers).toHaveLength(0);
+  });
+
   it('keeps observing a placeholder below the viewport, even inside the preload band', () => {
     stubPlaceholderRect(window.innerHeight + 400);
 

@@ -98,7 +98,7 @@ export function useApiDocsScroll({
     // The first section on the page is the top of the page: land there so whatever sits
     // above it (breadcrumbs, a custom sub-navigation) stays in view. Read from the routes:
     // before hydration the DOM starts at the active entry.
-    if (!elementId && activeSlug === routes.rootPage?.path) {
+    if (!elementId && activeSlug === (routes.landingPage ?? routes.rootPage)?.path) {
       window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
@@ -160,10 +160,11 @@ function resolveRedirectTarget(
   return targetRoute && targetRoute !== pathname + hash ? targetRoute : undefined;
 }
 
-/** `routeIndex`, or the earlier index while a rebuild keeps every route path. */
+/** `routeIndex`, or the earlier index while a rebuild keeps every route path and the landing page. */
 function useSameRoutes(routeIndex: RouteIndex): RouteIndex {
   const pathsKey = useMemo(
-    () => routeIndex.allRoutes.map((route) => route.path).join('\n'),
+    () =>
+      [routeIndex.landingPage?.path, ...routeIndex.allRoutes.map((route) => route.path)].join('\n'),
     [routeIndex],
   );
   const [kept, setKept] = useState({ pathsKey, routeIndex });

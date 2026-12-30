@@ -3,8 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { createStore, Provider } from 'jotai';
 import { MemoryRouter } from 'react-router';
 
-import type { GlobalStoreAtom } from '../../../../jotai/store.js';
-
 import { globalStoreAtom } from '../../../../jotai/store.js';
 import { normalizeOptions } from '../../../../options/normalizeOptions.js';
 import { DeepLinkSectionContext, ItemIdContext } from '../../../../hooks/useDeepLinkSection.js';
@@ -20,7 +18,7 @@ function renderRow(displayName?: string) {
       schemaStore: {},
       exampleStore: {},
       securitySchemeStore: {},
-    } as GlobalStoreAtom['store'],
+    },
     options: normalizeOptions({
       specType: 'openapi',
       downloadUrls: [],

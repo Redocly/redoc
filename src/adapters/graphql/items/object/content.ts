@@ -4,14 +4,22 @@ import type { ParseMarkdownOptions } from '../../../utils/parseMarkdown.js';
 
 import { contentType, itemVariant, nodeTypes, panelKind } from '../../../../types/common.js';
 import { parseMarkdown } from '../../../utils/parseMarkdown.js';
+import { isEveryMemberDeprecated } from '../../utils/isEveryMemberDeprecated.js';
 
 export function buildObjectContent(
   object: GraphQLObjectType,
   markdownOptions: ParseMarkdownOptions,
 ): ApiItemContent {
   const schemaId = `types/${object.name}`;
+  const deprecated = isEveryMemberDeprecated(object) || undefined;
   const containerChildren: ContentNode[] = [
-    { nodeType: nodeTypes.HEADER, level: 3, label: object.name, showPageActions: true },
+    {
+      nodeType: nodeTypes.HEADER,
+      level: 3,
+      label: object.name,
+      showPageActions: true,
+      graphqlDeprecated: deprecated,
+    },
   ];
 
   const descriptionContent = parseMarkdown(object.description, markdownOptions);
@@ -80,7 +88,7 @@ export function buildObjectContent(
   return {
     contentType: contentType.ITEM,
     itemVariant: itemVariant.OBJECT,
-    meta: { name: object.name },
+    meta: { name: object.name, deprecated },
     children: [{ nodeType: nodeTypes.CONTAINER, children: containerChildren, panels }],
   };
 }

@@ -4,7 +4,7 @@
 
   **[Redoc 3.x migration guide →](https://redocly.com/docs/redoc/config-migration)**
 
-# Generate beautiful API documentation from OpenAPI, AsyncAPI, GraphQL and gRPC
+# Generate beautiful API documentation from OpenAPI, AsyncAPI, GraphQL, gRPC, and MCP
 
   [![npm](http://img.shields.io/npm/v/redoc.svg)](https://www.npmjs.com/package/redoc) [![License](https://img.shields.io/npm/l/redoc.svg)](https://github.com/Redocly/redoc/blob/main/LICENSE)
 
@@ -13,7 +13,7 @@
 
 ## About Redoc
 
-Redoc is an open source tool for generating documentation from OpenAPI (formerly Swagger), AsyncAPI, GraphQL and gRPC definitions.
+Redoc is an open source tool that generates API reference docs for OpenAPI (formerly Swagger), AsyncAPI, GraphQL, gRPC and MCP.
 
 By default Redoc offers a three-panel, responsive layout:
 
@@ -22,6 +22,20 @@ By default Redoc offers a three-panel, responsive layout:
 - The right panel contains request and response examples.
 
 <img alt="Redoc demo" src="./images/redoc-layouts.gif">
+
+## Supported specifications
+
+Point Redoc at your API definition, and it detects the specification from the file.
+
+| Specification | Versions | Live demo |
+| --- | --- | --- |
+| OpenAPI | 3.2, 3.1, 3.0, and Swagger 2.0 | [OpenAPI demo](https://redocly.github.io/redoc/?url=specs/cafe.yaml) |
+| AsyncAPI | 2.x and 3.x | [AsyncAPI demo](https://redocly.github.io/redoc/?url=specs/cafe-asyncapi-kafka.yaml) |
+| GraphQL | Schema definition language (SDL) | [GraphQL demo](https://redocly.github.io/redoc/?url=specs/cafe.graphql) |
+| gRPC | `.proto` files: proto2, proto3, and Protobuf editions | [gRPC demo](https://redocly.github.io/redoc/?url=specs/cafe-grpc/cafe.proto) |
+| MCP (Model Context Protocol) | Servers described in an OpenAPI file with the [`x-mcp`](https://redocly.com/docs/platform/content/api-docs/openapi-extensions/x-mcp) extension | — |
+
+See [Supported specifications](https://redocly.com/docs/redoc/v3.x/supported-specifications) for details.
 
 ## Live demo
 
@@ -35,10 +49,7 @@ enter the URL for your definition and select **TRY IT**.
 ## Redoc features
 
 - Responsive three-panel design with menu/scrolling synchronization
-- Support for OpenAPI 3.2, OpenAPI 3.1, OpenAPI 3.0, and Swagger 2.0
-- Support for AsyncAPI 3.x and GraphQL (SDL) — the format is detected from the document
-- Support for gRPC proto2, proto3
-- MCP (Model Context Protocol) server documentation with the [`x-mcp`](https://redocly.com/docs/platform/content/api-docs/openapi-extensions/x-mcp) specification extension
+- One renderer for OpenAPI, AsyncAPI, GraphQL, gRPC and MCP
 - Improved built-in search
 - **Copy**, **Open in ChatGPT**, and **Open in Claude** actions on every page to work with the docs in your AI assistant
 - Dark mode and theming with [CSS variables](https://redocly.com/docs/platform/branding/css-variables)
@@ -61,6 +72,8 @@ npx @redocly/cli build-docs openapi.yaml
 
 The tool outputs by default to a file named `redoc-static.html` that you can open in your browser.
 
+The same command builds docs from AsyncAPI, GraphQL, and gRPC (`.proto`) files.
+
 > [Redocly CLI](https://github.com/Redocly/redocly-cli/) does more than docs; check it out and add linting, bundling, and more to your API workflow.
 
 ### Add an HTML element to the page
@@ -74,7 +87,7 @@ Create an HTML page, or edit an existing one, and add the following within the b
 
 Open the HTML file in your browser, and your API documentation is shown on the page.
 
-Add your own `spec-url` to the `<redoc>` tag; this attribute can also be a local file, an AsyncAPI definition, or a GraphQL schema or gRPC proto file. The JavaScript library can also be installed locally using `npm` and served from your own server, see the [HTML deployment documentation](https://redocly.com/docs/redoc/v3.x/deployment/html) for more details.
+Add your own `spec-url` to the `<redoc>` tag; it accepts the URL or path of an OpenAPI or AsyncAPI definition, a GraphQL schema, or a gRPC `.proto` file. The JavaScript library can also be installed locally using `npm` and served from your own server, see the [HTML deployment documentation](https://redocly.com/docs/redoc/v3.x/deployment/html) for more details.
 
 ### Use the React component
 
@@ -104,7 +117,7 @@ with support for specifications like SOAP and additional features including:
 
 ### Documentation and resources
 
-- [Realm + Reunite](https://redocly.com/docs/platform) - we take care of the hosting, which includes everything you need for documentation.
+- [Redocly Platform](https://redocly.com/docs/platform) - we take care of the hosting, which includes everything you need for documentation.
 - [Redoc](https://redocly.com/docs/redoc/v3.x) - detailed documentation for this open source project
 - [Command-line interface to bundle your docs into a web-ready HTML file](https://redocly.com/docs/cli/commands/build-docs/)
 - API linting, bundling, and much more with open source [Redocly CLI](https://redocly.com/docs/cli)

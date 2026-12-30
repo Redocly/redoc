@@ -10,17 +10,18 @@ import type { PropertyRendererProps } from './views/PropertyRenderer.js';
 import { isSchemaNode } from '../../types/schema.js';
 import { schemaDocumentAtom, schemaEntryAtom } from '../../jotai/schema.js';
 import { globalOptionsAtom } from '../../jotai/store.js';
-import { buildSchemaFieldSuffix } from './hooks/useSchemaFieldDeepLink.js';
+import { useSectionBaselineKey } from './hooks/useSchemaFieldDeepLink.js';
 import { PropertyRenderer, printsOwnDescription } from './views/PropertyRenderer.js';
 import { SchemaDescription } from './SchemaDescription.js';
 import { SchemaExternalDocs } from './SchemaExternalDocs.js';
 import { processSchema } from '../../services/schema/index.js';
 import { DeepLinkSectionContext } from '../../hooks/useDeepLinkSection.js';
+import { ItemPartEncoding } from './views/FieldEncoding.js';
 import { useExpandableSection } from '../../hooks/useExpandableSection.js';
 
 type SharedRendererProps = Pick<
   PropertyRendererProps,
-  'level' | 'expandByDefault' | 'skipReadOnly' | 'skipWriteOnly' | 'onOneOfChange'
+  'level' | 'expandByDefault' | 'skipReadOnly' | 'skipWriteOnly' | 'onOneOfChange' | 'bodyEncoding'
 >;
 
 export interface SchemaViewProps extends Partial<SharedRendererProps> {
@@ -48,12 +49,13 @@ function SchemaViewComponent({
   onOneOfChange,
   rootJsonPointer,
   exampleSerializer,
+  bodyEncoding,
 }: SchemaViewProps): ReactElement {
   const entry = useAtomValue(schemaEntryAtom(schemaId ?? ''));
   const { sortRequiredPropsFirst } = useAtomValue(globalOptionsAtom);
   const document = useAtomValue(schemaDocumentAtom);
   const sectionCtx = useContext(DeepLinkSectionContext);
-  const expandableSectionKey = buildSchemaFieldSuffix(sectionCtx, '');
+  const expandableSectionKey = useSectionBaselineKey();
 
   const resolvedRootPointer = rootJsonPointer ?? (schemaId ? `#/${schemaId}` : '#');
 
@@ -81,7 +83,11 @@ function SchemaViewComponent({
     ],
   );
 
-  useExpandableSection(expandableSectionKey, Boolean(property?.isExpandable));
+  useExpandableSection(
+    expandableSectionKey,
+    !sectionCtx?.collapsibleSection &&
+      Boolean(property?.isExpandable || bodyEncoding?.encodingHeaders),
+  );
 
   if (!property) {
     return <></>;
@@ -89,6 +95,9 @@ function SchemaViewComponent({
 
   return (
     <>
+      {bodyEncoding && !property.items?.some((item) => item.isAdditionalItems) && (
+        <ItemPartEncoding bodyEncoding={bodyEncoding} />
+      )}
       {printsOwnDescription(property) ? null : (
         <>
           <SchemaDescription value={property.description} />
@@ -102,6 +111,7 @@ function SchemaViewComponent({
         skipReadOnly={skipReadOnly}
         skipWriteOnly={skipWriteOnly}
         onOneOfChange={onOneOfChange}
+        bodyEncoding={bodyEncoding}
       />
     </>
   );

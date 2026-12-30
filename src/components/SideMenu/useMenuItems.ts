@@ -9,7 +9,7 @@ import { activeScrollSectionAtom } from '../../jotai/app.js';
 import { routeIndexAtom } from '../../jotai/routes.js';
 import { useSpecTranslate } from '../../hooks/useTranslate.js';
 import { tryDecodeURIComponent } from '../../utils/string.js';
-import { resolveRouteByPathname } from '../../utils/routing.js';
+import { resolveShownRoute } from '../../utils/routing.js';
 import { buildMenuItems } from './buildMenuItems.js';
 
 type UseMenuItemsInput = {
@@ -31,7 +31,7 @@ export function useMenuItems({ items }: UseMenuItemsInput): MenuItemState[] {
   const cacheRef = useRef<WeakMap<ApiItem, MenuItemState>>(new WeakMap());
 
   return useMemo(() => {
-    const routePath = resolveRouteByPathname(routeIndex, pathname)?.path;
+    const routePath = resolveShownRoute(routeIndex, pathname)?.path;
     const activePath = tryDecodeURIComponent(
       activeScrollSection ?? routePath ?? pathname,
     ).toLowerCase();

@@ -59,12 +59,10 @@ for (const { example, docs } of cases) {
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
-    if (!example.usesNpm) {
-      expect(requests, 'the page loaded the local build').toContain(BUNDLE_URL);
-      // The spec itself may come from a CDN; only the Redoc bundle must not.
-      expect(
-        requests.filter((url) => url.endsWith('/redoc.standalone.js') && url !== BUNDLE_URL),
-      ).toEqual([]);
-    }
+    // The spec itself may come from a CDN; only the Redoc bundle must not.
+    const loadedBundles = new Set(requests.filter((url) => url.endsWith('/redoc.standalone.js')));
+    expect([...loadedBundles], 'only the local build is loaded').toEqual(
+      example.usesNpm ? [] : [BUNDLE_URL],
+    );
   });
 }

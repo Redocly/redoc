@@ -44,7 +44,18 @@ export function useSchemaFieldDeepLink(fieldPath: string): string {
   return useFieldDeepLinkUrl(fieldSuffix);
 }
 
+export function buildSchemaSectionKey(schemaId: string): string {
+  return `schema=${schemaId}`;
+}
+
+/** The key that groups the collapsible fields of the enclosing section, or `''` outside a section. */
 export function useSectionBaselineKey(): string {
   const sectionCtx = useContext(DeepLinkSectionContext);
-  return useMemo(() => buildSchemaFieldSuffix(sectionCtx, ''), [sectionCtx]);
+  return useMemo(() => {
+    if (sectionCtx?.collapsibleSection) return sectionCtx.collapsibleSection;
+    if (sectionCtx?.pathOnly && sectionCtx.schemaId) {
+      return buildSchemaSectionKey(sectionCtx.schemaId);
+    }
+    return buildSchemaFieldSuffix(sectionCtx, '');
+  }, [sectionCtx]);
 }

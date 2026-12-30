@@ -9,6 +9,7 @@ import type { ConfigFunction, Node, Schema } from '@redocly/markdoc';
 import type { MarkdocTagSchema } from '@redocly/theme/markdoc/tags/types';
 import type { ComponentType } from 'react';
 import type { ApiSpecType, SidebarLogo } from './common.js';
+import type { OpenAPISecurityRequirement, SecuritySchemeInput } from './openapi.js';
 import type { ProtocolVariant } from './asyncapi.js';
 import type { GraphQLOptions } from './graphql.js';
 import type { Events } from './events.js';
@@ -30,6 +31,17 @@ export type DownloadUrl = {
 
 export type NormalizedDownloadUrl = DownloadUrl & {
   title: string;
+};
+
+export type GrpcProtocol = 'connect' | 'grpc' | 'grpc-web';
+
+export type GrpcHeader = { name: string; description?: string; required?: boolean };
+
+export type GrpcOptions = {
+  protocols?: GrpcProtocol[];
+  securitySchemes?: Record<string, SecuritySchemeInput>;
+  security?: OpenAPISecurityRequirement[];
+  headers?: GrpcHeader[];
 };
 
 export type ApiDocsMetadata = {
@@ -66,12 +78,14 @@ export type ApiDocsOptions = {
   jsonSamplesExpandLevel: number;
   generatedSamplesMaxDepth: number;
   hideDownloadButtons: boolean;
+  hideInfoSection: boolean;
   hideSchemaTitles: boolean;
   hideSchemaPattern: boolean;
   maxDisplayedEnumValues: number;
   onlyRequiredInSamples: boolean;
   onDeepLinkClick: ((link: string) => void) | undefined | null;
   schemasExpansionLevel?: number;
+  sortOperationsAlphabetically: boolean;
   sortRequiredPropsFirst: boolean;
   sanitize: boolean;
   showExtensions: string[] | boolean;
@@ -94,11 +108,13 @@ export type ApiDocsOptions = {
   samplesMaxInlineArgs: number;
   fieldExpandLevel: number;
   navigation: { actions: { hide?: boolean; items?: string[] } };
-} & GraphQLOptions;
+} & GraphQLOptions &
+  GrpcOptions;
 
 export type RawApiDocsOptions = EditionRedocConfig &
   EditionAsyncApiConfig &
-  EditionGraphQLConfig & {
+  EditionGraphQLConfig &
+  GrpcOptions & {
     specType: ApiSpecType;
     markdownParser: MarkdownParser;
     basePath?: string;

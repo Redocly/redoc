@@ -12,14 +12,14 @@ interface LazyMountProps {
 const PRELOAD_MARGIN_PX = 800;
 const ROOT_MARGIN = `${PRELOAD_MARGIN_PX}px 0px`;
 
-function isInViewport(el: HTMLElement): boolean {
+function isInOrAboveViewport(el: HTMLElement): boolean {
   const rect = el.getBoundingClientRect();
 
   if (rect.width === 0 && rect.height === 0) return false;
 
   const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
 
-  return rect.bottom >= 0 && rect.top <= viewportHeight;
+  return rect.top <= viewportHeight;
 }
 
 function LazyMountComponent({ forceMount = false, estimatedHeight, children }: LazyMountProps) {
@@ -31,7 +31,7 @@ function LazyMountComponent({ forceMount = false, estimatedHeight, children }: L
 
     const el = placeholderRef.current;
 
-    if (!el || typeof IntersectionObserver === 'undefined' || isInViewport(el)) {
+    if (!el || typeof IntersectionObserver === 'undefined' || isInOrAboveViewport(el)) {
       setVisible(true);
 
       return;

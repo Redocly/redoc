@@ -12,13 +12,19 @@ import type {
   NormalizedCallback,
   NormalizedCallbackOperation,
   OpenAPIHeader,
+  OpenAPIEncoding,
+  OpenAPIMediaType,
   OpenAPIRequestBody,
   OpenAPIResponse,
   OpenAPISchema,
+  OpenAPIServer,
+  OpenApiStoreContext,
   OperationInfo,
 } from '../../../../types/openapi.js';
-import type { ExampleType } from '../../../../types/schema.js';
+import type { RawExampleType } from '../../../../types/schema.js';
+import type { StoreContext } from '../../../../types/store.js';
 import type { ApiDocsOptions } from '../../../../types/options.js';
+import type { FormFieldEncoding } from '../../../../utils/form-urlencoded.js';
 import {
   contentType,
   itemVariant,
@@ -53,17 +59,29 @@ import {
   withErrorHandling,
 } from '../../../helpers.js';
 import { sortedStatusCodes } from '../../../../utils/status-code.js';
-import { usesItemSchema } from '../../../../utils/media-type.js';
+import { mediaTypeEssence, usesItemSchema } from '../../../../utils/media-type.js';
 import { normalizeBadges } from '../../../../utils/normalize-badges.js';
 import { getExtensionsForDisplay } from '../../../../utils/extract-extensions.js';
+import { MediaTypes } from '../../../../constants/openapi.js';
+import {
+  declaredPartType,
+  ITEM_PART_KEY,
+  prefixPartKey,
+} from '../../../../utils/form-part-schema.js';
+import { hasSerializationStyle } from '../../../../utils/form-urlencoded.js';
 import { isRecord } from '../../../../utils/is-record.js';
 import { reportError } from '../../../../telemetry/reportError.js';
 import { openApiContext } from '../../buildContext.js';
 import { buildCodeSampleSource } from '../../build-code-sample-source.js';
 import { registerMediaTypeContent } from '../../register-media-type-content.js';
 import { namedOpenApiExamples } from '../../named-examples.js';
-import { pickPositionalEncoding, pickStoredFormEncoding } from '../../utils/form-encoding.js';
-import { securityRequirements } from '../../utils/security.js';
+import {
+  NESTING_LIMIT,
+  pickPositionalEncoding,
+  pickStoredFormEncoding,
+  schemaMembers,
+} from '../../utils/form-encoding.js';
+import { securityRefsNode } from '../../utils/security.js';
 import { definitionCodeSamples, getOperationLabel, serversWithUrl } from '../../utils/operation.js';
 import { resolveOperationServers, toPanelServer } from '../../utils/servers.js';
 import { toRelativePath } from '../../../../utils/url.js';
@@ -95,6 +113,11 @@ export function createCallbackIdFactory(): (name: string, httpVerb: string) => s
     return seen === 0 ? base : `${base}~${seen}`;
   };
 }
+
+type ParameterContext = {
+  storeCtx: StoreContext & Partial<Pick<OpenApiStoreContext, 'componentExampleOf'>>;
+  options: ApiDocsOptions;
+};
 
 /** The extensions shown for `node`; the `description` of an object extension, or each item of an all-string list, is parsed as Markdown. */
 function displayExtensions(
@@ -159,12 +182,13 @@ function _buildItemContent(
     getOperationLabel(operationInfo),
   );
 
-  const ownServers =
+  const ownServerList =
     !isWebhook && serversWithUrl(operationInfo.servers).length > 0
-      ? resolveOperationServers(operationInfo.servers, storeCtx.document).map(toPanelServer)
+      ? resolveOperationServers(operationInfo.servers, storeCtx.document)
       : undefined;
+  const ownServers = ownServerList?.map(toPanelServer);
 
-  const requestChildren = buildRequestChildren(operationInfo, isWebhook);
+  const requestChildren = buildRequestChildren(operationInfo, isWebhook, ownServerList);
   const operationId = toRelativePath(pageSlug, basePath);
 
   let descriptionSegments: DescriptionSegment[] = [];
@@ -201,7 +225,7 @@ function _buildItemContent(
           definitionSamples: definitionSamples?.length ? definitionSamples : undefined,
           isWebhook,
           servers: ownServers,
-          mediaTypeSchemas: bodyMediaTypeSchemas,
+          mediaTypeSchemas: withoutPartHeaders(bodyMediaTypeSchemas),
           examples: [],
         },
       ],
@@ -292,7 +316,7 @@ function _buildItemContent(
         const rbac = readRbacScope(response);
         return {
           code: response.code,
-          mediaTypeContent: response.mediaTypeContent,
+          mediaTypeContent: withoutPartHeaders(response.mediaTypeContent),
           ...rbacProp(rbac),
         };
       });
@@ -536,7 +560,7 @@ function buildCallbackPayloadPanels(
         httpVerb: cbOpInfo.httpVerb,
         servers: cbServers.length ? cbServers : undefined,
         definitionSamples: cbDefSamples,
-        mediaTypeSchemas: cbMediaTypeSchemas,
+        mediaTypeSchemas: withoutPartHeaders(cbMediaTypeSchemas),
         examples: [],
       },
     ],
@@ -545,25 +569,155 @@ function buildCallbackPayloadPanels(
   return opPanels;
 }
 
-function buildResponseHeadersSchema(
+function registerPartHeaders(
+  mediaType: string,
+  entry: OpenAPIMediaType,
+): MediaTypeContent['encodingHeaders'] {
+  const entries = partHeaderEntries(mediaType, entry, entry.schema, entry.itemSchema, '', 0);
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+/** `bodies` without the part header schemas, which only the schema views read. */
+function withoutPartHeaders(
+  bodies: Record<string, MediaTypeContent> | undefined,
+): Record<string, MediaTypeContent> | undefined {
+  return (
+    bodies &&
+    Object.fromEntries(
+      Object.entries(bodies).map(([type, { encodingHeaders: _, ...body }]) => [type, body]),
+    )
+  );
+}
+
+type PartHeadersEntry = NonNullable<MediaTypeContent['encodingHeaders']>[string];
+
+/** The header schema entries of the parts of a multipart body, keyed by part path; the parts nested in parts as deep as the samples nest them. */
+function partHeaderEntries(
+  mediaType: string,
+  {
+    encoding,
+    prefixEncoding,
+    itemEncoding,
+  }: Pick<OpenAPIEncoding, 'encoding' | 'prefixEncoding' | 'itemEncoding'>,
+  schema: unknown,
+  itemSchema: unknown,
+  partPath: string,
+  depth: number,
+  parentRbac?: ReturnType<typeof readRbacScope>,
+): (readonly [string, PartHeadersEntry])[] {
+  if (!mediaTypeEssence(mediaType).startsWith('multipart/')) return [];
+  const { storeCtx } = openApiContext.get();
+  const doc = storeCtx.document;
+  const members = schemaMembers(schema, doc);
+  const memberPart = (pick: (member: Record<string, unknown>) => unknown) =>
+    members.map(pick).find(isRecord);
+  const parts: (readonly [key: string, part: OpenAPIEncoding | undefined, partSchema: unknown])[] =
+    [
+      ...(mediaTypeEssence(mediaType) === MediaTypes.MULTIPART && isRecord(encoding)
+        ? Object.entries(encoding).map(
+            ([field, part]) =>
+              [
+                field,
+                part,
+                memberPart((member) => isRecord(member.properties) && member.properties[field]),
+              ] as const,
+          )
+        : []),
+      ...(Array.isArray(prefixEncoding)
+        ? prefixEncoding.map(
+            (part, index) =>
+              [
+                prefixPartKey(index),
+                part,
+                memberPart(
+                  (member) => Array.isArray(member.prefixItems) && member.prefixItems[index],
+                ),
+              ] as const,
+          )
+        : []),
+      ...(isRecord(itemEncoding)
+        ? [
+            [
+              ITEM_PART_KEY,
+              itemEncoding,
+              itemSchema ?? memberPart((member) => member.items),
+            ] as const,
+          ]
+        : []),
+    ];
+  const entries: (readonly [string, PartHeadersEntry])[] = [];
+  for (const [key, part, partSchema] of parts) {
+    if (!isRecord(part)) continue;
+    const partRbac =
+      readRbacScope(partSchema) ?? readRbacScope(resolveRef(doc, partSchema)) ?? parentRbac;
+    const nestedType =
+      depth < NESTING_LIMIT &&
+      !hasSerializationStyle({
+        style: part.style,
+        explode: part.explode,
+        allowReserved: part.allowReserved,
+      }) &&
+      declaredPartType(typeof part.contentType === 'string' ? part.contentType : undefined);
+    const nested = nestedType
+      ? partHeaderEntries(
+          nestedType,
+          part,
+          partSchema,
+          undefined,
+          `${partPath}${key}/`,
+          depth + 1,
+          partRbac,
+        )
+      : [];
+    const headers = isRecord(part.headers)
+      ? Object.fromEntries(
+          Object.entries(part.headers).filter(([name]) => name.toLowerCase() !== 'content-type'),
+        )
+      : undefined;
+    const built = headers && buildHeadersSchema(headers, doc);
+    if (built) {
+      const headerSchemaId = registerSchema(storeCtx.schemaStore, storeCtx.hashIndex, {
+        kind: schemaKind.JSON_SCHEMA,
+        data: built.schema,
+      });
+      const { headerEncoding } = built;
+      entries.push([
+        partPath + key,
+        {
+          headerSchemaId,
+          ...(headerEncoding && { headerEncoding }),
+          ...rbacProp(partRbac),
+        },
+      ]);
+    }
+    entries.push(...nested);
+  }
+  return entries;
+}
+
+/**
+ * The object schema of `headers`, and the media type of each header that declares `content`,
+ * by header name.
+ */
+function buildHeadersSchema(
   headers: OpenAPIResponse['headers'],
   doc: Record<string, unknown>,
-): OpenAPISchema | undefined {
+): { schema: OpenAPISchema; headerEncoding?: Record<string, FormFieldEncoding> } | undefined {
   if (!headers || typeof headers !== 'object') return undefined;
   const { resolver } = openApiContext.get().storeCtx;
 
   const sectionRbac = readRbacScope(headers);
   const properties: Record<string, OpenAPISchema> = {};
   const required: string[] = [];
+  const headerEncoding: Record<string, FormFieldEncoding> = {};
 
   for (const [name, rawHeader] of Object.entries(headers)) {
     if (isRbacKey(name)) continue;
     const resolvedHeader: OpenAPIHeader = resolveRef<OpenAPIHeader>(doc, rawHeader) ?? {};
 
     const headerContent = resolveContent(doc, resolvedHeader);
-    const firstContentEntry = headerContent
-      ? headerContent[Object.keys(headerContent)[0]]
-      : undefined;
+    const contentType = headerContent ? Object.keys(headerContent)[0] : undefined;
+    const firstContentEntry = contentType ? headerContent?.[contentType] : undefined;
     const headerSchemaSource =
       resolvedHeader.schema ?? firstContentEntry?.schema ?? firstContentEntry?.itemSchema;
 
@@ -587,14 +741,20 @@ function buildResponseHeadersSchema(
     if (resolvedHeader.required) {
       required.push(name);
     }
+    if (contentType && !resolvedHeader.schema) {
+      headerEncoding[name] = { contentType, ...rbacFrom(properties[name]) };
+    }
   }
 
   if (Object.keys(properties).length === 0) return undefined;
 
   return {
-    type: 'object',
-    properties,
-    ...(required.length > 0 ? { required } : {}),
+    schema: {
+      type: 'object',
+      properties,
+      ...(required.length > 0 ? { required } : {}),
+    },
+    ...(Object.keys(headerEncoding).length > 0 && { headerEncoding }),
   };
 }
 
@@ -605,8 +765,12 @@ function normalizeOpenApiDescription(value: unknown): string | Node | Node[] | u
   return isMarkdocAst(value) ? value : undefined;
 }
 
-function toParameterData(params: Array<Record<string, unknown>>): ParameterData[] {
-  const { storeCtx, options } = openApiContext.get();
+/** The data of the parameter rows. The schemas go to the store of `context`. */
+export function toParameterData(
+  params: Array<Record<string, unknown>>,
+  context: ParameterContext = openApiContext.get(),
+): ParameterData[] {
+  const { storeCtx, options } = context;
   const doc = storeCtx.document;
   return params.map((param) => {
     const rawSchema = param.schema;
@@ -651,22 +815,22 @@ function toParameterData(params: Array<Record<string, unknown>>): ParameterData[
   });
 }
 
-function resolveOpenApiExamplesMap(
+export function resolveOpenApiExamplesMap(
   rawExamples: unknown,
   doc: Record<string, unknown>,
   componentExampleOf?: WeakMap<object, string>,
-): Record<string, ExampleType> | undefined {
-  const result: Record<string, ExampleType> = {};
+): Record<string, RawExampleType> | undefined {
+  const result: Record<string, RawExampleType> = {};
   for (const { name, example, rbac, componentId } of namedOpenApiExamples(rawExamples, doc)) {
     if (!hasOpenApiExampleValue(example)) continue;
     const value = resolveOpenApiExampleValue(example);
-    const entry: ExampleType = {
+    const entry: RawExampleType = {
       ...(typeof example.summary === 'string' && { summary: example.summary }),
       ...(example.description !== undefined && {
         description: pickRenderableDescription(example.description),
       }),
       ...(value !== undefined && {
-        value: typeof value === 'string' ? value : JSON.stringify(value),
+        value: isBlankWhenSerialized(value) ? JSON.stringify(value) : value,
       }),
       ...rbacProp(rbac),
     };
@@ -676,7 +840,15 @@ function resolveOpenApiExamplesMap(
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
-function buildRequestChildren(operationInfo: OperationInfo, isEvent?: boolean): ContentNode[] {
+function isBlankWhenSerialized(value: unknown): boolean {
+  return value === null || (typeof value === 'object' && Object.keys(value).length === 0);
+}
+
+function buildRequestChildren(
+  operationInfo: OperationInfo,
+  isEvent?: boolean,
+  ownServers?: OpenAPIServer[],
+): ContentNode[] {
   const { storeCtx, options } = openApiContext.get();
   const children: ContentNode[] = [];
   const doc = storeCtx.document;
@@ -684,6 +856,18 @@ function buildRequestChildren(operationInfo: OperationInfo, isEvent?: boolean): 
   const securitySection = buildOperationSecuritySection(operationInfo);
   if (securitySection) {
     children.push(securitySection);
+  }
+
+  if (ownServers) {
+    children.push({
+      nodeType: nodeTypes.ITEM,
+      variant: 'servers',
+      label: 'Servers',
+      labelTranslationKey: 'servers.title',
+      servers: ownServers.map((server) =>
+        Object.assign(toPanelServer(server), server.variables && { variables: server.variables }),
+      ),
+    });
   }
 
   if (operationInfo.parameters && Array.isArray(operationInfo.parameters)) {
@@ -805,6 +989,7 @@ function buildRequestChildren(operationInfo: OperationInfo, isEvent?: boolean): 
         const entry = bodyContent[mediaType];
         if (!entry) continue;
         const encoding = pickStoredFormEncoding(mediaType, entry, doc);
+        const encodingHeaders = registerPartHeaders(mediaType, entry);
         mediaTypeSchemas[mediaType] = {
           ...registerMediaTypeContent(
             storeCtx,
@@ -812,6 +997,7 @@ function buildRequestChildren(operationInfo: OperationInfo, isEvent?: boolean): 
             `${operationInfo.pointer}/requestBody/content/${encodeJsonPointerSegment(mediaType)}`,
           ),
           ...(encoding && { encoding }),
+          ...(encodingHeaders && { encodingHeaders }),
           ...pickPositionalEncoding(mediaType, entry, doc),
           ...(usesItemSchema(entry) && { isItemSchema: true }),
         };
@@ -870,6 +1056,7 @@ function buildResponsesSection(
     const allMediaTypes = responseContent ? Object.keys(responseContent) : [];
 
     let headerSchemaId: string | undefined;
+    let headerEncoding: Record<string, FormFieldEncoding> | undefined;
     let mediaTypeContent: Record<string, MediaTypeContent> | undefined;
 
     if (responseContent && allMediaTypes.length > 0) {
@@ -880,6 +1067,9 @@ function buildResponsesSection(
         const encoding = encodesResponses
           ? pickStoredFormEncoding(mediaType, entry, doc)
           : undefined;
+        const encodingHeaders = encodesResponses
+          ? registerPartHeaders(mediaType, entry)
+          : undefined;
         mediaTypeContent[mediaType] = {
           ...registerMediaTypeContent(
             storeCtx,
@@ -887,18 +1077,20 @@ function buildResponsesSection(
             `${operationInfo.pointer}/responses/${encodeJsonPointerSegment(code)}/content/${encodeJsonPointerSegment(mediaType)}`,
           ),
           ...(encoding && { encoding }),
+          ...(encodingHeaders && { encodingHeaders }),
           ...(encodesResponses && pickPositionalEncoding(mediaType, entry, doc)),
           ...(usesItemSchema(entry) && { isItemSchema: true }),
         };
       }
     }
 
-    const responseHeadersSchema = buildResponseHeadersSchema(response.headers, doc);
-    if (responseHeadersSchema) {
+    const responseHeaders = buildHeadersSchema(response.headers, doc);
+    if (responseHeaders) {
       headerSchemaId = registerSchema(storeCtx.schemaStore, storeCtx.hashIndex, {
         kind: schemaKind.JSON_SCHEMA,
-        data: responseHeadersSchema,
+        data: responseHeaders.schema,
       });
+      headerEncoding = responseHeaders.headerEncoding;
     }
 
     let description;
@@ -930,6 +1122,7 @@ function buildResponsesSection(
         mediaTypeContent,
         headers: response.headers,
         headerSchemaId,
+        ...(headerEncoding && { headerEncoding }),
       },
       rbacProp(responseRbac),
     );
@@ -956,24 +1149,11 @@ function buildOperationSecuritySection(operationInfo: OperationInfo): SecurityRe
   const rawSchemes = (storeCtx.document.components as Record<string, unknown> | undefined)
     ?.securitySchemes as Record<string, unknown> | undefined;
 
-  const requirements = (securityRequirements(operationInfo.security) ?? []).flatMap(
-    (securityRequirement) => {
-      const schemes = Object.entries(securityRequirement)
-        .filter(([name]) => name)
-        .map(([name, scopes]) =>
-          Object.assign(
-            { id: name, scopes: Array.isArray(scopes) ? scopes : undefined },
-            rbacProp(
-              readRbacScope(rawSchemes?.[name]) ??
-                readRbacScope(storeCtx.securitySchemeStore[name]),
-            ),
-          ),
-        );
-      return schemes.length > 0 ? [{ schemes }] : [];
-    },
+  return securityRefsNode(
+    operationInfo.security,
+    (name) =>
+      readRbacScope(rawSchemes?.[name]) ?? readRbacScope(storeCtx.securitySchemeStore[name]),
   );
-
-  return requirements.length > 0 ? { nodeType: nodeTypes.SECURITY_REFS, requirements } : undefined;
 }
 
 function buildCodeSampleSourceFromContext(

@@ -53,7 +53,7 @@ const Item = styled.span`
   flex: 1;
 `;
 
-const Header = styled.span`
+export const Header = styled.span`
   text-align: left;
   color: var(--menu-content-title-color);
   font-size: var(--h6-font-size);

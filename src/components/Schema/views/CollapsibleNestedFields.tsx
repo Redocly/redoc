@@ -70,6 +70,8 @@ export type CollapsibleNestedFieldsProps = {
   fieldPath?: string;
   expandByDefault?: boolean;
   required?: boolean;
+  /** Opens the fields when the URL links into them through another path than `fieldPath`. */
+  isLinkedInto?: boolean;
 };
 
 type NestedFieldsProperty = Pick<PropertyType, 'properties' | 'items' | 'switcher' | 'protoType'>;
@@ -152,8 +154,9 @@ export function CollapsibleNestedFields({
   fieldPath,
   expandByDefault,
   required,
+  isLinkedInto,
 }: CollapsibleNestedFieldsProps): ReactElement {
-  const isDeepLinkTarget = useIsDeepLinkTarget(fieldPath);
+  const isDeepLinkTarget = useIsDeepLinkTarget(fieldPath) || Boolean(isLinkedInto);
   const { schemasExpansionLevel } = useAtomValue(globalOptionsAtom);
   const [isExpanded, setExpanded] = useCollapsibleState(
     useSectionBaselineKey(),

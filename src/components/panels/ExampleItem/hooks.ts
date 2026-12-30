@@ -25,6 +25,7 @@ import {
 
 import { schemaStoreAtom } from '../../../jotai/schema.js';
 import { exampleStoreAtom } from '../../../jotai/examples.js';
+import { useResponseWithPartContentTypes } from '../../../hooks/usePartContentTypes.js';
 import {
   activeDiscriminatorSelectAtom,
   activeOneOfSelectAtom,
@@ -41,7 +42,9 @@ import {
   useResolvedExamples,
 } from '../../ItemContent/hooks.js';
 import { activeMediaTypeAtom } from '../../../jotai/app.js';
+import { buildOpenApiSectionSuffix } from '../../../utils/deep-link.js';
 import { isSequentialMediaType } from '../../../utils/media-type.js';
+import { useExampleUrl } from './useExampleUrl.js';
 
 const NO_KEYS: readonly string[] = [];
 
@@ -128,6 +131,17 @@ function variantSectionOf(
   }
 }
 
+function exampleSectionSuffix(
+  node: ExamplePanelNode,
+  responseCode: string | undefined,
+): string | undefined {
+  if (node.kind === panelKind.CODE_SAMPLE) return buildOpenApiSectionSuffix('request', 'body');
+  if (node.kind === panelKind.RESPONSE && responseCode) {
+    return buildOpenApiSectionSuffix('response', undefined, responseCode);
+  }
+  return undefined;
+}
+
 const NO_SHARED_KEY_ATOM = atom('');
 
 function sampleContextOf(node: ExamplePanelNode): 'request' | 'response' | undefined {
@@ -166,9 +180,13 @@ export function useExamplePanel(node: ExamplePanelNode): ExamplePanel {
   const activeResponse = responseCodes?.length
     ? (responseCodes.find((r) => r.code === responseCode) ?? responseCodes[0])
     : undefined;
+  const responseBodies = useResponseWithPartContentTypes(
+    activeResponse?.mediaTypeContent,
+    activeResponse?.code,
+  );
   const source: ContentSource = activeResponse
     ? {
-        mediaTypeSchemas: activeResponse.mediaTypeContent,
+        mediaTypeSchemas: responseBodies,
         mediaTypes: activeResponse.mediaTypes,
         schemaId: activeResponse.schemaId,
         exampleIds: activeResponse.exampleIds,
@@ -271,6 +289,14 @@ export function useExamplePanel(node: ExamplePanelNode): ExamplePanel {
     setSelections((prev) => ({ ...prev, [contentKey]: { idx: selectedIdx, picked } }));
   }
 
+  const showExampleInUrl = useExampleUrl({
+    sectionSuffix: exampleSectionSuffix(node, responseCode),
+    exampleIds,
+    shownExampleId: exampleIds?.[selectedIdx],
+    mediaTypeSchemas: source.mediaTypeSchemas,
+    activeMediaType,
+  });
+
   const selectExample = useCallback(
     (idx: number) => {
       setSelections((prev) => ({ ...prev, [contentKey]: { idx, picked: true } }));
@@ -279,8 +305,9 @@ export function useExamplePanel(node: ExamplePanelNode): ExamplePanel {
       // A keyless (generated) example clears the shared key — there is nothing
       // another panel could match it by.
       setItemState({ activeExampleKey: (id && exampleStore[id]?.key) ?? '' });
+      showExampleInUrl(id);
     },
-    [contentKey, sharesSelection, exampleIds, exampleStore, setItemState],
+    [contentKey, sharesSelection, exampleIds, exampleStore, setItemState, showExampleInUrl],
   );
 
   return {

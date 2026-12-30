@@ -67,6 +67,12 @@ export class ApiDocsPage {
     return clickThroughMenu(this.page, ...paths);
   }
 
+  menuLabel(label: string) {
+    return this.page
+      .locator('[data-testid="menu-item-label"]')
+      .filter({ has: this.page.locator(`[data-text="${label}"]`) });
+  }
+
   // --- Panel (openapi) ---
 
   getOverview() {
@@ -112,7 +118,7 @@ export class ApiDocsPage {
   // --- AsyncApi navigation ---
 
   async waitForPageLoad() {
-    await this.page.waitForSelector('.api-content');
+    await this.page.locator('.api-content').first().waitFor();
   }
 
   getApiTitleHeading(): Locator {
@@ -176,16 +182,17 @@ export class ApiDocsPage {
   }
 
   async waitForChannelLoad(channelName: string) {
-    await this.page.waitForSelector(`[data-section-id] :is(h2, h3):has-text("${channelName}")`, {
-      state: 'visible',
-    });
+    await this.page
+      .locator(`[data-section-id] :is(h2, h3):has-text("${channelName}")`)
+      .first()
+      .waitFor({ state: 'visible' });
   }
 
   async waitForMessageLoad(sectionId: string, messageName: string) {
-    await this.page.waitForSelector(
-      `[data-section-id="${sectionId}"] button:has-text("${messageName}")`,
-      { state: 'visible' },
-    );
+    await this.page
+      .locator(`[data-section-id="${sectionId}"] button:has-text("${messageName}")`)
+      .first()
+      .waitFor({ state: 'visible' });
   }
 
   async waitForSchemaLoad(schemaName: string) {
@@ -291,7 +298,8 @@ export class ApiDocsPage {
         return;
       }
       await this.page.mouse.wheel(0, delta);
-      await this.page.waitForTimeout(100);
+      await this.waitForScrollIdle();
+      await this.waitForSectionsOnScreen();
     }
 
     await expect(heading).toBeVisible({ timeout: 5000 });
@@ -335,6 +343,16 @@ export class ApiDocsPage {
           requestAnimationFrame(tick);
         }),
       1500,
+    );
+  }
+
+  /** Wait until every section on screen shows its content instead of the empty placeholder. */
+  async waitForSectionsOnScreen(): Promise<void> {
+    await this.page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('[data-section-id]:empty')).every((placeholder) => {
+        const { top, bottom } = placeholder.getBoundingClientRect();
+        return bottom <= 0 || top >= window.innerHeight;
+      }),
     );
   }
 

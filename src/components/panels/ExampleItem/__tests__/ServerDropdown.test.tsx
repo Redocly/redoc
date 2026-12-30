@@ -44,6 +44,15 @@ describe('ServerDropdown', () => {
     expect(screen.getByText('https://rest.test.example.com/pets')).toBeInTheDocument();
   });
 
+  it('marks the url translate="no" when it stands in for the server name, and not a description', () => {
+    renderDropdown([SERVERS[0], { url: 'https://plain.example.com' }]);
+
+    openMenu();
+
+    expect(screen.getByText('https://plain.example.com')).toHaveAttribute('translate', 'no');
+    expect(screen.getByText('Test env').closest('[translate]')).toBeNull();
+  });
+
   it('selecting the only server does not override the environment', () => {
     const { store } = renderDropdown([SERVERS[0]]);
     const [, seededName] = store.get(environmentAtom);
@@ -85,6 +94,33 @@ describe('ServerDropdown', () => {
     expect(prodItem?.querySelector('[data-testid="panel-item-checkmark"]')).not.toBeNull();
   });
 
+  it('hydrates relative server urls and then resolves them against the page url', async () => {
+    const dropdown = (
+      <Provider store={createStore()}>
+        <ServerDropdown
+          servers={[{ url: 'api/v1', description: 'First' }, { url: '/v2' }]}
+          method="get"
+          path="/pets"
+        />
+      </Provider>
+    );
+    const html = renderToString(dropdown);
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    const onRecoverableError = vi.fn();
+
+    await act(async () => {
+      hydrateRoot(container, dropdown, { onRecoverableError });
+    });
+
+    expect(html).toContain('>api/v1/pets<');
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    const { href, origin } = window.location;
+    expect(container.innerHTML).toContain(`>${new URL('api/v1/pets', href).href}<`);
+    expect(container.innerHTML).toContain(`>${origin}/v2<`);
+    expect(container.innerHTML).toContain(`>${origin}/v2/pets<`);
+  });
+
   it('renders a given label in the trigger and still joins the path to each server', () => {
     render(
       <Provider store={createStore()}>
@@ -121,6 +157,24 @@ describe('ServerDropdown', () => {
     const [env, envName] = store.get(environmentAtom);
     expect(envName).toBe('Prod env');
     expect(env.server).toBe('https://rest.prod.example.com');
+  });
+
+  it('stores each of two servers with the same description under its own name', () => {
+    const { store } = renderDropdown([
+      { url: 'https://eu.example.com', description: 'Production' },
+      { url: 'https://us.example.com/', description: 'Production' },
+    ]);
+
+    openMenu();
+    fireEvent.click(screen.getByText('https://us.example.com/pets'));
+
+    expect(store.get(environmentAtom)).toEqual([
+      { server: 'https://us.example.com' },
+      'Production (https://us.example.com)',
+    ]);
+    expect(store.get(appStore).environments['Production']).toEqual({
+      server: 'https://eu.example.com',
+    });
   });
 
   it('does not clobber a saved selection on mount when environments are seeded', () => {

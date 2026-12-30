@@ -5,7 +5,11 @@ import type { MarkdocTagSchema } from '@redocly/theme/markdoc/tags/types';
 
 import { html } from '@redocly/theme/markdoc/tags/html';
 import { visibility } from '@redocly/theme/markdoc/tags/visibility';
-import { MARKDOWN_CLASS_NAME } from '@redocly/theme/core/constants/markdown';
+import {
+  MARKDOWN_CLASS_NAME,
+  MARKDOWN_TABLE_WRAPPER_CLASS_NAME,
+} from '@redocly/theme/core/constants/markdown';
+import { insertTableTokenBreaks } from '@redocly/theme/core/utils/table-token-breaks';
 
 import { slugifyHeading } from '../../utils/string.js';
 import {
@@ -76,11 +80,11 @@ export const apiDocsMarkdocNodes: Record<string, Schema> = {
       const attributes = node.transformAttributes(config);
       const children = node.transformChildren(config);
 
-      return new markdoc.Tag('div', { className: 'md-table-wrapper' }, [
+      return new markdoc.Tag('div', { className: MARKDOWN_TABLE_WRAPPER_CLASS_NAME }, [
         new markdoc.Tag(
           'table',
           { ...attributes, className: MARKDOWN_CLASS_NAME },
-          injectThLabels(children),
+          insertTableTokenBreaks(injectThLabels(children)),
         ),
       ]);
     },

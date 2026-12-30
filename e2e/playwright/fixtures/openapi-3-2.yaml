@@ -320,6 +320,62 @@ paths:
               schema:
                 $ref: '#/components/schemas/User'
 
+  /parameters/querystring/form:
+    get:
+      summary: Form query string with dataValue and serializedValue
+      description: Test an OpenAPI 3.2 querystring parameter with form-urlencoded content
+      operationId: formQuerystringParameter
+      tags:
+        - Parameter Examples
+      parameters:
+        - name: search
+          in: querystring
+          content:
+            application/x-www-form-urlencoded:
+              schema:
+                type: object
+                properties:
+                  text:
+                    type: string
+                    description: Words to look for
+              examples:
+                usingBothValues:
+                  summary: Form query string using dataValue and serializedValue
+                  dataValue:
+                    text: 'cold brew'
+                    tag: ['iced', 'large']
+                  serializedValue: 'text=cold+brew&tag=iced&tag=large'
+      responses:
+        '200':
+          description: Success
+
+  /parameters/querystring/json:
+    get:
+      summary: JSON query string with dataValue
+      description: Test an OpenAPI 3.2 querystring parameter with JSON content
+      operationId: jsonQuerystringParameter
+      tags:
+        - Parameter Examples
+      parameters:
+        - name: search
+          in: querystring
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text:
+                    type: string
+                    description: Words to look for
+              examples:
+                usingDataValue:
+                  summary: JSON query string using dataValue
+                  dataValue:
+                    text: 'cold brew'
+      responses:
+        '200':
+          description: Success
+
   /headers/response:
     get:
       summary: Response headers with dataValue and serializedValue

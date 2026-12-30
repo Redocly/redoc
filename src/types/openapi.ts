@@ -11,7 +11,7 @@ import type {
 import type { StoreContext } from './store.js';
 import type { ApiDocsOptions, NormalizedDownloadUrl } from './options.js';
 import type { securitySchemeType } from './common.js';
-import type { ExampleType } from './schema.js';
+import type { RawExampleType } from './schema.js';
 
 export type OpenAPIDefinition = {
   openapi: string;
@@ -200,7 +200,7 @@ export type OpenAPISchema = {
   minProperties?: number;
   enum?: unknown[];
   example?: unknown;
-  examples?: unknown[] | Record<string, ExampleType>;
+  examples?: unknown[] | Record<string, RawExampleType>;
   const?: string;
   contentEncoding?: string;
   contentMediaType?: string;
@@ -309,6 +309,10 @@ export type OpenAPIComponents = {
 
 export type OpenAPISecurityRequirement = {
   [name: string]: string[];
+};
+
+export type SecuritySchemeInput = Partial<Omit<OpenAPISecurityScheme, 'type'>> & {
+  type: SecuritySchemeType;
 };
 
 export type OpenAPISecurityScheme = {

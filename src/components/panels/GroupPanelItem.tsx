@@ -17,7 +17,7 @@ import { resolveText } from '../../utils/resolveText.js';
 import { useContentLinkNormalizer } from '../../hooks/useNormalizeUrl.js';
 import { specTypeAtom } from '../../jotai/store.js';
 
-const MAX_OPERATIONS = 8;
+export const MAX_OPERATIONS = 8;
 
 type GroupPanelEntry = GroupItemNode['children'][0]['items'][number];
 type ResolvedEntry = GroupPanelEntry & { href: string };
@@ -27,7 +27,7 @@ type GroupOperationRowProps = {
   deprecatedLabel: string;
 };
 
-const GroupOperationRow = memo(function GroupOperationRow({
+export const GroupOperationRow = memo(function GroupOperationRow({
   item,
   deprecatedLabel,
 }: GroupOperationRowProps): ReactElement {
@@ -43,7 +43,7 @@ const GroupOperationRow = memo(function GroupOperationRow({
             </StyledTextBadge>
           )}
 
-          <Path>{item.title}</Path>
+          <Path translate={item.title.startsWith('/') ? 'no' : undefined}>{item.title}</Path>
 
           {item.badges &&
             item.badges.map((badge) => (
@@ -256,7 +256,7 @@ const StyledNavigationBadge = styled(NavigationBadge)`
   padding: 0 var(--spacing-xxs);
 `;
 
-const Title = styled.span`
+export const Title = styled.span`
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);
   font-weight: var(--font-weight-bold);
@@ -293,7 +293,7 @@ const TagItem = styled(StyledButton)`
   }
 `;
 
-const Path = styled.span`
+export const Path = styled.span`
   font-family: var(--font-family-base);
   font-size: var(--font-size-base);
   line-height: var(--line-height-base);

@@ -15,21 +15,27 @@ export type GraphqlRequiresScopes = {
   scopes: string[][];
 };
 
+export type GraphqlAppliedDirective = {
+  name: string;
+  argsDisplay: string;
+};
+
 export type GraphqlStoreFieldData = {
   name: string;
   type: GraphqlTypeRef;
   description?: GraphqlDescription;
-  deprecationReason?: string;
+  deprecationReason?: GraphqlDescription;
   defaultValue?: unknown;
   required?: boolean;
   args?: GraphqlStoreFieldData[];
   requiresScopes?: GraphqlRequiresScopes;
+  directives?: GraphqlAppliedDirective[];
 };
 
 export type GraphqlEnumValueData = {
   name: string;
   description?: GraphqlDescription;
-  deprecationReason?: string;
+  deprecationReason?: GraphqlDescription;
   requiresScopes?: GraphqlRequiresScopes;
 };
 

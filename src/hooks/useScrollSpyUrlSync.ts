@@ -11,7 +11,7 @@ import { IS_BROWSER } from '@redocly/theme/core/utils/dom';
 import { activeScrollSectionAtom } from '../jotai/app.js';
 import { routeIndexAtom } from '../jotai/routes.js';
 import { routingBasePathAtom } from '../jotai/store.js';
-import { resolveRouteByPathname } from '../utils/routing.js';
+import { resolveShownRoute } from '../utils/routing.js';
 import { encodeBackSlashes } from '../utils/string.js';
 import { normalizePath } from '../utils/url.js';
 import { currentHistoryKey } from '../utils/router-history.js';
@@ -33,7 +33,8 @@ export function useScrollSpyUrlSync(): void {
   );
   const routingBasePath = useAtomValue(routingBasePathAtom);
   const routeIndex = useAtomValue(routeIndexAtom);
-  const navigatedSectionId = resolveRouteByPathname(routeIndex, location.pathname)?.path;
+  const navigatedSectionId = resolveShownRoute(routeIndex, location.pathname)?.path;
+  const landingSectionId = routeIndex.landingPage?.path;
   const activeSectionId = useActiveSectionId(location, false, false, undefined, navigatedSectionId);
 
   // `#/section` under a hash router, `/section` under a browser router.
@@ -62,9 +63,12 @@ export function useScrollSpyUrlSync(): void {
 
     setActiveScrollSection(activeSectionId);
 
-    // The base path always wins; any other section only when the URL doesn't already show it.
+    // The top of the page always wins: the base path, or the landing entry of a hidden overview,
+    // whose path the URL of any entry under it includes. Any other section only when the URL
+    // doesn't already show it.
     if (
       activeSectionId === routingBasePath ||
+      activeSectionId === landingSectionId ||
       (!window.location.pathname.includes(activeSectionId) &&
         !window.location.hash.includes(activeSectionId))
     ) {
@@ -74,6 +78,7 @@ export function useScrollSpyUrlSync(): void {
     activeSectionId,
     sectionHref,
     routingBasePath,
+    landingSectionId,
     setActiveScrollSection,
     userScrolled,
     location.key,

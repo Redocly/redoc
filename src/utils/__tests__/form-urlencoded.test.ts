@@ -203,3 +203,15 @@ describe('pickFormEncoding', () => {
     expect(pickFormEncoding(undefined)).toBeUndefined();
   });
 });
+
+describe('formUrlEncodeValue with several content types', () => {
+  it.each([
+    ['application/json, application/xml', '{"id":1}'],
+    ['application/xml, application/json', '<meta><id>1</id></meta>'],
+    ['*/*, application/json', '{"id":1}'],
+  ])('writes the first concrete type of %s', (contentType, text) => {
+    expect(formUrlEncodeValue({ meta: { id: 1 } }, { meta: { contentType } })).toBe(
+      `meta=${encodeURIComponent(text)}`,
+    );
+  });
+});

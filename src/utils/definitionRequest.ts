@@ -37,10 +37,24 @@ export function prefetchDefinition(specUrl: string): () => void {
   };
 }
 
-/** `fetch`, answered by the oldest unused prefetch of `url` when there is one. */
-export function fetchDefinition(url: string, init?: RequestInit): Promise<Response> {
-  const response = prefetched.get(url)?.values().next().value;
-  return response && take(url, response) ? response : fetch(url, init);
+/**
+ * `fetch`, answered by the oldest unused prefetch of `url` when there is one. A request that gets
+ * no response, a server error or a body that stops before its end is sent once more, never from a
+ * prefetch.
+ */
+export async function fetchDefinition(url: string, init?: RequestInit): Promise<Response> {
+  const prefetch = prefetched.get(url)?.values().next().value;
+  const first = await downloaded(
+    prefetch && take(url, prefetch) ? prefetch : fetch(url, init),
+  ).catch(() => undefined);
+  return !first || first.status >= 500 ? fetch(url, init) : first;
+}
+
+/** The response with its body already read, so a download that stops fails here. */
+async function downloaded(request: Promise<Response>): Promise<Response> {
+  const response = await request;
+  const body = await response.arrayBuffer();
+  return new Response(body.byteLength > 0 ? body : null, response);
 }
 
 function take(url: string, response: Promise<Response>): boolean {

@@ -10,6 +10,7 @@ import { Markdown } from '../../common/Markdown.js';
 import { schemaEntryAtom } from '../../../jotai/schema.js';
 import { activeMediaTypeAtom } from '../../../jotai/app.js';
 import { SchemaView } from '../../Schema/SchemaView.js';
+import { bodyEncodingOf } from '../../Schema/views/FieldEncoding.js';
 import { buildOpenApiSectionSuffix, getDeepLinkId } from '../../../utils/deep-link.js';
 import { accessFilterOf } from '../../../utils/access-filter.js';
 import {
@@ -76,6 +77,7 @@ function BodySectionComponent({ node }: { node: ItemContentNode }): ReactElement
             level={1}
             skipReadOnly={skipReadOnly}
             skipWriteOnly={skipWriteOnly}
+            bodyEncoding={bodyEncodingOf(mediaTypeEntry)}
           />
         </DeepLinkSectionContext.Provider>
       )}

@@ -27,6 +27,27 @@ afterEach(() => {
 });
 
 describe('resolveSpec with a .proto URL', () => {
+  it('loads a .proto file and its import when the first request for each gets no response', async () => {
+    const failed = new Set<string>();
+    vi.stubGlobal('fetch', async (input: URL | string) => {
+      const url = String(input);
+      if (!failed.has(url)) {
+        failed.add(url);
+        throw new TypeError('Failed to fetch');
+      }
+      return new Response(FILES[url]);
+    });
+
+    const resolved = await resolveSpec({
+      specUrl: 'https://example.com/protos/cafe.proto',
+      skipBundle: false,
+    });
+
+    expect((resolved.document as ProtoDefinition).messages.map(({ name }) => name)).toContain(
+      'Item',
+    );
+  });
+
   it('reads the entry file of a URL with a query string from its prefetch, once', async () => {
     const versioned = 'https://example.com/protos/cafe.proto?v=2';
     const requested = stubFetch({

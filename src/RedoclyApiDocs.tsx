@@ -25,6 +25,7 @@ import { storeAtom } from './jotai/store.js';
 import { routeIndexAtom } from './jotai/routes.js';
 import { useVisitedChannelsTracker } from './hooks/useVisitedChannelsTracker.js';
 import { useRouterHashBridge } from './hooks/useRouterHashBridge.js';
+import { useRouterRootHrefTracker } from './hooks/useRouterRootHref.js';
 import { useScrollSpyUrlSync } from './hooks/useScrollSpyUrlSync.js';
 import { usePageTelemetry } from './hooks/usePageTelemetry.js';
 import { EntryPage } from './pages/EntryPage.js';
@@ -85,6 +86,7 @@ function RouterSubscribers({
   useRouterHashBridge();
   useScrollSpyUrlSync();
   usePageTelemetry(routeIndex, initialTelemetry);
+  useRouterRootHrefTracker();
   return null;
 }
 

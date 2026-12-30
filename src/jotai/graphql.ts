@@ -10,6 +10,7 @@ import type {
 } from '../types/graphql-store.js';
 import type { GraphqlTypeLookup } from '../utils/graphql-samples.js';
 
+import { itemVariant } from '../types/common.js';
 import { graphqlDirectiveEntryId, graphqlTypeEntryId } from '../types/graphql-store.js';
 import { createGraphqlTypeLookup, getOperationFromStore } from '../utils/graphql-samples.js';
 import { buildGraphqlReferenceMap } from '../utils/graphql-reference-map.js';
@@ -75,7 +76,9 @@ export const graphqlTypeSlugMapAtom = atom<Record<string, string>>((get) => {
   function walk(list: ApiItem[]) {
     for (const item of list) {
       if (item.content?.meta?.name && 'routeSlug' in item && item.routeSlug) {
-        map[item.content.meta.name] = item.routeSlug;
+        const { name } = item.content.meta;
+        const isDirective = item.content.itemVariant === itemVariant.DIRECTIVE;
+        map[isDirective ? `@${name}` : name] = item.routeSlug;
       }
       if ('items' in item && Array.isArray(item.items)) {
         walk(item.items as ApiItem[]);

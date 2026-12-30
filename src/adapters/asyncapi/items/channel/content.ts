@@ -21,7 +21,7 @@ import type { ParseMarkdownOptions } from '../../../utils/parseMarkdown.js';
 import { asString } from '../../../../utils/string.js';
 import type { UniqueSlugger } from '../../../../utils/unique-slugger.js';
 import { normalizeBadges } from '../../../../utils/normalize-badges.js';
-import { localRefPath } from '../../../../utils/refPointer.js';
+import { encodeJsonPointerSegment, localRefPath } from '../../../../utils/refPointer.js';
 import { channelLink, createRouteIds, relativeLink, type RouteIds } from '../../routes.js';
 import { JsonPointer } from '../../../openapi/utils/JsonPointer.js';
 import {
@@ -31,12 +31,21 @@ import {
   panelKind,
   schemaKind,
 } from '../../../../types/common.js';
-import { isOpenAPIRef, registerSchema, withErrorHandling } from '../../../helpers.js';
+import {
+  isOpenAPIRef,
+  registerExample,
+  registerSchema,
+  schemaExampleValues,
+  withErrorHandling,
+} from '../../../helpers.js';
 import { objectBindings } from '../../build/utils.js';
 import {
   readRbacScope,
   rbacProp,
+  rbacFrom,
   hasRbacScope,
+  nestedRbacScope,
+  refPathRbacScope,
   splitRbacSection,
   type RbacProp,
 } from '../../../rbac.js';
@@ -79,6 +88,7 @@ export function buildMessageReferencesGroups(
       key: routeId,
       label: getChannelLabel(refChannel, channelKey),
       link: relativeLink(link, ''),
+      ...rbacFrom(refChannel),
     };
 
     if (refChannel.bindings?.amqp?.is === 'routingKey') {
@@ -260,8 +270,11 @@ function _buildChannelContent(
       const refRbac = readRbacScope(rawMessage);
       const rbac = refRbac ?? readRbacScope(message);
 
-      if (storeCtx && message.payload && typeof message.payload === 'object') {
-        const resolvedPayload = resolveAsyncApiSchema(message.payload);
+      const resolvedPayload =
+        message.payload && typeof message.payload === 'object'
+          ? resolveAsyncApiSchema(message.payload)
+          : undefined;
+      if (storeCtx) {
         if (resolvedPayload) {
           schemaId = registerSchema(storeCtx.schemaStore, storeCtx.hashIndex, {
             kind: schemaKind.JSON_SCHEMA,
@@ -282,13 +295,29 @@ function _buildChannelContent(
 
       const messageRefPath =
         isOpenAPIRef(rawMessage) && !refRbac ? localRefPath(rawMessage.$ref) : undefined;
+      const messagePointer = messageRefPath ?? ['channels', channelId, 'messages', name];
       const exampleIds = storeCtx
-        ? registerMessageExamples(
-            storeCtx.exampleStore,
-            message,
-            messageRefPath ?? ['channels', channelId, 'messages', name],
-          )
+        ? registerMessageExamples(storeCtx.exampleStore, message, messagePointer)
         : [];
+      if (storeCtx && exampleIds.length === 0) {
+        const schema = resolveInDoc(document, resolvedPayload);
+        const scope = nestedRbacScope(
+          readRbacScope(schemaId === undefined ? undefined : storeCtx.schemaStore[schemaId]),
+          nestedRbacScope(refPathRbacScope(document, resolvedPayload), readRbacScope(schema)),
+        );
+        const listId = [...messagePointer, 'payload', 'examples']
+          .map(encodeJsonPointerSegment)
+          .join('/');
+        schemaExampleValues(schema).forEach((value, index) => {
+          exampleIds.push(
+            registerExample(storeCtx.exampleStore, {
+              value,
+              id: `${listId}/${index}`,
+              ...rbacProp(scope),
+            }),
+          );
+        });
+      }
 
       if (storeCtx) {
         for (const [bindingKey, bindingValue] of objectBindings(message.bindings, name, document)) {

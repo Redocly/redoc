@@ -165,7 +165,7 @@ const Tag = styled.span<{ $variant?: 'success' }>`
   color: ${({ $variant }) =>
     $variant === 'success'
       ? 'var(--badge-ok-text-color, var(--text-color-secondary))'
-      : 'var(--text-color-secondary)'};
+      : 'var(--tag-default-text-color, var(--text-color-secondary))'};
 `;
 
 const PageActionsWrapper = styled.div`

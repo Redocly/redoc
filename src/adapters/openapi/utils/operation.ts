@@ -3,12 +3,11 @@ import type { Referenced } from '../../../types/common.js';
 import type { DefinitionCodeSample } from '../../../types/content.js';
 import type { ParseMarkdownOptions } from '../../utils/parseMarkdown.js';
 
-import { DEFAULT_TAG_SLUG } from '../../../constants/openapi.js';
-import { asString, sanitizeItemId } from '../../../utils/string.js';
+import { asString } from '../../../utils/string.js';
 import { isRecord } from '../../../utils/is-record.js';
 import { extractSummaryText } from '../../utils/markdoc.js';
-import { normalizePath, joinWithSeparator } from '../../../utils/url.js';
 import { reportError } from '../../../telemetry/reportError.js';
+import { getOperationSlug } from './operation-slug.js';
 
 type OperationData = {
   slug: string;
@@ -29,53 +28,6 @@ export function getOperationLabel(operation: OperationInfo): string {
     asString(operation.pathName) ??
     'Unknown Operation'
   );
-}
-
-function getOperationSlug(operation: OperationInfo, basePath: string): string {
-  const isUntaggedOperation = operation.tags?.length === 1 && operation.tags[0] === '';
-  const rawOperationId = asString(operation.operationId);
-  const operationIdSlug = rawOperationId && sanitizeItemId(rawOperationId);
-  const resolvedOperationId = operationIdSlug
-    ? isUntaggedOperation
-      ? joinWithSeparator(DEFAULT_TAG_SLUG, operationIdSlug)
-      : operationIdSlug
-    : sanitizeItemId(pointerToId(operation.pointer));
-
-  const operationId =
-    resolvedOperationId || sanitizeItemId(`${operation.httpVerb}${operation.pathName}`);
-
-  return normalizePath(joinWithSeparator(basePath, operationId.toLowerCase()));
-}
-
-/**
- * The slug of each operation listed under one `basePath`. Operations whose ids differ but give
- * the same slug (`getItems` and `GetItems`) get `-1`, `-2` in spec order, skipping a suffix that is
- * the plain slug of another operation; operations that repeat the same id share one slug.
- */
-export function getUniqueOperationSlugs(
-  operations: OperationInfo[],
-  basePath: string,
-): Map<OperationInfo, string> {
-  const baseSlugs = new Map(operations.map((op) => [op, getOperationSlug(op, basePath)]));
-  const reservedSlugs = new Set(baseSlugs.values());
-  const idBySlug = new Map<string, string | undefined>();
-  const slugs = new Map<OperationInfo, string>();
-
-  for (const [operation, baseSlug] of baseSlugs) {
-    const id = asString(operation.operationId) ?? operation.pointer;
-    const isFree = (slug: string) =>
-      idBySlug.has(slug)
-        ? idBySlug.get(slug) === id
-        : slug === baseSlug || !reservedSlugs.has(slug);
-    let slug = baseSlug;
-    for (let duplicate = 1; !isFree(slug); duplicate++) {
-      slug = `${baseSlug}-${duplicate}`;
-    }
-    idBySlug.set(slug, id);
-    slugs.set(operation, slug);
-  }
-
-  return slugs;
 }
 
 export function getOperationData(
@@ -132,11 +84,6 @@ export function getOperationColor({
     return 'http-additional-operation';
   }
   return httpVerb;
-}
-
-function pointerToId(pointer: string | undefined): string {
-  if (!pointer) return '';
-  return pointer.startsWith('/') ? pointer.slice(1) : pointer;
 }
 
 function hasUrl<T>(server: T): server is T & { url: string } {

@@ -97,7 +97,7 @@ function readDescriptionStyles(page: Page): Promise<Record<string, string>> {
       'color',
       'text-decoration-line',
     ];
-    const describe = (element: Element | null | undefined): string => {
+    const styleOf = (element: Element | null | undefined): string => {
       if (!element) return 'missing';
       const computed = getComputedStyle(element);
       return properties.map((property) => computed.getPropertyValue(property)).join(' | ');
@@ -108,12 +108,12 @@ function readDescriptionStyles(page: Page): Promise<Record<string, string>> {
       );
     const item = find('li', 'First item');
     return {
-      heading: describe(find('h2', 'Description heading')),
-      list: describe(item?.parentElement),
-      item: describe(item),
-      link: describe(document.querySelector('.redoc a[href="https://example.com"]')),
-      code: describe(find('code', 'inline code')),
-      linkIconSymbol: describe(
+      heading: styleOf(find('h2', 'Description heading')),
+      list: styleOf(item?.parentElement),
+      item: styleOf(item),
+      link: styleOf(document.querySelector('.redoc a[href="https://example.com"]')),
+      code: styleOf(find('code', 'inline code')),
+      linkIconSymbol: styleOf(
         document.querySelector('.redoc [data-component-name="icons/LinkIcon/LinkIconSymbol"]'),
       ),
     };

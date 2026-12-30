@@ -67,6 +67,11 @@ const SDL = `
     nodeId: ID
     fullName: String
   }
+
+  enum Role {
+    ADMIN
+    GUEST @deprecated(reason: "See [the access guide](https://example.com/access).")
+  }
 `;
 
 let openApi: Fixture;
@@ -262,6 +267,15 @@ describe('ItemContentRenderer — GraphQL sections', () => {
     renderNode(graphqlNode('implements', { graphqlInterfaceNames: ['Node'] }), gql);
 
     expect(screen.getByText('Node')).toBeInTheDocument();
+  });
+
+  it('renders the deprecation reason of an enum value on the page of the enum', () => {
+    renderNode(itemNode(gql, 'values'), gql);
+
+    expect(screen.getByRole('link', { name: 'the access guide' })).toHaveAttribute(
+      'href',
+      'https://example.com/access',
+    );
   });
 
   it('renders only the scopes button for requires-scopes', () => {

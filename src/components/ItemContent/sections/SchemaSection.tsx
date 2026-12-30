@@ -7,11 +7,16 @@ import type { DeepLinkSectionValue } from '../../../hooks/useDeepLinkSection.js'
 import { DeepLinkSectionContext } from '../../../hooks/useDeepLinkSection.js';
 import { SchemaView } from '../../Schema/SchemaView.js';
 
-/** The fields of the message a gRPC method sends or returns. */
-function GrpcMessageSectionComponent({ node }: { node: ItemContentNode }): ReactElement | null {
+const DEEP_LINK_SECTIONS: Partial<Record<ItemContentNode['variant'], string>> = {
+  'grpc-request': 'request',
+  'grpc-response': 'response',
+};
+
+/** The fields of one schema, such as the message that a gRPC method sends or returns. */
+function SchemaSectionComponent({ node }: { node: ItemContentNode }): ReactElement | null {
   const { schemaId, variant } = node;
   const section = useMemo<DeepLinkSectionValue>(
-    () => ({ t: variant === 'grpc-request' ? 'request' : 'response', schemaId }),
+    () => ({ t: DEEP_LINK_SECTIONS[variant] ?? variant, schemaId }),
     [variant, schemaId],
   );
   if (!schemaId) return null;
@@ -23,4 +28,4 @@ function GrpcMessageSectionComponent({ node }: { node: ItemContentNode }): React
   );
 }
 
-export const GrpcMessageSection = memo(GrpcMessageSectionComponent);
+export const SchemaSection = memo(SchemaSectionComponent);

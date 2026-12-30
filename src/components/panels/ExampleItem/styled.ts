@@ -8,6 +8,8 @@ import { DropdownMenu } from '@redocly/theme/components/Dropdown/DropdownMenu';
 import { DropdownMenuItem } from '@redocly/theme/components/Dropdown/DropdownMenuItem';
 import { CheckmarkIcon } from '@redocly/theme/icons/CheckmarkIcon/CheckmarkIcon';
 
+import { panelDropdownMenuColors } from '../panel-dropdown-menu-colors.js';
+
 export const StyledPanelHeader = styled(PanelHeader)`
   flex-wrap: nowrap;
   column-gap: var(--spacing-xs);
@@ -53,7 +55,7 @@ export const HttpVerb = styled(Tag)`
   align-self: flex-end;
 `;
 
-export const PathLabel = styled.span`
+export const PathLabel = styled.span.attrs({ translate: 'no' })`
   overflow-x: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -103,6 +105,8 @@ export const StyledSelectDropdown = styled(Dropdown)`
 `;
 
 export const SelectDropdownMenu = styled(DropdownMenu)`
+  ${panelDropdownMenuColors}
+
   /* The portalled menu wrapper gets the trigger width as an inline min-width;
      width: 0 keeps the menu content from growing the wrapper past it, so the
      menu ends up exactly as wide as the trigger. */
@@ -138,8 +142,8 @@ export const SelectDropdownCheckmarkIcon = styled(CheckmarkIcon)`
 export const SelectDropdownTriggerButton = styled(Button)`
   width: 100%;
   justify-content: space-between;
-  background-color: var(--bg-color);
-  color: var(--text-color-primary);
+  background-color: var(--panel-samples-dropdown-bg-color);
+  color: var(--panel-samples-dropdown-color);
   border: var(--panel-samples-dropdown-border);
   border-radius: var(--border-radius-md);
   padding: var(--docs-dropdown-padding-vertical) var(--docs-dropdown-padding-left);
@@ -149,7 +153,8 @@ export const SelectDropdownTriggerButton = styled(Button)`
 
   &:hover,
   &:focus {
-    background-color: var(--bg-color);
+    background-color: var(--panel-samples-dropdown-bg-color);
+    color: var(--panel-samples-dropdown-color);
   }
 `;
 

@@ -41,7 +41,7 @@ export function SchemaEnumDescriptions({
         <tbody>
           {entries.map(([value, description]) => (
             <tr key={value}>
-              <td>{value}</td>
+              <td translate="no">{value}</td>
               <td>
                 <SchemaDescription value={description} />
               </td>

@@ -3,11 +3,8 @@ import type { OperationInfo } from '../../../../types/openapi.js';
 
 import { WEBHOOKS_GROUP_TITLE } from '../../../../constants/openapi.js';
 import { buildItemContent } from './content.js';
-import {
-  getOperationData,
-  getOperationLabel,
-  getUniqueOperationSlugs,
-} from '../../utils/operation.js';
+import { getOperationData, getOperationLabel } from '../../utils/operation.js';
+import { getUniqueOperationSlugs } from '../../utils/operation-slug.js';
 import { reportError } from '../../../../telemetry/reportError.js';
 import { openApiContext } from '../../buildContext.js';
 import { operationRbacScope, rbacProp, type RbacScope } from '../../../rbac.js';

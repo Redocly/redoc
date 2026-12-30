@@ -2,6 +2,7 @@ import { useAtomValue } from 'jotai';
 
 import type { ReactElement } from 'react';
 import type { OneOfChangeParams, PropertyType } from '../../../types/schema.js';
+import type { BodyEncoding } from './FieldEncoding.js';
 
 import { PropertyList } from '../styled.js';
 import { variantMarkersOnly } from '../../../utils/deep-link.js';
@@ -19,6 +20,7 @@ type ObjectRendererProps = {
   skipReadOnly?: boolean;
   skipWriteOnly?: boolean;
   onOneOfChange?: (params: OneOfChangeParams) => void;
+  bodyEncoding?: BodyEncoding;
 };
 
 export function ObjectRenderer({
@@ -29,6 +31,7 @@ export function ObjectRenderer({
   skipReadOnly,
   skipWriteOnly,
   onOneOfChange,
+  bodyEncoding,
 }: ObjectRendererProps): ReactElement {
   const { schemasExpansionLevel } = useAtomValue(globalOptionsAtom);
   const properties = property.properties;
@@ -77,6 +80,7 @@ export function ObjectRenderer({
             skipReadOnly={skipReadOnly}
             skipWriteOnly={skipWriteOnly}
             onOneOfChange={onOneOfChange}
+            bodyEncoding={bodyEncoding}
           />
         );
       })}

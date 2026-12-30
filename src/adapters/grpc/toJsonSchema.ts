@@ -56,17 +56,28 @@ export function isWellKnownType(fullName: string): boolean {
   return fullName in WELL_KNOWN_SCHEMAS;
 }
 
-export function messageSchema(message: ProtoMessage, entryPackage?: string): JsonSchema {
+export function messageSchema(
+  message: ProtoMessage,
+  entryPackage?: string,
+  jsonNames = false,
+): JsonSchema {
   const wellKnown = WELL_KNOWN_SCHEMAS[message.fullName];
   if (wellKnown) return compact({ ...wellKnown, description: message.description });
 
-  const required = message.fields.filter(isRequired).map((field) => field.name);
+  const nameOf = (field: ProtoField) => (jsonNames ? field.jsonName : field.name);
+  const required = message.fields.filter(isRequired).map(nameOf);
   return compact({
     type: 'object',
     title: displayName(message.fullName, entryPackage),
     description: message.description,
     deprecated: message.deprecated,
-    properties: Object.fromEntries(message.fields.map((field) => [field.name, fieldSchema(field)])),
+    properties: Object.fromEntries(
+      message.fields.map((field) => {
+        const name = nameOf(field);
+        const schema = fieldSchema(field);
+        return [name, name === field.name ? schema : { ...schema, 'x-proto-name': field.name }];
+      }),
+    ),
     required: required.length > 0 ? required : undefined,
     'x-proto-file': message.file,
   });

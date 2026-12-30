@@ -22,7 +22,8 @@ const CLIENT_PART_HEADERS = new Set(['content-type', 'content-disposition']);
 
 const CONTENT_TYPE_HEADER = new Set(['content-type']);
 
-const NESTING_LIMIT = 4;
+/** How deep the samples nest multipart parts in parts. */
+export const NESTING_LIMIT = 4;
 
 type PositionalSource = Pick<OpenAPIMediaType, 'prefixEncoding' | 'itemEncoding'>;
 
@@ -44,7 +45,7 @@ export function pickFormFieldEncoding(
   encoding: OpenAPIMediaType['encoding'],
   doc: Record<string, unknown> = {},
   schema?: unknown,
-  nested = true,
+  depth = 0,
 ): Record<string, FormFieldEncoding> | undefined {
   const isMultipart = mediaType.toLowerCase().includes(MediaTypes.MULTIPART);
   if (!encoding || (!isMultipart && !isFormUrlEncodedMediaType(mediaType))) return undefined;
@@ -55,6 +56,7 @@ export function pickFormFieldEncoding(
     if (!raw || typeof raw !== 'object') continue;
     const contentType = typeof raw.contentType === 'string' ? raw.contentType : undefined;
     const headers = isMultipart ? pickHeaderSamples(raw.headers, doc) : undefined;
+    const fileName = isMultipart ? dispositionOf(raw.headers, doc).fileName : undefined;
     const serialization: OpenAPIEncoding = serializes ? raw : {};
     const fields: FormFieldEncoding = {
       ...(typeof serialization.style === 'string' && { style: serialization.style }),
@@ -64,10 +66,11 @@ export function pickFormFieldEncoding(
       }),
       ...(contentType !== undefined && { contentType }),
       ...(headers && { headers }),
+      ...(fileName && { fileName }),
     };
     const entry =
-      isMultipart && nested && !hasSerializationStyle(fields)
-        ? { ...fields, ...nestedEncodings(contentType, raw, doc) }
+      isMultipart && depth < NESTING_LIMIT && !hasSerializationStyle(fields)
+        ? { ...fields, ...nestedEncodings(contentType, raw, doc, depth + 1) }
         : fields;
     if (Object.keys(entry).length > 0) picked[field] = entry;
   }
@@ -84,11 +87,16 @@ function nestedEncodings(
   contentType: string | undefined,
   raw: OpenAPIEncoding,
   doc: Record<string, unknown>,
+  depth: number,
 ): Pick<FormFieldEncoding, 'encoding' | 'prefixEncoding' | 'itemEncoding'> | undefined {
   const declared = declaredPartType(contentType);
   if (!declared) return undefined;
-  const byName = pickFormFieldEncoding(declared, raw.encoding, doc, undefined, false);
-  return { ...pickPositionalEncoding(declared, raw, doc), ...(byName && { encoding: byName }) };
+  const kind = positionalKind(declared);
+  const byName = pickFormFieldEncoding(declared, raw.encoding, doc, undefined, depth);
+  return {
+    ...(kind && positionalEntries(raw, doc, kind === 'form-data', depth)),
+    ...(byName && { encoding: byName }),
+  };
 }
 
 export function pickPositionalEncoding(
@@ -134,26 +142,16 @@ function pickPartEncoding(
 ): FormFieldEncoding {
   if (!isRecord(raw)) return {};
   const contentType = typeof raw.contentType === 'string' ? raw.contentType : undefined;
-  const declared = declaredPartType(contentType);
-  const kind = declared && positionalKind(declared);
   const headers = pickHeaderSamples(
     raw.headers,
     doc,
     named ? CLIENT_PART_HEADERS : CONTENT_TYPE_HEADER,
   );
-  const nested =
-    kind && depth < NESTING_LIMIT
-      ? positionalEntries(raw, doc, kind === 'form-data', depth + 1)
-      : undefined;
-  const byName = declared
-    ? pickFormFieldEncoding(declared, raw.encoding, doc, undefined, false)
-    : undefined;
   return {
     ...(contentType !== undefined && { contentType }),
     ...(headers && { headers }),
     ...(named && dispositionOf(raw.headers, doc)),
-    ...nested,
-    ...(byName && { encoding: byName }),
+    ...(depth < NESTING_LIMIT && nestedEncodings(contentType, raw, doc, depth + 1)),
   };
 }
 
@@ -213,7 +211,8 @@ function propertyXmlName(
     .find((name): name is string => typeof name === 'string' && name !== '');
 }
 
-function schemaMembers(
+/** The schema, the target of its `$ref` and its `allOf` members, recursively. */
+export function schemaMembers(
   schema: unknown,
   doc: Record<string, unknown>,
   seen = new Set<unknown>(),

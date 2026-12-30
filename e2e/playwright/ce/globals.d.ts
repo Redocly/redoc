@@ -10,6 +10,7 @@ declare global {
       RedocStandalone: unknown;
     };
     __initError?: string;
+    __callback?: string;
     __loaded?: Array<{ ok: boolean; message?: string }>;
     __caseError?: string;
     __styleTags?: string;

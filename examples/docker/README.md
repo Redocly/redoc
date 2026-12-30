@@ -40,7 +40,7 @@ docker run --rm -p 8080:80 \
   redocly/redoc
 ```
 
-AsyncAPI and GraphQL work the same way — Redoc detects the type from the document:
+AsyncAPI, GraphQL and gRPC (a `.proto` file) work the same way — Redoc detects the type from the document:
 
 ```bash
 docker run --rm -p 8080:80 \

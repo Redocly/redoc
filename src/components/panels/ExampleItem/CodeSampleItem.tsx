@@ -3,6 +3,7 @@ import { useMemo, useCallback, type ReactElement } from 'react';
 import type { CodeSamplePanelItem } from '../../../types/content.js';
 
 import { exampleName } from '../../../services/code-samples/example-key.js';
+import { usePanelWithPartContentTypes } from '../../../hooks/usePartContentTypes.js';
 import { useSpecTranslate } from '../../../hooks/useTranslate.js';
 import { CodeBlockPanel, StyledCodeBlock } from '../styled.js';
 import { getLangKey, getSyntaxHighlightLang, isPayloadLanguage } from '../../../utils/languages.js';
@@ -24,7 +25,7 @@ import { usePanelWithDocumentServers } from './usePanelWithDocumentServers.js';
 
 export function CodeSampleItem({ node: specNode }: { node: CodeSamplePanelItem }): ReactElement {
   // oxlint-disable-next-line prefer-const -- CE strips the reassignment below.
-  let node = usePanelWithDocumentServers(specNode);
+  let node = usePanelWithPartContentTypes(usePanelWithDocumentServers(specNode));
   const translate = useSpecTranslate();
   const source = node.source;
   const panel = useExamplePanel(node);

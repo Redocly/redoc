@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, type ReactElement } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
+import { selectAtom } from 'jotai/utils';
 
 import type {
   OneOfChangeParams,
@@ -7,12 +8,14 @@ import type {
   SwitcherOptionType,
   SwitcherType,
 } from '../../../types/schema.js';
+import type { BodyEncoding } from './FieldEncoding.js';
 
 import { SECTION_ATTR } from '../../../constants/openapi.js';
 import {
   PropertyList,
   Row,
   OneOfWrapper,
+  OptionSwitcherWrapper,
   SwitcherWrapper,
   SwitcherBadge,
   PrimitiveOptionWrapper,
@@ -75,6 +78,7 @@ type SwitcherRendererProps = {
   outerDiscriminators?: DiscriminatorRow[];
   outerProperties?: OuterProperties;
   isArrayItem?: boolean;
+  bodyEncoding?: BodyEncoding;
 };
 
 export function SwitcherRenderer({
@@ -88,6 +92,7 @@ export function SwitcherRenderer({
   outerDiscriminators,
   outerProperties,
   isArrayItem,
+  bodyEncoding,
 }: SwitcherRendererProps): ReactElement {
   const switcher = property.switcher;
   if (!switcher) {
@@ -106,6 +111,7 @@ export function SwitcherRenderer({
         skipWriteOnly={skipWriteOnly}
         onOneOfChange={onOneOfChange}
         isArrayItem={isArrayItem}
+        bodyEncoding={bodyEncoding}
       />
     );
   }
@@ -123,6 +129,7 @@ export function SwitcherRenderer({
       outerDiscriminators={outerDiscriminators}
       outerProperties={outerProperties}
       isArrayItem={isArrayItem}
+      bodyEncoding={bodyEncoding}
     />
   );
 }
@@ -137,6 +144,8 @@ function OneOfSwitcher({
   skipWriteOnly,
   onOneOfChange,
   isArrayItem,
+  isInExpandedBody,
+  bodyEncoding,
 }: {
   property: PropertyType;
   switcher: SwitcherType;
@@ -147,6 +156,9 @@ function OneOfSwitcher({
   skipWriteOnly?: boolean;
   onOneOfChange?: (params: OneOfChangeParams) => void;
   isArrayItem?: boolean;
+  /** The switcher is below the rows of a body that the reader already expanded. */
+  isInExpandedBody?: boolean;
+  bodyEncoding?: BodyEncoding;
 }): ReactElement {
   const itemId = useContext(ItemIdContext);
   const variantStoreId = buildVariantStoreId(itemId ?? '', useContext(DeepLinkSectionContext));
@@ -212,12 +224,16 @@ function OneOfSwitcher({
   // non-null branch is a discriminated oneOf). Discriminator variants must be
   // wrapped like object bodies — mirrors the direct-property rule in
   // PropertyFieldRow — otherwise their fields render flat at the parent level.
+  // A nested One of switcher renders directly below this one, without a body to expand.
   const hasCollapsibleVariantBody =
+    !isInExpandedBody &&
+    mergedProperty?.switcher?.type !== 'oneOf' &&
     !!(
       mergedProperty?.properties ||
       mergedProperty?.items ||
       mergedProperty?.switcher?.type === 'discriminator'
-    ) && level > 1;
+    ) &&
+    level > 1;
 
   const variantBody = mergedProperty !== null && (
     <PropertyRenderer
@@ -228,6 +244,7 @@ function OneOfSwitcher({
       skipReadOnly={skipReadOnly}
       skipWriteOnly={skipWriteOnly}
       onOneOfChange={onOneOfChange}
+      bodyEncoding={bodyEncoding}
     />
   );
 
@@ -290,6 +307,7 @@ function DiscriminatorSwitcher({
   outerDiscriminators = [],
   outerProperties = {},
   isArrayItem,
+  bodyEncoding,
 }: {
   property: PropertyType;
   switcher: SwitcherType;
@@ -302,6 +320,7 @@ function DiscriminatorSwitcher({
   outerDiscriminators?: DiscriminatorRow[];
   outerProperties?: OuterProperties;
   isArrayItem?: boolean;
+  bodyEncoding?: BodyEncoding;
 }): ReactElement {
   const itemId = useContext(ItemIdContext);
   const variantStoreId = buildVariantStoreId(itemId ?? '', useContext(DeepLinkSectionContext));
@@ -367,21 +386,47 @@ function DiscriminatorSwitcher({
 
   const activeOption = optionEntries[activeIdx] ?? optionEntries[0];
   const activeOptionProps = activeOption?.[1]?.properties ?? {};
-  const hostProperties = sharedHostProperties(property.properties ?? {}, switcher);
-  const optionOrderWins = optionEntries.every(([, option]) =>
-    Object.keys(hostProperties).every((name) => name in (option.properties ?? {})),
-  );
-  const allProperties = optionOrderWins
-    ? activeOptionProps
-    : { ...hostProperties, ...activeOptionProps };
-
-  const { schemasExpansionLevel } = useAtomValue(globalOptionsAtom);
-  const expand = expandByDefault ?? isWithinExpansionLevel(level, schemasExpansionLevel, 1);
-
   const variantParentsName = useMemo(
     () => appendVariantSuffix(fieldParentsName, `&d=${activeIdx}`),
     [fieldParentsName, activeIdx],
   );
+  const nestedSwitcher = activeOption?.[1]?.switcher;
+  const nestedOneOfOptions = useMemo(
+    () => (nestedSwitcher?.type === 'oneOf' ? Object.values(nestedSwitcher.options) : []),
+    [nestedSwitcher],
+  );
+  const nestedKey = buildVariantStateKey(variantParentsName, nestedSwitcher?.label ?? '');
+  const nestedStateIdx = useAtomValue(
+    useMemo(
+      () => selectAtom(activeOneOfSelectAtom(variantStoreId), (picks) => picks[nestedKey]),
+      [variantStoreId, nestedKey],
+    ),
+  );
+  const nestedHashIdx = useVariantIndexFromHash(
+    'oneof',
+    nestedOneOfOptions.length,
+    variantParentsName,
+  );
+  const nestedIdx = nestedStateIdx ?? (nestedHashIdx !== -1 ? nestedHashIdx : 0);
+  const nestedOptionProps = (nestedOneOfOptions[nestedIdx] ?? nestedOneOfOptions[0])?.properties;
+  const allProperties = useMemo(() => {
+    const optionProps = activeOption?.[1]?.properties ?? {};
+    const hostProperties = sharedHostProperties(property.properties ?? {}, switcher);
+    const optionOrderWins = optionEntries.every(([, option]) =>
+      Object.keys(hostProperties).every((name) => name in (option.properties ?? {})),
+    );
+    const rows = optionOrderWins ? optionProps : { ...hostProperties, ...optionProps };
+    if (!nestedOptionProps) return rows;
+    return Object.fromEntries(
+      Object.entries(rows).map(([name, row]) => [
+        name,
+        name === switcher.propertyName ? row : (nestedOptionProps[name] ?? row),
+      ]),
+    );
+  }, [activeOption, nestedOptionProps, optionEntries, property.properties, switcher]);
+
+  const { schemasExpansionLevel } = useAtomValue(globalOptionsAtom);
+  const expand = expandByDefault ?? isWithinExpansionLevel(level, schemasExpansionLevel, 1);
 
   const ownRow: DiscriminatorRow | undefined = switcher.propertyName
     ? {
@@ -394,8 +439,14 @@ function DiscriminatorSwitcher({
     : undefined;
   const discriminatorRows =
     ownRow && impliedIdx === -1 ? [...outerDiscriminators, ownRow] : outerDiscriminators;
-  const nestedSwitcher = activeOption?.[1]?.switcher;
   const rowParentsName = level > 1 ? variantParentsName : variantMarkersOnly(variantParentsName);
+  const nestedOneOf = useMemo(
+    () =>
+      nestedSwitcher?.type === 'oneOf'
+        ? { type: property.type, switcher: withoutRows(nestedSwitcher, allProperties) }
+        : undefined,
+    [nestedSwitcher, allProperties, property.type],
+  );
 
   if (nestedSwitcher?.type === 'discriminator') {
     const levelProperties: OuterProperties = Object.fromEntries(
@@ -414,6 +465,7 @@ function DiscriminatorSwitcher({
         skipWriteOnly={skipWriteOnly}
         onOneOfChange={onOneOfChange}
         outerDiscriminators={discriminatorRows}
+        bodyEncoding={bodyEncoding}
         outerProperties={{ ...levelProperties, ...outerProperties }}
       />
     );
@@ -442,7 +494,7 @@ function DiscriminatorSwitcher({
 
   const header = level <= 1 || isArrayItem ? renderRootTypeHeader(property.type) : null;
 
-  return (
+  const rows = (
     <PropertyList>
       {header}
       {entries.flatMap(([name, prop], index) => {
@@ -458,6 +510,7 @@ function DiscriminatorSwitcher({
               optionEntries={row.optionEntries}
               activeIdx={row.activeIdx}
               onSelect={row.onSelect}
+              bodyEncoding={bodyEncoding}
             />
           ));
         }
@@ -478,11 +531,49 @@ function DiscriminatorSwitcher({
             skipReadOnly={skipReadOnly}
             skipWriteOnly={skipWriteOnly}
             onOneOfChange={onOneOfChange}
+            bodyEncoding={bodyEncoding}
           />
         );
       })}
     </PropertyList>
   );
+  if (!nestedOneOf) return rows;
+
+  return (
+    <>
+      {rows}
+      <OptionSwitcherWrapper>
+        <OneOfSwitcher
+          property={nestedOneOf}
+          switcher={nestedOneOf.switcher}
+          isInExpandedBody
+          level={level}
+          expandByDefault={expandByDefault}
+          fieldParentsName={variantParentsName}
+          skipReadOnly={skipReadOnly}
+          skipWriteOnly={skipWriteOnly}
+          onOneOfChange={onOneOfChange}
+          bodyEncoding={bodyEncoding}
+        />
+      </OptionSwitcherWrapper>
+    </>
+  );
+}
+
+function withoutRows(switcher: SwitcherType, rows: Record<string, PropertyType>): SwitcherType {
+  const options = Object.entries(switcher.options).map(([key, option]) => [
+    key,
+    {
+      ...option,
+      ...(option.properties && {
+        properties: Object.fromEntries(
+          Object.entries(option.properties).filter(([name]) => !Object.hasOwn(rows, name)),
+        ),
+      }),
+      ...(option.switcher?.type === 'oneOf' && { switcher: withoutRows(option.switcher, rows) }),
+    },
+  ]);
+  return { ...switcher, options: Object.fromEntries(options) };
 }
 
 function getMergedVariantType(opt: SwitcherOptionType): string {

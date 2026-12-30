@@ -17,15 +17,22 @@ interface SectionHeaderProps {
   label: string;
   deepLink: string;
   suffix: string;
+  level?: number;
 }
 
-export function SectionHeader({ label, deepLink, suffix }: SectionHeaderProps): ReactElement {
+export function SectionHeader({
+  label,
+  deepLink,
+  suffix,
+  level,
+}: SectionHeaderProps): ReactElement {
   const itemId = useContext(ItemIdContext);
   const specType = useAtomValue(specTypeAtom);
   const callbackScope = useCallbackScope();
   const expandableKeys = useHeaderExpandableKeys(suffix);
   const hasRenderedCollapsibles = useHeaderHasRenderedCollapsibles(suffix);
-  const headingTag = useHeadingTag(specType === apiSpecType.GRAPHQL ? 4 : callbackScope ? 6 : 5);
+  const defaultLevel = specType === apiSpecType.GRAPHQL ? 4 : callbackScope ? 6 : 5;
+  const headingTag = useHeadingTag(level ?? defaultLevel);
 
   return (
     <SectionLabelWrapper id={getDeepLinkId(deepLink)}>

@@ -1,7 +1,7 @@
-import { getWebStorage, writeWebStorage } from './web-storage.js';
+import { readWebStorage, writeWebStorage } from './web-storage.js';
 
 export function readAppState(key: string): string | undefined {
-  return getWebStorage('localStorage')?.getItem(key) ?? undefined;
+  return readWebStorage('localStorage', key) ?? undefined;
 }
 
 /** Removes the value when `value` is null. Never throws. */

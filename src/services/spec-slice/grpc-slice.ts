@@ -294,7 +294,7 @@ function createPrinter(
     const body = messageBody(protoMessage, `${indent}  `);
     const head = [
       ...comment(protoMessage.description, indent),
-      `${indent}message ${protoMessage.name} {`,
+      `${indent}${visibilityPrefix(protoMessage)}message ${protoMessage.name} {`,
     ];
     return body.length === 0
       ? [...head.slice(0, -1), `${head[head.length - 1]}}`].join('\n')
@@ -305,7 +305,7 @@ function createPrinter(
     const inner = `${indent}  `;
     return [
       ...comment(declaration.description, indent),
-      `${indent}enum ${declaration.name} {`,
+      `${indent}${visibilityPrefix(declaration)}enum ${declaration.name} {`,
       ...(declaration.values.some((value) => value.aliasOf !== undefined)
         ? [`${inner}option allow_alias = true;`]
         : []),
@@ -374,6 +374,10 @@ function createPrinter(
   };
 
   return { declaration, fileHeader, service };
+}
+
+function visibilityPrefix({ visibility }: Declaration): string {
+  return visibility ? `${visibility} ` : '';
 }
 
 /** `features.<name> = <value>` for each edition feature `options` sets that `inherited` does not set the same. */

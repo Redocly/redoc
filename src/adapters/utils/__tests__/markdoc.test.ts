@@ -630,6 +630,17 @@ describe('collectMarkdownSections', () => {
       { sectionId: '/section/limits-v2/quotas' },
     ]);
   });
+
+  it('collects no sections when the info section is hidden', () => {
+    vi.mocked(parseMarkdown).mockReturnValue([makeHeadingNode('Errors', 1)]);
+
+    const sections = collectMarkdownSections('...', '/docs/pets', {
+      markdownParser: () => undefined,
+      hideInfoSection: true,
+    });
+
+    expect(sections).toEqual({ sectionItems: [], sectionChildren: [] });
+  });
 });
 
 describe('resolveMarkdocHeadingDeepSuffix', () => {

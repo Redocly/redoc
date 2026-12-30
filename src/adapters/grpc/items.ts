@@ -1,6 +1,6 @@
-import type { ApiItem, GroupItem } from '../../types/store.js';
-import type { ApiItemContent, ContentNode, PanelNode } from '../../types/content.js';
-import type { ApiDocsOptions } from '../../types/options.js';
+import type { ApiItem, ApiStore, GroupItem } from '../../types/store.js';
+import type { ApiItemContent, ContentNode, OverviewNode, PanelNode } from '../../types/content.js';
+import type { ApiDocsOptions, GrpcProtocol } from '../../types/options.js';
 import type {
   GrpcCallKind,
   ProtoDefinition,
@@ -20,7 +20,16 @@ import { extractSummaryText } from '../utils/markdoc.js';
 import { buildSchemaDefinitionContent } from '../openapi/items/schema/content.js';
 import { buildOverviewPanelContent } from '../graphql/panels/overview.js';
 import { buildServersPanelContent } from '../openapi/panels/servers.js';
-import { withErrorHandling } from '../helpers.js';
+import { securityRefsNode } from '../openapi/utils/security.js';
+import { emptyContent, withErrorHandling } from '../helpers.js';
+import {
+  CONNECT_ERRORS,
+  connectNote,
+  connectRequestPanel,
+  connectResponsePanel,
+  headerNodes,
+  showsConnect,
+} from './connect.js';
 import { grpcSchemaId, isWellKnownType } from './toJsonSchema.js';
 import { displayName } from './names.js';
 
@@ -29,6 +38,7 @@ type GrpcBuildInput = {
   options: ApiDocsOptions;
   basePath: string;
   processContent: boolean;
+  store: ApiStore;
 };
 
 export type GrpcBuildContext = GrpcBuildInput & { referencedEnums: ReadonlySet<string> };
@@ -83,6 +93,8 @@ const buildOverviewContent = withErrorHandling(
 );
 
 function overviewContent(title: string, ctx: GrpcBuildContext): ApiItemContent {
+  if (ctx.options.hideInfoSection) return emptyContent(contentType.OVERVIEW);
+
   const { info } = ctx.options;
   const panels = overviewPanels(ctx);
   return {
@@ -103,6 +115,7 @@ function overviewContent(title: string, ctx: GrpcBuildContext): ApiItemContent {
                 showPageActions: true,
               },
               ...descriptionNodes(info?.description, ctx.options),
+              ...(showsConnect(ctx.options) ? descriptionNodes(CONNECT_ERRORS, ctx.options) : []),
             ],
           },
         ],
@@ -112,8 +125,8 @@ function overviewContent(title: string, ctx: GrpcBuildContext): ApiItemContent {
 }
 
 function overviewPanels({ options }: GrpcBuildContext): PanelNode[] {
-  const { downloadUrls, hideDownloadButtons, info, servers } = options;
-  const infoPanel = buildOverviewPanelContent(info);
+  const { downloadUrls, hideDownloadButtons, info, protocols, servers } = options;
+  const infoPanel = withProtocols(buildOverviewPanelContent(info), protocols);
   const serversPanel = buildServersPanelContent(servers ?? []);
   const trailing = [
     ...(infoPanel?.children.length ? [infoPanel] : []),
@@ -130,6 +143,28 @@ function overviewPanels({ options }: GrpcBuildContext): PanelNode[] {
     })),
   };
   return [download, ...trailing];
+}
+
+const PROTOCOL_LABELS: Record<GrpcProtocol, string> = {
+  connect: 'Connect',
+  grpc: 'gRPC',
+  'grpc-web': 'gRPC-Web',
+};
+
+function withProtocols(
+  panel: OverviewNode | null,
+  protocols: GrpcProtocol[] | undefined,
+): OverviewNode | null {
+  if (!protocols) return panel;
+  const label = protocols.map((protocol) => PROTOCOL_LABELS[protocol]).join(', ');
+  return {
+    title: 'Overview',
+    titleTranslationKey: 'info.title',
+    children: [
+      ...(panel?.children ?? []),
+      { kind: panelKind.ATTRIBUTE, title: 'Protocols', label, value: label },
+    ],
+  };
 }
 
 function serviceItem(service: ProtoService, ctx: GrpcBuildContext): ApiItem {
@@ -184,6 +219,9 @@ function methodContent(
   const callKind = callKindOf(method);
   const requestSchemaId = grpcSchemaId(method.requestType);
   const responseSchemaId = grpcSchemaId(method.responseType);
+  const showConnect = showsConnect(ctx.options);
+  const isConnectPost = showConnect && callKind === 'unary';
+  const securityNode = securityRefsNode(ctx.options.security);
   const grpcCall = {
     service: service.fullName,
     method: method.name,
@@ -215,23 +253,28 @@ function methodContent(
             },
           },
           ...descriptionNodes(method.description, ctx.options),
+          ...(showConnect ? descriptionNodes(connectNote(method, callKind), ctx.options) : []),
         ],
       },
       {
         nodeType: nodeTypes.CONTAINER,
         panels: [
-          {
-            children: [
-              {
-                kind: panelKind.GRPC_REQUEST,
-                grpcCall,
-                schemaId: requestSchemaId,
-                examples: [],
+          isConnectPost
+            ? connectRequestPanel(method, ctx.options, ctx.store)
+            : {
+                children: [
+                  {
+                    kind: panelKind.GRPC_REQUEST,
+                    grpcCall,
+                    schemaId: requestSchemaId,
+                    examples: [],
+                  },
+                ],
               },
-            ],
-          },
         ],
         children: [
+          ...(securityNode ? [securityNode] : []),
+          ...headerNodes(ctx.options, isConnectPost),
           messageHeader('Request message', method.requestType, 'request', ctx),
           { nodeType: nodeTypes.ITEM, variant: 'grpc-request', schemaId: requestSchemaId },
         ],
@@ -239,16 +282,18 @@ function methodContent(
       {
         nodeType: nodeTypes.CONTAINER,
         panels: [
-          {
-            children: [
-              {
-                kind: panelKind.RESPONSE,
-                schemaId: responseSchemaId,
-                examples: [],
-                panelLabel: 'Response message',
+          isConnectPost
+            ? connectResponsePanel(method)
+            : {
+                children: [
+                  {
+                    kind: panelKind.RESPONSE,
+                    schemaId: responseSchemaId,
+                    examples: [],
+                    panelLabel: 'Response message',
+                  },
+                ],
               },
-            ],
-          },
         ],
         children: [
           messageHeader('Response message', method.responseType, 'response', ctx),

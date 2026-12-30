@@ -180,4 +180,17 @@ describe('blocked site storage', () => {
     });
     expect(store.get(collapsedSidebarAtom)).toBe(true);
   });
+
+  it('starts from the defaults when a storage read throws', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw Object.assign(new Error(''), { name: 'NS_ERROR_FILE_CORRUPTED' });
+    });
+
+    const store = createStore();
+    store.sub(appStore, () => undefined);
+    store.sub(collapsedSidebarAtom, () => undefined);
+
+    expect(store.get(appStore)).toMatchObject({ colorMode: '', environments: {} });
+    expect(store.get(collapsedSidebarAtom)).toBe(false);
+  });
 });
