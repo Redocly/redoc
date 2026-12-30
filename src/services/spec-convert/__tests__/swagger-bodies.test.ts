@@ -333,6 +333,7 @@ describe('form parameters', () => {
           amounts: { type: 'array', items: { type: 'number', exclusiveMinimum: 0 } },
         },
       },
+      encoding: { amounts: { style: 'form', explode: false } },
     });
   });
 
@@ -526,6 +527,120 @@ describe('form parameters', () => {
     ).properties;
 
     expect(properties).toEqual({ toppings: { type: 'array', items: { type: 'string' } } });
+  });
+
+  describe('collectionFormat of an array field', () => {
+    const urlEncoded = 'application/x-www-form-urlencoded';
+    const field = (extra: Obj = {}): Obj => ({
+      name: 'toppings',
+      in: 'formData',
+      type: 'array',
+      items: { type: 'string' },
+      ...extra,
+    });
+    const encodingOf = (op: Obj, type = urlEncoded): unknown =>
+      (contentOf(op)[type] as Obj).encoding;
+
+    it.each([
+      [undefined, { style: 'form', explode: false }],
+      ['csv', { style: 'form', explode: false }],
+      ['ssv', { style: 'spaceDelimited' }],
+      ['pipes', { style: 'pipeDelimited' }],
+    ])('writes %s as the encoding of the field', (collectionFormat, expected) => {
+      const params = [field({ collectionFormat })];
+
+      expect(encodingOf(formOp(params))).toEqual({ toppings: expected });
+      expect(
+        encodingOf(formOp(params, { consumes: ['multipart/form-data'] }), 'multipart/form-data'),
+      ).toEqual({ toppings: expected });
+    });
+
+    it('needs no encoding for multi, which repeats the field', () => {
+      expect(contentOf(formOp([field({ collectionFormat: 'multi' })]))).toEqual({
+        [urlEncoded]: {
+          schema: {
+            type: 'object',
+            properties: { toppings: { type: 'array', items: { type: 'string' } } },
+          },
+        },
+      });
+    });
+
+    it('keeps tsv, which has no style, as an extension of the property', () => {
+      expect(contentOf(formOp([field({ collectionFormat: 'tsv' })]))).toEqual({
+        [urlEncoded]: {
+          schema: {
+            type: 'object',
+            properties: {
+              toppings: {
+                type: 'array',
+                items: { type: 'string' },
+                'x-collectionFormat': 'tsv',
+              },
+            },
+          },
+        },
+      });
+    });
+
+    it('sets no encoding for a field that is not an array or is a list of files', () => {
+      const op = formOp([
+        { name: 'note', in: 'formData', type: 'string', collectionFormat: 'csv' },
+        { name: 'receipt', in: 'formData', type: 'file' },
+        field({ name: 'photos', items: { type: 'file' } }),
+      ]);
+
+      expect(encodingOf(op, 'multipart/form-data')).toBeUndefined();
+    });
+
+    it('merges the encodings of several fields', () => {
+      const op = formOp([
+        { name: 'note', in: 'formData', type: 'string' },
+        field(),
+        field({ name: 'sizes', collectionFormat: 'multi' }),
+        field({ name: 'syrups', collectionFormat: 'pipes' }),
+      ]);
+
+      expect(encodingOf(op)).toEqual({
+        toppings: { style: 'form', explode: false },
+        syrups: { style: 'pipeDelimited' },
+      });
+    });
+
+    it.each([
+      [field({ collectionFormat: 'multi' }), undefined],
+      [field({ type: 'string', items: undefined }), undefined],
+      [field({ collectionFormat: 'ssv' }), { toppings: { style: 'spaceDelimited' } }],
+    ])('replaces the encoding of an overridden path-level field', (override, expected) => {
+      const op = convertOp(
+        { parameters: [{ $ref: '#/parameters/Toppings' }], responses: ok },
+        { parameters: { Toppings: override } },
+        { parameters: [field()] },
+      );
+
+      expect(encodingOf(op)).toEqual(expected);
+    });
+
+    it.each([
+      ['multi', undefined],
+      ['pipes', { toppings: { style: 'pipeDelimited' } }],
+    ])('converts a shared %s parameter alike in every operation', (collectionFormat, expected) => {
+      const ref = { $ref: '#/parameters/Toppings' };
+      const item = convertPath(
+        {
+          post: { operationId: 'add', parameters: [ref], responses: ok },
+          put: {
+            operationId: 'replace',
+            parameters: [ref, { name: 'note', in: 'formData', type: 'string' }],
+            responses: ok,
+          },
+        },
+        { parameters: { Toppings: field({ collectionFormat }) } },
+      );
+
+      expect(encodingOf(item.post as Obj)).toEqual(expected);
+      expect(encodingOf(item.put as Obj)).toEqual(expected);
+    });
   });
 
   it('uses a formData parameter that carries its own schema as the media schema', () => {
