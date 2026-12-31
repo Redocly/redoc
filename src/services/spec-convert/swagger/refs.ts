@@ -23,9 +23,10 @@ export interface Context {
   bodyNames: WeakMap<object, string>;
 }
 
+/** A component name with its spaces and punctuation replaced; letters and digits of any script stay. */
 export function sanitise(name: string): string {
   const [head = '', ...rest] = name.replace('[]', 'Array').split('/');
-  return [head.replace(/[^A-Za-z0-9_.-]+/g, '_'), ...rest].join('/');
+  return [head.replace(/[^\p{L}\p{M}\p{N}_.-]+/gu, '_'), ...rest].join('/');
 }
 
 export function sanitiseAll(name: string): string {
@@ -177,7 +178,7 @@ function hoist(ctx: Context, ref: string): string | undefined {
     target.name &&
     target.name === sanitise(target.name)
   ) {
-    prefix = encodeURIComponent(target.name);
+    prefix = target.name;
   }
   let suffix = 1;
   while (resolvePointer(ctx.doc, `#/components/${type}/${prefix}${suffix}`)) suffix++;

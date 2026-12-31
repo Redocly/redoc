@@ -417,6 +417,51 @@ describe('component parameter names', () => {
     expect(Object.keys(sectionOf(converted, 'parameters'))).toEqual(['page_size']);
   });
 
+  it('keeps letters of any script in component parameter names', () => {
+    const converted = convert(
+      cafe({
+        parameters: {
+          Страница: { name: 'page', in: 'query', type: 'integer' },
+          'Размер страницы': { name: 'size', in: 'query', type: 'integer' },
+        },
+        paths: {
+          '/orders': { get: { parameters: [{ $ref: '#/parameters/Страница' }], responses: ok } },
+        },
+      }),
+    );
+
+    expect(Object.keys(sectionOf(converted, 'parameters'))).toEqual([
+      'Страница',
+      'Размер_страницы',
+    ]);
+    expect(opAt(converted, '/orders', 'get').parameters).toEqual([
+      { $ref: '#/components/parameters/Страница' },
+    ]);
+  });
+
+  it('keeps letters of any script in the ref to a parameter copied from another path', () => {
+    const converted = convert(
+      cafe({
+        paths: {
+          '/orders': {
+            get: { parameters: [{ name: 'Имя', in: 'query', type: 'string' }], responses: ok },
+          },
+          '/menu': {
+            get: {
+              parameters: [{ $ref: '#/paths/~1orders/get/parameters/0' }],
+              responses: ok,
+            },
+          },
+        },
+      }),
+    );
+
+    expect(Object.keys(sectionOf(converted, 'parameters'))).toEqual(['Имя1']);
+    expect(opAt(converted, '/menu', 'get').parameters).toEqual([
+      { $ref: '#/components/parameters/Имя1' },
+    ]);
+  });
+
   it('throws when two parameter names sanitise to the same name', () => {
     expect(() =>
       convert(
