@@ -301,6 +301,7 @@ export type AsyncApiComponents = {
 export type AvroSchema = {
   type: string | string[] | AvroSchema[];
   name?: string;
+  namespace?: string;
   doc?: string;
   symbols?: string[];
   fields?: Array<{
