@@ -34,6 +34,36 @@ describe('definitions and names', () => {
     });
   });
 
+  it('keeps letters of any script in schema names and resolves refs to them', () => {
+    const converted = convert(
+      cafe({
+        definitions: {
+          Клиент: { type: 'object' },
+          ग्राहक: { type: 'string' },
+          'Заказ кафе': {
+            properties: {
+              raw: { $ref: '#/definitions/Клиент' },
+              encoded: { $ref: `#/definitions/${encodeURIComponent('Клиент')}` },
+              hindi: { $ref: '#/definitions/ग्राहक' },
+            },
+          },
+        },
+      }),
+    );
+
+    expect(sectionOf(converted, 'schemas')).toEqual({
+      Клиент: { type: 'object' },
+      ग्राहक: { type: 'string' },
+      Заказ_кафе: {
+        properties: {
+          raw: { $ref: '#/components/schemas/Клиент' },
+          encoded: { $ref: '#/components/schemas/Клиент' },
+          hindi: { $ref: '#/components/schemas/ग्राहक' },
+        },
+      },
+    });
+  });
+
   it('suffixes a sanitised schema name that collides and moves it to the end', () => {
     const converted = convert(
       cafe({

@@ -396,6 +396,23 @@ describe('component responses', () => {
     expect(Object.keys(sectionOf(converted, 'responses'))).toEqual(['Not_Found']);
   });
 
+  it('keeps letters of any script in component response names', () => {
+    const converted = convert(
+      cafe({
+        responses: {
+          Ошибка: { description: 'Failed.' },
+          'Не найдено': { description: 'Missing.' },
+        },
+        paths: { '/orders': { get: { responses: { '404': { $ref: '#/responses/Не найдено' } } } } },
+      }),
+    );
+
+    expect(Object.keys(sectionOf(converted, 'responses'))).toEqual(['Ошибка', 'Не_найдено']);
+    expect(opAt(converted, '/orders', 'get').responses).toEqual({
+      '404': { $ref: '#/components/responses/Не_найдено' },
+    });
+  });
+
   it('throws when two response names sanitise to the same name', () => {
     expect(() =>
       convert(

@@ -155,7 +155,24 @@ function convertCollectionFormat(param: Obj): void {
   if (format === 'pipes' && location === 'query') param.style = 'pipeDelimited';
   if (format === 'multi') param.explode = true;
   if (format === 'tsv') param['x-collectionFormat'] = 'tsv';
-  delete param.collectionFormat;
+  // Kept for `formEncoding`: a shared form parameter is converted again for every operation.
+  if (location !== 'formData') delete param.collectionFormat;
+}
+
+/** How a form body joins the items of an array field; nothing when each item is a field of its own. */
+function formEncoding(param: Obj, property: Obj): Obj | undefined {
+  // Files cannot be joined into one value.
+  if (param.type !== 'array' || rec(property.items)?.format === 'binary') return undefined;
+  switch (param.collectionFormat || 'csv') {
+    case 'csv':
+      return { style: 'form', explode: false };
+    case 'ssv':
+      return { style: 'spaceDelimited' };
+    case 'pipes':
+      return { style: 'pipeDelimited' };
+    default:
+      return undefined;
+  }
 }
 
 function stripCollectionFormats(node: unknown): void {
@@ -217,7 +234,8 @@ function formMedia(ctx: Context, param: Obj, result: Obj, isFile: boolean): Obj 
   }
   copyExtensions(param, property);
   fixUpSchema(property);
-  return { schema };
+  const encoding = formEncoding(param, property);
+  return { schema, ...(encoding && { encoding: { [String(param.name)]: encoding } }) };
 }
 
 function buildBody(
@@ -291,12 +309,19 @@ function attachBody(
 
 /** Merges form properties into an existing form body; `required` on the body stays from the first. */
 function mergeForm(body: Obj, result: Obj, type: string): boolean {
-  const target = rec(rec(rec(body.content)?.[type])?.schema);
-  const incoming = rec(rec(rec(result.content)?.[type])?.schema);
-  if (!target || !incoming || !isRecord(target.properties) || !isRecord(incoming.properties)) {
-    return false;
-  }
+  const targetMedia = rec(rec(body.content)?.[type]);
+  const incomingMedia = rec(rec(result.content)?.[type]);
+  const target = rec(targetMedia?.schema);
+  const incoming = rec(incomingMedia?.schema);
+  if (!targetMedia || !target || !incoming) return false;
+  if (!isRecord(target.properties) || !isRecord(incoming.properties)) return false;
   Object.assign(target.properties, incoming.properties);
+  // A field of the same name is replaced together with its encoding.
+  const encoding: Obj = { ...rec(targetMedia.encoding) };
+  for (const name of Object.keys(incoming.properties)) delete encoding[name];
+  Object.assign(encoding, incomingMedia?.encoding);
+  if (Object.keys(encoding).length > 0) targetMedia.encoding = encoding;
+  else delete targetMedia.encoding;
   const required = [
     ...(Array.isArray(target.required) ? target.required : []),
     ...(Array.isArray(incoming.required) ? incoming.required : []),
