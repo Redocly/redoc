@@ -1579,3 +1579,260 @@ describe('generatedExampleAtom (a schema that contains itself without a $ref)', 
     expect(sample('components/schemas/Plain')).toEqual({ name: 'string' });
   });
 });
+
+describe('generatedExampleAtom (allOf property overrides without a schema)', () => {
+  const entry = (id: string, data: Record<string, unknown>): SchemaEntry => ({
+    id,
+    kind: schemaKind.JSON_SCHEMA,
+    data,
+  });
+
+  const makePageStore = (
+    pageExtra: Record<string, unknown> = {},
+    contentExtra: Record<string, unknown> = {},
+  ): Record<string, SchemaEntry> => ({
+    'components/schemas/Page': entry('components/schemas/Page', {
+      type: 'object',
+      ...pageExtra,
+      properties: {
+        page: { type: 'integer' },
+        total: { type: 'integer' },
+        content: { description: 'Awesome description', ...contentExtra },
+      },
+    }),
+    'components/schemas/TestPage': entry('components/schemas/TestPage', {
+      allOf: [
+        {
+          type: 'object',
+          properties: {
+            content: {
+              type: 'array',
+              items: { $ref: '#/components/schemas/TestSummary' },
+            },
+          },
+        },
+        { $ref: '#/components/schemas/Page' },
+      ],
+    }),
+    'components/schemas/TestSummary': entry('components/schemas/TestSummary', {
+      type: 'object',
+      properties: {
+        id: { type: 'integer' },
+        name: { type: 'string' },
+      },
+    }),
+  });
+
+  it('preserves a typed allOf property when a later $ref member only adds annotations', () => {
+    const store = setupStore({ schemaStore: makePageStore(), specVersion: '3.1.0' });
+
+    expect(
+      store.get(
+        generatedExampleAtom(
+          buildExampleAtomKey('components/schemas/TestPage', 'response', 'application/json'),
+        ),
+      ),
+    ).toEqual({
+      content: [{ id: 0, name: 'string' }],
+      page: 0,
+      total: 0,
+    });
+
+    // Standalone Page must remain unaffected.
+    expect(
+      store.get(
+        generatedExampleAtom(
+          buildExampleAtomKey('components/schemas/Page', 'response', 'application/json'),
+        ),
+      ),
+    ).toEqual({
+      page: 0,
+      total: 0,
+      content: null,
+    });
+  });
+
+  it('preserves a host property when an allOf member only adds annotations', () => {
+    const base = makePageStore();
+    const schemaStore: Record<string, SchemaEntry> = {
+      ...base,
+      'components/schemas/HostPage': entry('components/schemas/HostPage', {
+        type: 'object',
+        properties: {
+          content: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/TestSummary' },
+          },
+        },
+        allOf: [{ $ref: '#/components/schemas/Page' }],
+      }),
+    };
+
+    expect(
+      setupStore({ schemaStore, specVersion: '3.1.0' }).get(
+        generatedExampleAtom(
+          buildExampleAtomKey('components/schemas/HostPage', 'response', 'application/json'),
+        ),
+      ),
+    ).toEqual({
+      content: [{ id: 0, name: 'string' }],
+      page: 0,
+      total: 0,
+    });
+  });
+
+  it('keeps the property sample when the annotation-only branch marks it required with onlyRequiredInSamples', () => {
+    const store = setupStore({
+      schemaStore: makePageStore({ required: ['content', 'page'] }),
+      specVersion: '3.1.0',
+      onlyRequiredInSamples: true,
+    });
+
+    expect(
+      store.get(
+        generatedExampleAtom(
+          buildExampleAtomKey('components/schemas/TestPage', 'request', 'application/json'),
+        ),
+      ),
+    ).toEqual({
+      content: [{}],
+      page: 0,
+    });
+  });
+
+  it('honors readOnly set on the annotation-only branch during request sampling', () => {
+    const store = setupStore({
+      schemaStore: makePageStore({}, { readOnly: true }),
+      specVersion: '3.1.0',
+    });
+
+    expect(
+      store.get(
+        generatedExampleAtom(
+          buildExampleAtomKey('components/schemas/TestPage', 'request', 'application/json'),
+        ),
+      ),
+    ).toEqual({
+      page: 0,
+      total: 0,
+    });
+    expect(
+      store.get(
+        generatedExampleAtom(
+          buildExampleAtomKey('components/schemas/TestPage', 'response', 'application/json'),
+        ),
+      ),
+    ).toEqual({
+      content: [{ id: 0, name: 'string' }],
+      page: 0,
+      total: 0,
+    });
+  });
+
+  it('still allows explicit null type or explicit null example overrides in a later allOf branch', () => {
+    const schemaStore: Record<string, SchemaEntry> = {
+      'components/schemas/ExplicitNull': entry('components/schemas/ExplicitNull', {
+        allOf: [
+          {
+            type: 'object',
+            properties: {
+              a: { type: 'string' },
+              b: { type: 'integer' },
+              c: { type: 'boolean' },
+            },
+          },
+          {
+            type: 'object',
+            properties: {
+              a: { type: 'null' },
+              b: { example: null },
+              c: { const: null },
+            },
+          },
+        ],
+      }),
+    };
+
+    expect(
+      setupStore({ schemaStore, specVersion: '3.1.0' }).get(
+        generatedExampleAtom(
+          buildExampleAtomKey('components/schemas/ExplicitNull', 'response', 'application/json'),
+        ),
+      ),
+    ).toEqual({ a: null, b: null, c: null });
+  });
+
+  it('preserves $ref properties and nested object properties across nested allOf chains', () => {
+    const base = makePageStore();
+    const schemaStore: Record<string, SchemaEntry> = {
+      ...base,
+      'components/schemas/PageWrapper': entry('components/schemas/PageWrapper', {
+        allOf: [
+          { $ref: '#/components/schemas/Page' },
+          {
+            type: 'object',
+            properties: {
+              meta: {
+                type: 'object',
+                properties: {
+                  summary: { description: 'Summary metadata' },
+                },
+              },
+            },
+          },
+        ],
+      }),
+      'components/schemas/NestedTestPage': entry('components/schemas/NestedTestPage', {
+        allOf: [
+          {
+            type: 'object',
+            properties: {
+              content: { $ref: '#/components/schemas/TestSummary' },
+              meta: {
+                type: 'object',
+                properties: {
+                  summary: { $ref: '#/components/schemas/TestSummary' },
+                },
+              },
+            },
+          },
+          { $ref: '#/components/schemas/PageWrapper' },
+        ],
+      }),
+    };
+
+    expect(
+      setupStore({ schemaStore, specVersion: '3.1.0' }).get(
+        generatedExampleAtom(
+          buildExampleAtomKey('components/schemas/NestedTestPage', 'response', 'application/json'),
+        ),
+      ),
+    ).toEqual({
+      content: { id: 0, name: 'string' },
+      page: 0,
+      total: 0,
+      meta: {
+        summary: { id: 0, name: 'string' },
+      },
+    });
+  });
+
+  it('handles self-referencing allOf $refs without infinite recursion', () => {
+    const schemaStore: Record<string, SchemaEntry> = {
+      'components/schemas/Loop': entry('components/schemas/Loop', {
+        allOf: [
+          { type: 'object', properties: { id: { type: 'integer' } } },
+          { $ref: '#/components/schemas/Loop' },
+        ],
+      }),
+    };
+
+    expect(
+      setupStore({ schemaStore, specVersion: '3.1.0' }).get(
+        generatedExampleAtom(
+          buildExampleAtomKey('components/schemas/Loop', 'response', 'application/json'),
+        ),
+      ),
+    ).toEqual({ id: 0 });
+  });
+});

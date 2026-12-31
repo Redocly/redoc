@@ -14,6 +14,7 @@ import { deriveVariantLabel } from '../schema/variant-label.js';
 import { refPointerToStoreId, resolveStorePointer } from '../../utils/refPointer.js';
 import { containsItself } from '../../utils/contains-itself.js';
 import { openapiAppliesRefSiblings } from '../../utils/openapi-version.js';
+import { preserveAllOfPropertySchemas } from './allof-properties.js';
 
 function getDiscriminator(data: Record<string, unknown>): OpenAPIDiscriminator | undefined {
   return data.discriminator as OpenAPIDiscriminator | undefined;
@@ -1062,7 +1063,14 @@ export function applyActiveVariantsToSchema({
         next[key] = child;
       }
     }
-    return next;
+    return Array.isArray(next.allOf)
+      ? preserveAllOfPropertySchemas(
+          next,
+          schemaStore,
+          refSiblingsApply,
+          (inlined) => collapse(inlined, path) as Record<string, unknown>,
+        )
+      : next;
   };
 
   return collapse(schema, path, true) as Record<string, unknown>;
