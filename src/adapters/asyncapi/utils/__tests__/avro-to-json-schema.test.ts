@@ -297,4 +297,155 @@ describe('avroToJsonSchema', () => {
       additionalProperties: false,
     });
   });
+
+  test.each([
+    {
+      name: 'own namespace',
+      root: { name: 'Order' },
+      address: { name: 'Address', namespace: 'com.example' },
+      ref: 'com.example.Address',
+    },
+    {
+      name: 'namespace inherited from the enclosing record',
+      root: { name: 'Order', namespace: 'com.example' },
+      address: { name: 'Address' },
+      ref: 'com.example.Address',
+    },
+    {
+      name: 'namespace inherited from the dotted name of the enclosing record',
+      root: { name: 'com.example.Order' },
+      address: { name: 'Address' },
+      ref: 'com.example.Address',
+    },
+    {
+      name: 'dotted name referenced by its short name',
+      root: { name: 'com.example.Order' },
+      address: { name: 'com.example.Address' },
+      ref: 'Address',
+    },
+  ])('should resolve named types with $name', ({ root, address, ref }) => {
+    const avroSchema: AvroSchema = {
+      type: 'record',
+      ...root,
+      fields: [
+        {
+          name: 'billing',
+          type: { type: 'record', ...address, fields: [{ name: 'city', type: 'string' }] },
+        },
+        { name: 'shipping', type: ref },
+      ],
+    };
+
+    expect(avroToJsonSchema(avroSchema)).toMatchObject({
+      properties: {
+        shipping: { type: 'object', properties: { city: { type: 'string' } } },
+      },
+    });
+  });
+
+  test.each(['Status', 'com.a.Status'])(
+    'should resolve %s when another namespace has a type with the same name',
+    (ref) => {
+      const avroSchema: AvroSchema = {
+        type: 'record',
+        name: 'Order',
+        namespace: 'com.a',
+        fields: [
+          { name: 'first', type: { type: 'enum', name: 'Status', symbols: ['A'] } },
+          {
+            name: 'second',
+            type: { type: 'enum', name: 'Status', namespace: 'com.b', symbols: ['B'] },
+          },
+          { name: 'third', type: ref },
+        ],
+      };
+
+      expect(avroToJsonSchema(avroSchema)).toMatchObject({
+        properties: { third: { type: 'string', enum: ['A'] } },
+      });
+    },
+  );
+
+  test('should not resolve a recursive reference to a type of another namespace', () => {
+    const avroSchema: AvroSchema = {
+      type: 'record',
+      name: 'Order',
+      namespace: 'com.a',
+      fields: [
+        { name: 'other', type: { type: 'enum', name: 'com.b.Node', symbols: ['B'] } },
+        {
+          name: 'tree',
+          type: {
+            type: 'record',
+            name: 'Node',
+            fields: [{ name: 'next', type: ['null', 'Node'] }],
+          },
+        },
+      ],
+    };
+
+    expect(avroToJsonSchema(avroSchema)).toMatchObject({
+      properties: { tree: { properties: { next: { type: 'null' } } } },
+    });
+  });
+
+  test('should convert fixed types', () => {
+    const avroSchema: AvroSchema = {
+      type: 'record',
+      name: 'FixedRecord',
+      fields: [
+        { name: 'hash', type: { type: 'fixed', name: 'MD5', size: 16, doc: 'MD5 hash' } },
+        { name: 'previousHash', type: 'MD5' },
+      ],
+    };
+
+    const fixed = {
+      type: 'string',
+      contentEncoding: 'base64',
+      title: 'MD5',
+      description: 'MD5 hash',
+    };
+
+    expect(avroToJsonSchema(avroSchema)).toEqual({
+      type: 'object',
+      title: 'FixedRecord',
+      properties: { hash: fixed, previousHash: fixed },
+      required: ['hash', 'previousHash'],
+      additionalProperties: false,
+    });
+  });
+
+  test('should not leak field documentation and default value into named types', () => {
+    const status = { type: 'enum', name: 'Status', symbols: ['ACTIVE'], doc: 'User status' };
+    const avroSchema: AvroSchema = {
+      type: 'record',
+      name: 'User',
+      fields: [
+        { name: 'current', type: status, doc: 'Current status', default: 'ACTIVE' },
+        { name: 'previous', type: 'Status' },
+      ],
+    };
+
+    expect(avroToJsonSchema(avroSchema)).toEqual({
+      type: 'object',
+      title: 'User',
+      properties: {
+        current: {
+          type: 'string',
+          enum: ['ACTIVE'],
+          title: 'Status',
+          description: 'Current status',
+          default: 'ACTIVE',
+        },
+        previous: {
+          type: 'string',
+          enum: ['ACTIVE'],
+          title: 'Status',
+          description: 'User status',
+        },
+      },
+      required: ['previous'],
+      additionalProperties: false,
+    });
+  });
 });

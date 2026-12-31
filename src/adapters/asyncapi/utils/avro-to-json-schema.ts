@@ -2,9 +2,15 @@ import type { AvroSchema } from '../../../types/asyncapi.js';
 
 type JsonSchemaObject = Record<string, unknown>;
 
+/** A name without a dot belongs to the namespace; a dotted one is already full. */
+function toFullName(name: string, namespace: string): string {
+  return namespace && !name.includes('.') ? `${namespace}.${name}` : name;
+}
+
 function convertPrimitiveType(
   type: string,
   namedTypes: Record<string, JsonSchemaObject>,
+  namespace: string,
 ): JsonSchemaObject {
   switch (type) {
     case 'null':
@@ -22,7 +28,7 @@ function convertPrimitiveType(
     case 'string':
       return { type: 'string' };
     default: {
-      const resolved = namedTypes[type];
+      const resolved = namedTypes[toFullName(type, namespace)] ?? namedTypes[type];
       if (resolved) {
         return { ...resolved };
       }
@@ -40,15 +46,25 @@ function convertEnum(schema: AvroSchema): JsonSchemaObject {
   };
 }
 
+function convertFixed(schema: AvroSchema): JsonSchemaObject {
+  return {
+    type: 'string',
+    contentEncoding: 'base64',
+    title: schema.name,
+    description: schema.doc,
+  };
+}
+
 function convertRecord(
   schema: AvroSchema,
   namedTypes: Record<string, JsonSchemaObject>,
+  namespace: string,
 ): JsonSchemaObject {
   const properties: Record<string, JsonSchemaObject> = {};
   const required: string[] = [];
 
   schema.fields?.forEach((field) => {
-    properties[field.name] = convertType(field.type, namedTypes);
+    properties[field.name] = convertType(field.type, namedTypes, namespace);
     if (field.doc) {
       properties[field.name].description = field.doc;
     }
@@ -82,10 +98,11 @@ function isNullableType(type: AvroSchema | string | (string | AvroSchema)[]): bo
 function convertArray(
   schema: AvroSchema,
   namedTypes: Record<string, JsonSchemaObject>,
+  namespace: string,
 ): JsonSchemaObject {
   return {
     type: 'array',
-    items: convertType(schema.items, namedTypes),
+    items: convertType(schema.items, namedTypes, namespace),
     description: schema.doc,
   };
 }
@@ -93,10 +110,11 @@ function convertArray(
 function convertMap(
   schema: AvroSchema,
   namedTypes: Record<string, JsonSchemaObject>,
+  namespace: string,
 ): JsonSchemaObject {
   return {
     type: 'object',
-    additionalProperties: convertType(schema.values, namedTypes),
+    additionalProperties: convertType(schema.values, namedTypes, namespace),
     description: schema.doc,
   };
 }
@@ -104,6 +122,7 @@ function convertMap(
 function convertUnion(
   types: (string | AvroSchema)[],
   namedTypes: Record<string, JsonSchemaObject>,
+  namespace: string,
 ): JsonSchemaObject {
   const nullIndex = types.findIndex(
     (t) => t === 'null' || (typeof t === 'object' && !Array.isArray(t) && t.type === 'null'),
@@ -112,20 +131,24 @@ function convertUnion(
     const nonNullTypes = [...types];
     nonNullTypes.splice(nullIndex, 1);
     if (nonNullTypes.length === 1) {
-      return { ...convertType(nonNullTypes[0], namedTypes), nullable: true };
+      return { ...convertType(nonNullTypes[0], namedTypes, namespace), nullable: true };
     } else {
-      return { oneOf: nonNullTypes.map((t) => convertType(t, namedTypes)), nullable: true };
+      return {
+        oneOf: nonNullTypes.map((t) => convertType(t, namedTypes, namespace)),
+        nullable: true,
+      };
     }
   }
-  return { oneOf: types.map((t) => convertType(t, namedTypes)) };
+  return { oneOf: types.map((t) => convertType(t, namedTypes, namespace)) };
 }
 
 function convertType(
   avroType: AvroSchema | string | (string | AvroSchema)[] | undefined,
   namedTypes: Record<string, JsonSchemaObject>,
+  namespace: string,
 ): JsonSchemaObject {
   if (typeof avroType === 'string') {
-    return convertPrimitiveType(avroType, namedTypes);
+    return convertPrimitiveType(avroType, namedTypes, namespace);
   }
 
   if (!avroType) {
@@ -133,41 +156,53 @@ function convertType(
   }
 
   let type: JsonSchemaObject = {};
+  let fullName: string | undefined;
+
+  if (!Array.isArray(avroType) && typeof avroType.name === 'string') {
+    fullName = toFullName(avroType.name, avroType.namespace ?? namespace);
+    // Types declared inside this one inherit its namespace.
+    namespace = fullName.slice(0, Math.max(fullName.lastIndexOf('.'), 0));
+  }
 
   if (Array.isArray(avroType)) {
-    type = convertUnion(avroType, namedTypes);
+    type = convertUnion(avroType, namedTypes, namespace);
   } else if (typeof avroType.type === 'string') {
     switch (avroType.type) {
       case 'record':
-        type = convertRecord(avroType, namedTypes);
+        type = convertRecord(avroType, namedTypes, namespace);
         break;
       case 'enum':
         type = convertEnum(avroType);
         break;
+      case 'fixed':
+        type = convertFixed(avroType);
+        break;
       case 'array':
-        type = convertArray(avroType, namedTypes);
+        type = convertArray(avroType, namedTypes, namespace);
         break;
       case 'map':
-        type = convertMap(avroType, namedTypes);
+        type = convertMap(avroType, namedTypes, namespace);
         break;
       default:
-        type = convertPrimitiveType(avroType.type, namedTypes);
+        type = convertPrimitiveType(avroType.type, namedTypes, namespace);
     }
   } else if (avroType.items) {
-    type = convertArray(avroType, namedTypes);
+    type = convertArray(avroType, namedTypes, namespace);
   } else if (avroType.values) {
-    type = convertMap(avroType, namedTypes);
+    type = convertMap(avroType, namedTypes, namespace);
   }
 
-  if (!Array.isArray(avroType) && avroType.name) {
-    namedTypes[avroType.name] = type;
+  if (!Array.isArray(avroType) && avroType.name && fullName) {
+    // A copy, because the caller adds the field's own description and default to `type`.
+    namedTypes[fullName] = { ...type };
+    namedTypes[avroType.name] ??= { ...type };
   }
   return type;
 }
 
 export function avroToJsonSchema(avroSchema: AvroSchema): JsonSchemaObject {
   const namedTypes: Record<string, JsonSchemaObject> = {};
-  const jsonSchema = convertType(avroSchema, namedTypes);
+  const jsonSchema = convertType(avroSchema, namedTypes, '');
   return {
     ...jsonSchema,
   };
