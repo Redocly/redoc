@@ -22,6 +22,10 @@ paths:
                     type: string
               required:
                 - toppings
+            encoding:
+              toppings:
+                style: form
+                explode: false
         required: true
       responses:
         '201':
@@ -46,6 +50,10 @@ paths:
                     type: string
               required:
                 - extras
+            encoding:
+              extras:
+                style: form
+                explode: false
         required: true
       responses:
         '201':
