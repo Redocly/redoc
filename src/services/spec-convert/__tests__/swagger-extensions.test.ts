@@ -183,6 +183,25 @@ describe('security schemes', () => {
     expect(opAt(converted, '/orders', 'get').security).toEqual([{ Cafe_Key: [], Other: [] }]);
   });
 
+  it('keeps letters of any script in scheme names and requirements', () => {
+    const converted = convert(
+      cafe({
+        securityDefinitions: {
+          Токен: { type: 'apiKey', in: 'header', name: 'X-Token' },
+          'Ключ кафе': { type: 'apiKey', in: 'header', name: 'X-Key' },
+        },
+        security: [{ Токен: [] }],
+        paths: {
+          '/orders': { get: { security: [{ Токен: [], 'Ключ кафе': [] }], responses: ok } },
+        },
+      }),
+    );
+
+    expect(Object.keys(sectionOf(converted, 'securitySchemes'))).toEqual(['Токен', 'Ключ_кафе']);
+    expect(converted.security).toEqual([{ Токен: [] }]);
+    expect(opAt(converted, '/orders', 'get').security).toEqual([{ Токен: [], Ключ_кафе: [] }]);
+  });
+
   it('throws when two scheme names sanitise to the same name', () => {
     expect(() =>
       schemesOf({
