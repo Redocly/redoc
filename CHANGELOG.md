@@ -1,5 +1,13 @@
 # Redoc
 
+## 3.5.1
+
+### Patch Changes
+
+- 4a59f66: Fixed AsyncAPI schemas in Avro format that showed `null` for `fixed` types and for types referenced by their full name, and repeated a field's description and default on other fields of the same type.
+- 9862694: Fixed an issue where the request samples of Swagger 2.0 form parameters ignored the `collectionFormat` of arrays.
+- b98a601: Fixed Swagger 2.0 descriptions with component names in non-Latin scripts, which failed to load or showed schema names as `_`.
+
 ## 3.5.0
 
 ### Minor Changes
