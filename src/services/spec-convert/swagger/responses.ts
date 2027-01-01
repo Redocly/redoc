@@ -8,24 +8,27 @@ const ARRAY_PROPERTIES = ['items', 'minItems', 'maxItems', 'uniqueItems'] as con
 export function processResponse(ctx: Context, input: unknown, op?: Obj): void {
   const response = rec(input);
   if (!response) return;
+  if (op && typeof op.produces === 'string') op.produces = [op.produces];
   if (typeof response.$ref === 'string') {
     if (response.$ref.startsWith('#/responses/')) {
       const name = safeDecode(response.$ref.slice('#/responses/'.length));
       response.$ref = `#/components/responses/${sanitise(name)}`;
     }
-    return;
+    const shared = op && sharedBodyWithOwnMediaTypes(ctx, String(response.$ref), op);
+    if (!shared) return;
+    delete response.$ref;
+    Object.assign(response, { ...shared, ...response });
   }
   if (response.description === undefined || response.description === null)
     response.description = '';
   if (response.schema !== undefined) {
     fixUpSchema(response.schema);
-    if (op && typeof op.produces === 'string') op.produces = [op.produces];
     if (ctx.doc.produces && !Array.isArray(ctx.doc.produces)) delete ctx.doc.produces;
-    const produces = mediaTypes(op?.produces, ctx.doc.produces);
+    const produces = responseTypes(op?.produces, ctx.doc.produces);
     const content: Obj = {};
     response.content = content;
     const examples = rec(response.examples);
-    for (const type of produces.length ? produces : ['*/*']) {
+    for (const type of produces) {
       const key = String(type);
       const media: Obj = { schema: cloneJson(response.schema) };
       content[key] = media;
@@ -45,6 +48,27 @@ export function processResponse(ctx: Context, input: unknown, op?: Obj): void {
   }
   delete response.examples;
   processHeaders(response);
+}
+
+/**
+ * A copy of the shared response behind `ref`, when it has a body and the operation has other media types than the root.
+ * The converted shared response lists the root media types, so such an operation can't refer to it.
+ */
+function sharedBodyWithOwnMediaTypes(ctx: Context, ref: string, op: Obj): Obj | undefined {
+  const prefix = '#/components/responses/';
+  if (!op.produces || !ref.startsWith(prefix)) return undefined;
+  const name = ref.slice(prefix.length);
+  // With a slash, the ref points into a response, not to one.
+  const shared = name.includes('/') ? undefined : rec(ctx.sharedResponses.get(name));
+  if (shared?.schema === undefined) return undefined;
+  const own = responseTypes(op.produces, undefined);
+  const root = responseTypes(undefined, ctx.doc.produces);
+  return String(own) === String(root) ? undefined : cloneJson(shared);
+}
+
+function responseTypes(own: unknown, root: unknown): unknown[] {
+  const types = mediaTypes(own, root);
+  return types.length ? types : ['*/*'];
 }
 
 function processHeaders(response: Obj): void {

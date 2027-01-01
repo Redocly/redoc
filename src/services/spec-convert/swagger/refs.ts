@@ -21,6 +21,8 @@ export interface Context {
   folded: WeakSet<object>;
   /** Preferred component name for each request body. */
   bodyNames: WeakMap<object, string>;
+  /** Shared responses before their conversion, by component name. */
+  sharedResponses: Map<string, unknown>;
 }
 
 /** A component name with its spaces and punctuation replaced; letters and digits of any script stay. */
