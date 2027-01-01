@@ -8,6 +8,107 @@ const responsesOf = (responses: Obj, op: Obj = {}, extra: Obj = {}): Obj =>
 
 const stringSchema = { type: 'string' };
 
+describe('shared responses', () => {
+  const shared = { responses: { 'not found': { description: 'No order.', schema: stringSchema } } };
+  const ref = { '404': { $ref: '#/responses/not found' } };
+  const componentRef = { '404': { $ref: '#/components/responses/not_found' } };
+  const withContent = (...types: string[]): Obj => ({
+    '404': {
+      description: 'No order.',
+      content: Object.fromEntries(types.map((type) => [type, { schema: stringSchema }])),
+    },
+  });
+
+  it.each([
+    ['without root produces', {}],
+    ['with other root produces', { produces: ['application/json'] }],
+  ])('uses the operation produces %s', (_, root) => {
+    const extra = { ...shared, ...root };
+    expect(responsesOf(ref, { produces: ['text/csv'] }, extra)).toEqual(withContent('text/csv'));
+    expect(responsesOf(ref, { produces: 'text/csv' }, extra)).toEqual(withContent('text/csv'));
+  });
+
+  it('gives each operation its own media types and keeps the component', () => {
+    const converted = convert(
+      cafe({
+        produces: ['application/json'],
+        ...shared,
+        paths: {
+          '/orders': {
+            get: { produces: ['text/csv'], responses: ref },
+            put: { produces: ['application/xml', 'text/plain'], responses: ref },
+            post: { responses: ref },
+          },
+        },
+      }),
+    );
+
+    expect(opAt(converted, '/orders', 'get').responses).toEqual(withContent('text/csv'));
+    expect(opAt(converted, '/orders', 'put').responses).toEqual(
+      withContent('application/xml', 'text/plain'),
+    );
+    expect(opAt(converted, '/orders', 'post').responses).toEqual(componentRef);
+    expect(sectionOf(converted, 'responses')).toEqual({
+      not_found: withContent('application/json')['404'],
+    });
+  });
+
+  it('converts the schema, examples and headers of the copy', () => {
+    const extra = {
+      definitions: { 'Order Error': { type: 'object' } },
+      responses: {
+        Invalid: {
+          description: 'Invalid order.',
+          schema: { $ref: '#/definitions/Order Error' },
+          examples: { 'application/xml': '<error/>' },
+          headers: { 'X-Reason': { type: 'string' } },
+        },
+      },
+    };
+    const responses = { '400': { $ref: '#/responses/Invalid' } };
+
+    expect(responsesOf(responses, { produces: ['application/xml'] }, extra)).toEqual({
+      '400': {
+        description: 'Invalid order.',
+        content: {
+          'application/xml': {
+            schema: { $ref: '#/components/schemas/Order_Error' },
+            examples: { response: { value: '<error/>' } },
+          },
+        },
+        headers: { 'X-Reason': { schema: { type: 'string' } } },
+      },
+    });
+  });
+
+  it('keeps a description next to the ref', () => {
+    const described = { '404': { ...ref['404'], description: 'Order not found.' } };
+    expect(responsesOf(described, { produces: ['text/csv'] }, shared)).toEqual({
+      '404': { ...(withContent('text/csv')['404'] as Obj), description: 'Order not found.' },
+    });
+  });
+
+  it.each([
+    ['to another file', 'NotFound', 'NotFound'],
+    ['into a response', '#/responses/NotFound/x-alt', '#/components/responses/NotFound/x-alt'],
+  ])('keeps a ref %s that looks like the name of a shared response', (_, $ref, expected) => {
+    const response = { description: 'No order.', schema: stringSchema };
+    const extra = { responses: { NotFound: response, 'NotFound/x-alt': response } };
+    expect(responsesOf({ '404': { $ref } }, { produces: ['text/csv'] }, extra)).toEqual({
+      '404': { $ref: expected },
+    });
+  });
+
+  it('keeps the ref when the media types are the same or the response has no body', () => {
+    const own = { produces: ['application/json'] };
+    expect(responsesOf(ref, own, { ...shared, ...own })).toEqual(componentRef);
+    expect(responsesOf(ref, { produces: ['*/*'] }, shared)).toEqual(componentRef);
+    expect(
+      responsesOf(ref, own, { responses: { 'not found': { description: 'No order.' } } }),
+    ).toEqual(componentRef);
+  });
+});
+
 describe('response bodies', () => {
   it('defaults the media type to */*', () => {
     expect(responsesOf({ '200': { description: 'Menu.', schema: stringSchema } })).toEqual({

@@ -89,6 +89,7 @@ export function convertSwaggerToOpenApi(
     refMap: new Map(),
     folded: new WeakSet(),
     bodyNames: new WeakMap(),
+    sharedResponses: new Map(),
   };
 
   sanitiseRequirements(doc.security);
@@ -109,6 +110,9 @@ export function convertSwaggerToOpenApi(
   for (const [from, to] of ctx.refMap) setPointer(doc, from, { $ref: to });
 
   renameStrict(parameters, 'parameter', (param) => processParameter(ctx, param));
+  for (const [name, response] of Object.entries(responses)) {
+    ctx.sharedResponses.set(sanitise(name), cloneJson(response));
+  }
   renameStrict(responses, 'response', (response) => processResponse(ctx, response));
 
   const cache: Record<string, RequestBodyEntry> = {};
