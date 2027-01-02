@@ -11,6 +11,7 @@ import {
 } from '../services/spec-convert/index.js';
 import { containsItself } from './contains-itself.js';
 import { isRecord } from './is-record.js';
+import { percentEncodedRefs, replaceRefs } from './percent-encoded-refs.js';
 import { reportError } from '../telemetry/reportError.js';
 import { parseYaml } from './yaml.js';
 import { apiSpecType } from '../types/common.js';
@@ -164,17 +165,27 @@ async function resolveDocument(
   });
 }
 
+/** `document`, or a copy of it in which the percent-encoded local references are decoded. */
+function withDecodedRefs(document: Record<string, unknown>): Record<string, unknown> {
+  const refs = percentEncodedRefs(document);
+  if (refs.size === 0) return document;
+  const copy = cloneDocument(document);
+  replaceRefs(copy, refs);
+  return copy;
+}
+
 function convert(resolved: ResolvedSpec): ResolvedSpec {
-  const { document } = resolved;
-  if (!isRecord(document)) return resolved;
-  if (document.swagger !== undefined) {
+  if (!isRecord(resolved.document)) return resolved;
+  const { swagger } = resolved.document;
+  if (swagger !== undefined) {
     return {
       ...resolved,
-      document: convertSwaggerToOpenApi(document),
-      convertedFrom: String(document.swagger),
+      document: withDecodedRefs(convertSwaggerToOpenApi(resolved.document)),
+      convertedFrom: String(swagger),
     };
   }
-  if (resolved.type !== apiSpecType.ASYNCAPI) return resolved;
+  const document = withDecodedRefs(resolved.document);
+  if (resolved.type !== apiSpecType.ASYNCAPI) return { ...resolved, document };
   const version = String(document.asyncapi);
   // The bundle can share objects with a caller-provided spec object, and the conversion is in place.
   const converted = normalizeAsyncApiDefinition(cloneDocument(document));
