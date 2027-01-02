@@ -283,8 +283,8 @@ export function resolveJsonPointer(
 
   let current: unknown = spec;
   for (const part of parts) {
-    if (!isRecord(current)) return undefined;
-    current = current[part];
+    if (!isRecord(current) && !Array.isArray(current)) return undefined;
+    current = (current as Record<string, unknown>)[part];
   }
   return isRecord(current) ? current : undefined;
 }

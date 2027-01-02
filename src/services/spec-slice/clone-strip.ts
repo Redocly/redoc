@@ -15,7 +15,7 @@ function isStrippedKey(key: string): boolean {
 /** A stripped copy of `document`, with every `$ref` target copied once at its own `$ref` address. */
 export function cloneStrip(
   document: Record<string, unknown>,
-  refTargets: ReadonlyMap<string, Record<string, unknown>>,
+  refTargets: ReadonlyMap<string, object>,
 ): Record<string, unknown> {
   const ancestors = new WeakSet<object>();
 
@@ -53,7 +53,7 @@ export function cloneStrip(
     if (!path || path.some((key) => key === '__proto__' || STRIPPED_KEYS.has(key))) continue;
     let parent = result;
     for (const key of path.slice(0, -1)) parent = childRecord(parent, key);
-    parent[path[path.length - 1]] = copyRecord(target);
+    parent[path[path.length - 1]] = copyValue(target);
   }
   return result;
 }
