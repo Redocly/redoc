@@ -265,6 +265,10 @@ export const languageAtom = atom<LanguageAtom, [string], void>(
  */
 export const activeScrollSectionAtom = atom<string | null>(null);
 
+/** Main content `<main>` node in standalone docs: gives hooks a DOM anchor whose parent chain
+ *  contains any outer element that scrolls the docs instead of `window`. */
+export const redocMainContentAtom = atom<HTMLElement | null>(null);
+
 /**
  * Lowercased pathnames visited this session. Written only by the root-mounted
  * `useVisitedChannelsTracker` so per-item panels don't subscribe to the router.

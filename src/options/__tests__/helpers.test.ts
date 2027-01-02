@@ -9,6 +9,7 @@ import {
   normalizePath,
   normalizeShowExtensions,
   normalizeScrollYOffset,
+  normalizeScrollContainer,
   normalizeCodeSamples,
   normalizeDownloadUrls,
   normalizeNavigation,
@@ -289,5 +290,60 @@ describe('normalizeNavigation', () => {
     expect(normalizeNavigation('{"actions":')).toEqual({ actions: {} });
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+});
+
+describe('normalizeScrollContainer', () => {
+  it('returns undefined when unset or given an invalid/blank value', () => {
+    expect(normalizeScrollContainer(undefined)).toBeUndefined();
+    expect(normalizeScrollContainer('')).toBeUndefined();
+    expect(normalizeScrollContainer('   ')).toBeUndefined();
+  });
+
+  it('resolves a CSS selector lazily on read, tolerating missing matches', () => {
+    const fn = normalizeScrollContainer('#late-scroller');
+    expect(fn).toBeTypeOf('function');
+    const el = document.createElement('div');
+    el.id = 'late-scroller';
+    document.body.appendChild(el);
+    try {
+      // Element created after normalize() resolves on demand in the browser.
+      expect(fn?.()).toBe(el);
+    } finally {
+      el.remove();
+    }
+    expect(fn?.()).toBeNull();
+  });
+
+  it('handles invalid selectors by warning and falling back to null', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fn = normalizeScrollContainer('###not-a-selector[');
+    try {
+      expect(fn?.()).toBeNull();
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('supports a direct HTMLElement and a resolver function', () => {
+    const el = document.createElement('section');
+    expect(normalizeScrollContainer(el)?.()).toBe(el);
+    const resolver = normalizeScrollContainer(() => el);
+    expect(resolver?.()).toBe(el);
+  });
+
+  it('treats a function returning undefined as null and catches throwing functions', () => {
+    expect(normalizeScrollContainer(() => undefined as unknown as HTMLElement)?.()).toBeNull();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const broken = normalizeScrollContainer(() => {
+      throw new Error('container unavailable');
+    });
+    try {
+      expect(broken?.()).toBeNull();
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

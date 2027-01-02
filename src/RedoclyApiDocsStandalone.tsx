@@ -1,7 +1,7 @@
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { createMarkdocAdapter } from './components/markdoc/markdocAdapter.js';
 import { styled } from 'styled-components';
-import { useAtomValue } from 'jotai';
+import { useAtomValue, useSetAtom } from 'jotai';
 
 import type { ReactElement } from 'react';
 import type { ApiItem, ApiStore } from './types/store.js';
@@ -28,7 +28,7 @@ import { getStandaloneLayoutStyle } from './options/standaloneLayoutVars.js';
 import { toSidebarLogo } from './utils/logo.js';
 import { withoutHiddenOverview } from './utils/routing.js';
 import { globalOptionsAtom, storeAtom } from './jotai/store.js';
-import { collapsedSidebarAtom } from './jotai/app.js';
+import { collapsedSidebarAtom, redocMainContentAtom } from './jotai/app.js';
 import { PrePaintColorModeScript } from './components/PrePaintColorModeScript.js';
 import { useRedocRootClassName } from './components/RedocRoot.js';
 import { PortalScope } from './components/common/BodyPortal.js';
@@ -85,6 +85,13 @@ const RedoclyApiDocsStandalone = compose(
     [markdownAdapterProp, options],
   );
   const collapsedSidebar = useAtomValue(collapsedSidebarAtom);
+  const setMainContentAtom = useSetAtom(redocMainContentAtom);
+  const setMainContentRef = useCallback(
+    (node: HTMLElement | null): void => {
+      setMainContentAtom(node);
+    },
+    [setMainContentAtom],
+  );
 
   const rootClassName = useRedocRootClassName();
 
@@ -118,7 +125,7 @@ const RedoclyApiDocsStandalone = compose(
                 <SideMenu items={menuItems} />
               </ErrorBoundary>
             </StickySidebar>
-            <MainContent>
+            <MainContent ref={setMainContentRef}>
               <RedoclyApiDocsComponent
                 basePath={basePath}
                 markdownAdapter={markdownAdapter}

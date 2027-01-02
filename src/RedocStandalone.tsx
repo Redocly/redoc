@@ -204,7 +204,14 @@ const RedocStandalone = ({
     [typeOfUsage, disableTelemetry],
   );
   // The opt-out stays live through telemetryConfig; a copy frozen in the prepared options would outlive it.
-  const buildOptions = { ...options, disableTelemetry: undefined };
+  // scrollContainer is a DOM target (often carrying React Fiber/Props keys and mounting after
+  // load), like disableTelemetry it is applied live to the rendered docs rather than baked
+  // into `buildItems` options (serializing a mounted element recurses through Fiber fields).
+  const buildOptions = {
+    ...options,
+    disableTelemetry: undefined,
+    scrollContainer: undefined,
+  };
   const buildOptionsKey = stableStringify(buildOptions);
   const latest = useRef<LoadCallbacks>({ onLoaded, telemetryConfig, buildOptions });
   useEffect(() => {
@@ -276,6 +283,12 @@ const RedocStandalone = ({
     return () => URL.revokeObjectURL(url);
   }, [prepared]);
 
+  const scrollContainerOption = options?.scrollContainer;
+  const renderedOptions = useMemo(() => {
+    if (!prepared) return null;
+    return { ...prepared.options, scrollContainer: scrollContainerOption };
+  }, [prepared, scrollContainerOption]);
+
   if (error) {
     return (
       <div role="alert" style={{ padding: '1em', fontFamily: 'monospace', color: '#e53e3e' }}>
@@ -299,7 +312,7 @@ const RedocStandalone = ({
         items={prepared.items}
         store={prepared.store}
         basePath={basePath}
-        options={prepared.options}
+        options={renderedOptions ?? prepared.options}
         logo={logo ?? logoFromSpec(prepared.document)}
         markdownAdapter={markdownAdapter}
         telemetryConfig={telemetryConfig}
