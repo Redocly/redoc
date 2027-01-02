@@ -1501,6 +1501,34 @@ describe('schemaProcessor recursive component (transport-domain shape)', () => {
 });
 
 describe('schemaProcessor $ref resolution', () => {
+  it('resolves a $ref through an item of an array', () => {
+    const doc: Document = {
+      components: {
+        schemas: {
+          Order: {
+            allOf: [
+              { type: 'object', properties: { id: { type: 'integer' } } },
+              { type: 'object', properties: { status: { type: 'string', enum: ['paid'] } } },
+            ],
+          },
+        },
+      },
+    };
+    const schema: SchemaNode = {
+      type: 'object',
+      properties: {
+        base: { $ref: '#/components/schemas/Order/allOf/0' },
+        status: { $ref: '#/components/schemas/Order/allOf/1/properties/status' },
+      },
+    };
+
+    const { base, status } = requireProps(schemaProcessor(schema, doc));
+
+    expect(requireProps(base).id.type).toBe('integer');
+    expect(status.type).toBe('string');
+    expect(status.enum).toEqual(['paid']);
+  });
+
   it('should resolve $ref and process the referenced schema', () => {
     const doc = makeDocument({
       Address: {

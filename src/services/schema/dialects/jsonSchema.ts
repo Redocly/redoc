@@ -30,8 +30,8 @@ function jsonPointerTarget(doc: Document, ref: string): unknown {
   const parts = ref.slice(2).split('/').map(decodeJsonPointerToken);
   let current: unknown = doc;
   for (const part of parts) {
-    if (!isSchemaNode(current)) return undefined;
-    current = current[part];
+    if (!isSchemaNode(current) && !Array.isArray(current)) return undefined;
+    current = (current as SchemaNode)[part];
   }
   return current;
 }

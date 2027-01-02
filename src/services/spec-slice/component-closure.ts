@@ -1,11 +1,16 @@
 import { isRecord, resolveJsonPointer } from '../../adapters/helpers.js';
-import { decodeJsonPointerSegment, encodeJsonPointerSegment } from '../../utils/refPointer.js';
+import {
+  decodeJsonPointerSegment,
+  encodeJsonPointerSegment,
+  localRefPath,
+} from '../../utils/refPointer.js';
 
 const COMPONENTS_REF_PREFIX = '#/components/';
 
 export type ComponentClosure = {
   keep: Map<string, Set<string>>;
-  refTargets: Map<string, Record<string, unknown>>;
+  /** By `$ref`; for a target inside an array, the whole array, so that the slice keeps it an array. */
+  refTargets: Map<string, object>;
   /** Whether a target more than `maxRefDepth` `$ref` hops from the seeds was left out. */
   truncated: boolean;
 };
@@ -21,7 +26,7 @@ export function collectComponentClosure(
   maxRefDepth = Infinity,
 ): ComponentClosure {
   const keep = new Map<string, Set<string>>();
-  const refTargets = new Map<string, Record<string, unknown>>();
+  const refTargets = new Map<string, object>();
   let layer: unknown[] = [...seeds];
   let nextLayer: unknown[] = [];
   let depth = 0;
@@ -97,12 +102,16 @@ export function collectComponentClosure(
       if (!resolved) {
         return;
       }
+      const array = outermostArray(document, ref);
+      const targetRef = array?.ref ?? ref;
+      if (refTargets.has(targetRef)) return;
       if (depth >= maxRefDepth) {
         truncated = true;
         return;
       }
-      refTargets.set(ref, resolved);
-      nextLayer.push(resolved);
+      const target = array?.items ?? resolved;
+      refTargets.set(targetRef, target);
+      nextLayer.push(target);
     }
   };
 
@@ -153,6 +162,24 @@ export function collectComponentClosure(
   }
 
   return { keep, refTargets, truncated };
+}
+
+/** The first array on the way to the target of `ref`, with the `$ref` to it. */
+function outermostArray(
+  document: Record<string, unknown>,
+  ref: string,
+): { ref: string; items: unknown[] } | undefined {
+  const path = localRefPath(ref) ?? [];
+  let current: unknown = document;
+  for (const [index, key] of path.entries()) {
+    if (!isRecord(current)) return undefined;
+    current = current[key];
+    if (Array.isArray(current)) {
+      const arrayPath = path.slice(0, index + 1).map(encodeJsonPointerSegment);
+      return { ref: `#/${arrayPath.join('/')}`, items: current };
+    }
+  }
+  return undefined;
 }
 
 export function buildComponentsFromClosure(

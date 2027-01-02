@@ -418,6 +418,44 @@ describe('buildSpecSlice — OpenAPI', () => {
     expectNoDanglingRefs(doc);
   });
 
+  it('keeps an array whose item is a $ref target as an array', async () => {
+    const limit = { name: 'limit', in: 'query', schema: { $ref: '#/components/schemas/Limit' } };
+    const offset = { name: 'offset', in: 'query' };
+    const own = { name: 'sort', in: 'query' };
+    const responses = { '200': { description: 'OK' } };
+    const document = deepFreeze({
+      openapi: '3.1.0',
+      info: { title: 'Repro', version: '1' },
+      paths: {
+        '/orders': { get: { parameters: [limit, offset], responses } },
+        '/items': {
+          parameters: [own],
+          get: {
+            parameters: [
+              { $ref: '#/paths/~1orders/get/parameters/0' },
+              { $ref: '#/paths/~1items/parameters/0' },
+            ],
+            responses,
+          },
+        },
+      },
+      components: { schemas: { Limit: { type: 'integer' } } },
+    });
+
+    const text = await buildSpecSlice(apiSpecType.OPENAPI, document, {
+      kind: 'operation',
+      pathName: '/items',
+      httpVerb: 'get',
+      source: 'paths',
+    });
+
+    const doc = load(expectDefined(text)) as typeof document;
+    expect(doc.paths['/orders'].get.parameters).toEqual([limit, offset]);
+    expect(doc.paths['/items'].parameters).toEqual([own]);
+    expect(doc.components.schemas).toEqual({ Limit: { type: 'integer' } });
+    expectNoDanglingRefs(doc);
+  });
+
   it('includes a local $ref target once in the YAML however often it is referenced', async () => {
     const document = deepFreeze({
       openapi: '3.1.0',

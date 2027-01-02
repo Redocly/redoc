@@ -263,6 +263,7 @@ describe('resolveJsonPointer', () => {
     paths: { '/pets': { get: { operationId: 'listPets' } } },
     'a~b': { found: true },
     info: { title: 'Pets' },
+    parameters: [{ name: 'limit', schema: { type: 'integer' } }],
   };
 
   it('unescapes ~1 to a slash', () => {
@@ -273,6 +274,19 @@ describe('resolveJsonPointer', () => {
 
   it('unescapes ~0 to a tilde', () => {
     expect(resolveJsonPointer(spec, '#/a~0b')).toEqual({ found: true });
+  });
+
+  it('follows an index into an array', () => {
+    expect(resolveJsonPointer(spec, '#/parameters/0')).toEqual({
+      name: 'limit',
+      schema: { type: 'integer' },
+    });
+    expect(resolveJsonPointer(spec, '#/parameters/0/schema')).toEqual({ type: 'integer' });
+  });
+
+  it('returns undefined for an array or a missing array item', () => {
+    expect(resolveJsonPointer(spec, '#/parameters')).toBeUndefined();
+    expect(resolveJsonPointer(spec, '#/parameters/1')).toBeUndefined();
   });
 
   it('returns undefined for a non-local ref', () => {
