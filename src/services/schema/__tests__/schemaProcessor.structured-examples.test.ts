@@ -228,6 +228,79 @@ describe('schemaProcessor structured example values', () => {
     expect((result.properties ?? {})['max']?.example).toBe('55');
   });
 
+  it.each(['anyOf', 'oneOf'])('shows an examples list placed next to %s', (key) => {
+    const result = schemaProcessor(
+      { [key]: [{ type: 'string' }, { type: 'null' }], examples: ['first', 'second'] },
+      emptyDoc,
+    );
+    expect(result.type).toBe('string or null');
+    expect(result.example).toBe('"first"');
+    expect(result.otherExamples).toEqual(['"second"']);
+  });
+
+  it('shows an examples list placed next to a discriminator with its variants', () => {
+    const doc = makeDocument({
+      Cat: { type: 'object', properties: { kind: { type: 'string' } } },
+      Dog: { type: 'object', properties: { kind: { type: 'string' } } },
+    });
+    const result = schemaProcessor(
+      {
+        oneOf: [{ $ref: '#/components/schemas/Cat' }, { $ref: '#/components/schemas/Dog' }],
+        discriminator: { propertyName: 'kind' },
+        examples: [{ kind: 'Cat' }, { kind: 'Dog' }],
+      },
+      doc,
+    );
+    expect(result.example).toEqual({ kind: 'Cat' });
+    expect(result.otherExamples).toEqual([{ kind: 'Dog' }]);
+  });
+
+  it('shows named examples placed next to anyOf', () => {
+    const result = schemaProcessor(
+      {
+        anyOf: [{ type: 'string' }, { type: 'null' }],
+        examples: { short: { summary: 'Short', value: 'a' } },
+      },
+      emptyDoc,
+      { exampleSerializer: (value) => `q=${value}` },
+    );
+    expect(result.examples).toEqual({ short: { summary: 'Short', value: 'q=a' } });
+  });
+
+  it('leaves the examples list of a single variant off the field', () => {
+    const result = schemaProcessor(
+      { anyOf: [{ type: 'string', examples: ['a'] }, { type: 'null' }] },
+      emptyDoc,
+    );
+    expect(result.example).toBeUndefined();
+    expect(result.otherExamples).toBeUndefined();
+  });
+
+  it('keeps an example given by the parent apart from the list of a recursive schema', () => {
+    const doc = makeDocument({
+      Json: {
+        anyOf: [
+          { type: 'string' },
+          { type: 'object', additionalProperties: { $ref: '#/components/schemas/Json' } },
+        ],
+        examples: ['a', 'b'],
+      },
+    });
+    const value = { $ref: '#/components/schemas/Json' };
+    const { properties = {} } = schemaProcessor(
+      {
+        type: 'object',
+        properties: { first: value, second: value, third: value },
+        example: { second: 'own' },
+      },
+      doc,
+    );
+    expect(properties['first'].otherExamples).toEqual(['"b"']);
+    expect(properties['second'].example).toBe('"own"');
+    expect(properties['second'].otherExamples).toBeUndefined();
+    expect(properties['third'].otherExamples).toEqual(['"b"']);
+  });
+
   it('keeps a named example description given as a string or parsed into a Markdown tree', () => {
     const parsed = {
       $$mdtype: 'Tag',
