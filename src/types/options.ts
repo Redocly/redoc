@@ -44,6 +44,13 @@ export type GrpcOptions = {
   headers?: GrpcHeader[];
 };
 
+/**
+ * The element (CSS selector, element reference, or resolver function) that scrolls the API docs
+ * when Redoc is embedded inside a scrolling container such as a modal, tab panel or SPA view.
+ * When omitted, the nearest scrollable ancestor is used, falling back to `window`.
+ */
+export type ScrollContainerOption = string | HTMLElement | (() => HTMLElement | null);
+
 export type ApiDocsMetadata = {
   title?: string;
   description?: string | Node[] | Node;
@@ -96,6 +103,7 @@ export type ApiDocsOptions = {
   hidePropertiesPrefix: boolean;
   protocol?: ProtocolVariant;
   scrollYOffset: () => number;
+  scrollContainer?: (() => HTMLElement | null) | undefined;
   hideLoading: boolean;
   skipBundle: boolean;
   basePath: string;
@@ -121,6 +129,7 @@ export type RawApiDocsOptions = EditionRedocConfig &
     hideSchemaPattern?: boolean;
     disableTelemetry?: boolean;
     requiredPropsFirst?: boolean; // alias of `sortRequiredPropsFirst`
+    scrollContainer?: ScrollContainerOption;
     protocol?: ProtocolVariant;
     navigation?: { actions?: { hide?: boolean; items?: string[] } };
     layout?:

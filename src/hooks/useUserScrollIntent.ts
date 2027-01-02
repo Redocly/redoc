@@ -56,9 +56,13 @@ export function createScrollIntentTracker(): (event: Event) => boolean {
   };
 }
 
-/** True once a user gesture has scrolled the page (a gesture that moves nothing does not count);
- *  false again whenever `resetKey` changes (pass `location.key`). */
-export function useUserScrollIntent(resetKey: string): boolean {
+/** True once a user gesture has scrolled the page or `scrollTarget` container (a gesture that moves
+ *  nothing does not count); false again whenever `resetKey` changes (pass `location.key`). */
+export function useUserScrollIntent(
+  resetKey: string,
+  scrollTarget?: HTMLElement | null,
+): boolean {
+  const container = scrollTarget ?? null;
   const [scrolled, setScrolled] = useState(false);
   // Keys repeat: Back to the first entry restores its `default` key, so an open gate must
   // not be remembered per key.
@@ -71,11 +75,13 @@ export function useUserScrollIntent(resetKey: string): boolean {
   useEffect(() => {
     if (!IS_BROWSER) return;
     const isIntent = createScrollIntentTracker();
+    const readScrollY = (): number => (container ? container.scrollTop : window.scrollY);
+    const scrollEventTarget: Window | HTMLElement = container ?? window;
     let armed = false;
     let armedFrame = 0;
     let scrollbarHeld = false;
     let opened = false;
-    let lastScrollY = window.scrollY;
+    let lastScrollY = readScrollY();
     // The scroll a gesture causes arrives in the next rendering update; the second frame is slack.
     const disarmAfterNextFrame = (): void => {
       cancelAnimationFrame(armedFrame);
@@ -86,11 +92,17 @@ export function useUserScrollIntent(resetKey: string): boolean {
       });
     };
     const onIntent = (event: Event): void => {
-      if (!isIntent(event)) return;
+      if (container) {
+        const target = event.target;
+        if (!(target instanceof Node) || !container.contains(target)) return;
+      }
+      // A container's own scrollbar drag targets the container, not <html>.
+      const targetsScrollbar =
+        container !== null && event.type === 'mousedown' && event.target === container;
+      if (!targetsScrollbar && !isIntent(event)) return;
       // Whether the gesture moved the page is read on the scroll, never here: a passive listener
       // can run after the compositor already scrolled the page to its edge.
       armed = true;
-      // A scrollbar drag scrolls for as long as the button is held, with no further intent event.
       if (event.type === 'mousedown') {
         scrollbarHeld = true;
         cancelAnimationFrame(armedFrame);
@@ -104,8 +116,9 @@ export function useUserScrollIntent(resetKey: string): boolean {
       disarmAfterNextFrame();
     };
     const onScroll = (): void => {
-      const moved = window.scrollY !== lastScrollY;
-      lastScrollY = window.scrollY;
+      const top = readScrollY();
+      const moved = top !== lastScrollY;
+      lastScrollY = top;
       if (!armed || opened || !moved) return;
       // A scroll after the router wrote the next history entry belongs to that location.
       if (currentHistoryKey() !== resetKey) return;
@@ -115,17 +128,17 @@ export function useUserScrollIntent(resetKey: string): boolean {
     for (const event of USER_SCROLL_INTENT_EVENTS) {
       window.addEventListener(event, onIntent, { passive: true });
     }
-    window.addEventListener('scroll', onScroll, { passive: true });
+    scrollEventTarget.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('mouseup', onRelease, { passive: true });
     return () => {
       for (const event of USER_SCROLL_INTENT_EVENTS) {
         window.removeEventListener(event, onIntent);
       }
-      window.removeEventListener('scroll', onScroll);
+      scrollEventTarget.removeEventListener('scroll', onScroll);
       window.removeEventListener('mouseup', onRelease);
       cancelAnimationFrame(armedFrame);
     };
-  }, [resetKey]);
+  }, [resetKey, container]);
 
   return scrolled;
 }

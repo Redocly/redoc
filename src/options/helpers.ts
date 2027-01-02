@@ -1,7 +1,12 @@
 import { LayoutVariant, type RedocConfig } from '@redocly/config';
 
 import type { ApiSpecType } from '../types/common.js';
-import type { ApiDocsOptions, GrpcProtocol, RawApiDocsOptions } from '../types/options.js';
+import type {
+  ApiDocsOptions,
+  GrpcProtocol,
+  RawApiDocsOptions,
+  ScrollContainerOption,
+} from '../types/options.js';
 import type { CodeSamplesConfig } from '../types/code-samples-config.js';
 
 import { apiSpecType } from '../types/common.js';
@@ -110,6 +115,37 @@ export function normalizeScrollYOffset(value: RedocConfig['scrollYOffset']): () 
     };
   }
   return () => 0;
+}
+
+/** Normalize scrollContainer lazily for OpenAPI options. Safe for SSR: no DOM (querySelector). */
+export function normalizeScrollContainer(
+  value: ScrollContainerOption | undefined,
+): (() => HTMLElement | null) | undefined {
+  if (!value) return undefined;
+  if (typeof value === 'function') {
+    return () => {
+      try {
+        return value() ?? null;
+      } catch (error) {
+        console.warn('Using window for "scrollContainer": the function threw an error:', error);
+        return null;
+      }
+    };
+  }
+  if (typeof value !== 'string') {
+    const element = value;
+    return () => element;
+  }
+  if (value.trim() === '') return undefined;
+  return () => {
+    if (typeof document === 'undefined') return null;
+    try {
+      return document.querySelector<HTMLElement>(value);
+    } catch (error) {
+      console.warn('Using window for "scrollContainer": invalid selector:', value, error);
+      return null;
+    }
+  };
 }
 
 export function normalizeCodeSamples(value?: RedocConfig['codeSamples']): CodeSamplesConfig {

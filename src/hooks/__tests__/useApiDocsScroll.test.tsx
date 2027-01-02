@@ -64,6 +64,7 @@ type RenderOpts = {
   routingBasePath?: string;
   activeRoute?: RouteItem;
   routes?: RouteItem[];
+  scrollContainer?: HTMLElement;
 };
 
 function renderUseApiDocsScroll(opts: RenderOpts = {}) {
@@ -81,11 +82,15 @@ function renderUseApiDocsScroll(opts: RenderOpts = {}) {
       from.map(({ path, label, content }) => makeLinkItem(path, label, content)),
     );
 
+  const scrollContainerNode = opts.scrollContainer ?? null;
   const store = createStore();
   store.set(globalStoreAtom, {
     items: [],
     store: { schemaStore: {}, exampleStore: {}, securitySchemeStore: {} },
-    options: { basePath: routingBasePath } as ApiDocsOptions,
+    options: {
+      basePath: routingBasePath,
+      scrollContainer: scrollContainerNode ? () => scrollContainerNode : undefined,
+    } as ApiDocsOptions,
   });
 
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -1078,6 +1083,82 @@ describe('useApiDocsScroll', () => {
       });
 
       expect(navigateSpy).not.toHaveBeenCalled();
+    });
+  });
+  describe('outer scrolling container navigation scroll offsets', () => {
+    class NoopObserver {
+      observe = () => undefined;
+      unobserve = () => undefined;
+      disconnect = () => undefined;
+    }
+
+    const extraNodes: HTMLElement[] = [];
+
+    afterEach(() => {
+      for (const node of extraNodes.splice(0)) node.remove();
+    });
+
+    it('resets container scrollTop to 0 on landing navigation, not window.scrollTo', async () => {
+      const scroller = document.createElement('div');
+      document.body.appendChild(scroller);
+      extraNodes.push(scroller);
+
+      const routes = [makeRoute({ path: '/overview' }), makeRoute()];
+      const { rerender } = renderUseApiDocsScroll({
+        routes,
+        scrollContainer: scroller,
+        initialEntries: ['/pets'],
+      });
+      await act(async () => {});
+
+      const landingIndex = buildApiDocsRouteIndex(
+        routes.map(({ path, label, content }) => makeLinkItem(path, label, content)),
+      );
+      landingIndex.landingPage = landingIndex.allRoutes[1];
+      scrollToSpy.mockClear();
+      scroller.scrollTop = 420;
+
+      rerender({ routeIndex: landingIndex, isHydrated: false });
+
+      expect(scroller.scrollTop).toBe(0);
+      expect(scrollToSpy).not.toHaveBeenCalled();
+    });
+
+    it('applies released-anchor drift to container scrollTop on hydration flip, not window.scrollBy', async () => {
+      vi.stubGlobal('ResizeObserver', NoopObserver);
+
+      const scroller = document.createElement('div');
+      document.body.appendChild(scroller);
+      extraNodes.push(scroller);
+
+      const { el } = makeElementWithScrollSpy();
+      document.body.appendChild(el);
+      extraNodes.push(el);
+      querySelectorSpy.mockImplementation((selector: string) =>
+        selector === '[data-section-id="/pets"]' ? el : null,
+      );
+
+      let elementTop = 0;
+      el.getBoundingClientRect = () => new DOMRect(0, elementTop, 100, 100);
+
+      const { hydrate } = renderUseApiDocsScroll({ scrollContainer: scroller });
+      await act(async () => {});
+
+      act(() => {
+        scroller.dispatchEvent(new Event('wheel'));
+      });
+      act(() => {
+        elementTop = -900;
+        scroller.dispatchEvent(new Event('scroll'));
+      });
+
+      elementTop = 4300;
+      scroller.scrollTop = 100;
+
+      hydrate();
+
+      expect(scroller.scrollTop).toBe(5300);
+      expect(scrollBySpy).not.toHaveBeenCalled();
     });
   });
 });

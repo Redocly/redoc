@@ -1,22 +1,25 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { useHref, useLocation } from 'react-router';
 
 import {
   ACTIVE_SECTION_CHANGE_EVENT,
+  SECTION_READING_LINE_OFFSET,
   useActiveSectionId,
 } from '@redocly/theme/core/hooks/use-active-section-id';
 import { IS_BROWSER } from '@redocly/theme/core/utils/dom';
+import { throttle } from '@redocly/theme/core/utils/timing';
 
 import { activeScrollSectionAtom } from '../jotai/app.js';
 import { routeIndexAtom } from '../jotai/routes.js';
-import { routingBasePathAtom } from '../jotai/store.js';
+import { globalOptionsAtom, routingBasePathAtom } from '../jotai/store.js';
 import { resolveShownRoute } from '../utils/routing.js';
 import { encodeBackSlashes } from '../utils/string.js';
 import { normalizePath } from '../utils/url.js';
 import { currentHistoryKey } from '../utils/router-history.js';
 import { replaceUrlSilently } from '../utils/url-channel.js';
 import { useUserScrollIntent } from './useUserScrollIntent.js';
+import { useScrollContainer } from './useScrollContainer.js';
 
 /** Silently rewrites the URL to the section under the viewport while scrolling, and announces
  *  the active section to a host-rendered sidebar via `ACTIVE_SECTION_CHANGE_EVENT`.
@@ -35,13 +38,27 @@ export function useScrollSpyUrlSync(): void {
   const routeIndex = useAtomValue(routeIndexAtom);
   const navigatedSectionId = resolveShownRoute(routeIndex, location.pathname)?.path;
   const landingSectionId = routeIndex.landingPage?.path;
-  const activeSectionId = useActiveSectionId(location, false, false, undefined, navigatedSectionId);
+  const resolveScrollContainer = useAtomValue(globalOptionsAtom).scrollContainer;
+  const scrollTarget = useScrollContainer(resolveScrollContainer);
+
+  const windowActiveSectionId = useActiveSectionId(
+    location,
+    false,
+    false,
+    undefined,
+    navigatedSectionId,
+  );
+  const containerActiveSectionId = useContainerActiveSectionId(
+    scrollTarget,
+    navigatedSectionId,
+  );
+  const activeSectionId = scrollTarget ? containerActiveSectionId : windowActiveSectionId;
 
   // `#/section` under a hash router, `/section` under a browser router.
   const sectionHref = useHref(normalizePath(encodeBackSlashes(activeSectionId || '/')));
 
   // Gates the URL rewrite below so a deep-linked URL survives until the user scrolls.
-  const userScrolled = useUserScrollIntent(location.key);
+  const userScrolled = useUserScrollIntent(location.key, scrollTarget);
 
   // Drop any stale scroll-active value until the next scroll-spy update lands, and on unmount
   // so a page without API docs does not inherit the last section.
@@ -83,4 +100,99 @@ export function useScrollSpyUrlSync(): void {
     userScrolled,
     location.key,
   ]);
+}
+
+/** Active `data-section-id` inside an outer scrolling container (`@redocly/theme`'s
+ *  `useActiveSectionId` reads `window.scrollY` and non-captured `window` scroll events, so it
+ *  misses any element scroll). `null` scrollTarget means window scrolling is used. */
+function useContainerActiveSectionId(
+  scrollTarget: HTMLElement | null,
+  pageEndSectionId?: string,
+): string {
+  const [itemId, setItemId] = useState('');
+
+  useEffect(() => {
+    if (!IS_BROWSER || !scrollTarget) return;
+
+    const update = (): void => {
+      const sections = scrollTarget.querySelectorAll('[data-section-id]');
+      if (sections.length < 2) {
+        setItemId('');
+        return;
+      }
+
+      if (scrollTarget.scrollTop <= 0) {
+        setItemId(sections[0].getAttribute('data-section-id') || '');
+        return;
+      }
+
+      const containerRect = scrollTarget.getBoundingClientRect();
+      const heightOffset = SECTION_READING_LINE_OFFSET;
+      const onScreen = Array.from(sections).filter((section) => {
+        const relTop = section.getBoundingClientRect().top - containerRect.top;
+        return (
+          relTop >= 0 &&
+          relTop < scrollTarget.clientHeight &&
+          !section.parentElement?.closest('[data-section-id]') &&
+          !isSkippedContainerContent(section)
+        );
+      });
+
+      if (
+        scrollTarget.clientHeight > 0 &&
+        scrollTarget.scrollTop + scrollTarget.clientHeight >= scrollTarget.scrollHeight - 1 &&
+        onScreen.length > 0
+      ) {
+        const last =
+          onScreen.find((s) => s.getAttribute('data-section-id') === pageEndSectionId) ??
+          onScreen[onScreen.length - 1];
+        setItemId(last.getAttribute('data-section-id') || '');
+        return;
+      }
+
+      for (let i = 0; i < sections.length; i++) {
+        const section = sections[i];
+        const rect = section.getBoundingClientRect();
+        const relTop = rect.top - containerRect.top;
+        const relBottom = rect.bottom - containerRect.top;
+        if (relTop < heightOffset && relBottom > heightOffset) {
+          if (isSkippedContainerContent(section)) continue;
+          setItemId(section.getAttribute('data-section-id') || '');
+          return;
+        }
+      }
+    };
+
+    const scrollListener = throttle(update, 150);
+
+    const onContentVisibilityChange = (event: Event): void => {
+      if ('skipped' in event && event.skipped === false) {
+        scrollListener();
+      }
+    };
+
+    scrollTarget.addEventListener('scroll', scrollListener, { passive: true });
+    window.addEventListener('resize', scrollListener, { passive: true });
+    window.addEventListener('contentvisibilityautostatechange', onContentVisibilityChange, true);
+
+    return () => {
+      scrollListener.cancel();
+      scrollTarget.removeEventListener('scroll', scrollListener);
+      window.removeEventListener('resize', scrollListener);
+      window.removeEventListener(
+        'contentvisibilityautostatechange',
+        onContentVisibilityChange,
+        true,
+      );
+    };
+  }, [scrollTarget, pageEndSectionId]);
+
+  return itemId;
+}
+
+function isSkippedContainerContent(element: Element): boolean {
+  return (
+    typeof element.checkVisibility === 'function' &&
+    !(element as HTMLElement).checkVisibility({ contentVisibilityAuto: true })
+  );
 }

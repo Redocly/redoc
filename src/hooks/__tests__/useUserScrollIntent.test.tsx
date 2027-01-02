@@ -214,3 +214,105 @@ describe('useUserScrollIntent', () => {
     expect(result.current).toBe(false);
   });
 });
+
+describe('useUserScrollIntent with a scrolling element container', () => {
+  const mounted: HTMLElement[] = [];
+
+  afterEach(() => {
+    for (const el of mounted.splice(0)) el.remove();
+  });
+
+  function makeContainer(): { container: HTMLDivElement; inner: HTMLDivElement } {
+    const container = document.createElement('div');
+    const inner = document.createElement('div');
+    container.appendChild(inner);
+    document.body.appendChild(container);
+    mounted.push(container);
+    container.scrollTop = 0;
+    return { container, inner };
+  }
+
+  it('opens on a bubbling gesture that moves container.scrollTop even when window.scrollY never changes', () => {
+    const { container, inner } = makeContainer();
+    const windowBefore = window.scrollY;
+    const { result } = renderHook(() => useUserScrollIntent('default', container));
+
+    dispatch(inner, new WheelEvent('wheel', { bubbles: true, deltaY: 120 }));
+    act(() => {
+      container.scrollTop = 250;
+      container.dispatchEvent(new Event('scroll'));
+    });
+
+    expect(result.current).toBe(true);
+    expect(window.scrollY).toBe(windowBefore);
+  });
+
+  it('recognizes a scrollbar drag (mousedown) targeting the container itself', () => {
+    const { container } = makeContainer();
+    const { result } = renderHook(() => useUserScrollIntent('default', container));
+
+    dispatch(container, new MouseEvent('mousedown', { bubbles: true }));
+    act(() => {
+      container.scrollTop = 400;
+      container.dispatchEvent(new Event('scroll'));
+    });
+
+    expect(result.current).toBe(true);
+  });
+
+  it('stays closed on programmatic container scrolls and gestures that move nothing', () => {
+    const { container, inner } = makeContainer();
+    const { result } = renderHook(() => useUserScrollIntent('default', container));
+
+    act(() => {
+      container.scrollTop = 300;
+      container.dispatchEvent(new Event('scroll'));
+    });
+    expect(result.current).toBe(false);
+
+    // Programmatic movement to rest position lands and reports its scroll before the user's gesture.
+    act(() => {
+      container.scrollTop = 600;
+      container.dispatchEvent(new Event('scroll'));
+    });
+    dispatch(inner, new WheelEvent('wheel', { bubbles: true, deltaY: 120 }));
+    // Scroll event fires at the bottom where scrollTop did not move further.
+    dispatch(container, new Event('scroll'));
+    expect(result.current).toBe(false);
+  });
+
+  it('ignores gesture and scrolls from unrelated sibling containers', () => {
+    const { container, inner } = makeContainer();
+    const sibling = makeContainer().container;
+    const { result } = renderHook(() => useUserScrollIntent('default', container));
+
+    dispatch(sibling, new WheelEvent('wheel', { bubbles: true, deltaY: 200 }));
+    act(() => {
+      sibling.scrollTop = 320;
+      sibling.dispatchEvent(new Event('scroll'));
+    });
+    expect(result.current).toBe(false);
+
+    dispatch(inner, new WheelEvent('wheel', { bubbles: true, deltaY: 200 }));
+    act(() => {
+      container.scrollTop = 180;
+      container.dispatchEvent(new Event('scroll'));
+    });
+    expect(result.current).toBe(true);
+  });
+
+  it('opens inside an outer-container thumb drag without disarming on 2 frames while held', async () => {
+    const { container } = makeContainer();
+    const { result } = renderHook(() => useUserScrollIntent('default', container));
+
+    dispatch(container, new MouseEvent('mousedown', { bubbles: true }));
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    act(() => {
+      container.scrollTop = 90;
+      container.dispatchEvent(new Event('scroll'));
+    });
+    expect(result.current).toBe(true);
+  });
+});

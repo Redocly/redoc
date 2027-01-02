@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import { useAtomValue } from 'jotai';
 import type { Location } from 'react-router';
 
 import type { RouteIndex, RouteItem } from '../utils/routing.js';
@@ -7,6 +8,7 @@ import type { RouteIndex, RouteItem } from '../utils/routing.js';
 import { IS_BROWSER } from '@redocly/theme/core/utils/dom';
 
 import { SECTION_ATTR } from '../constants/openapi.js';
+import { globalOptionsAtom } from '../jotai/store.js';
 import {
   hashToElementId,
   isLegacyHashRouterFragment,
@@ -22,6 +24,7 @@ import {
   createScrollIntentTracker,
 } from './useUserScrollIntent.js';
 import { sectionHash } from '../utils/deepLinkHash.js';
+import { useScrollContainer } from './useScrollContainer.js';
 
 type UseApiDocsScrollOptions = {
   activeRoute: RouteItem | undefined;
@@ -49,6 +52,8 @@ export function useApiDocsScroll({
   const activeSlug = activeRoute?.path;
   const routes = useSameRoutes(routeIndex);
   const released = useRef<ReleasedNavigation | null>(null);
+  const resolveScrollContainer = useAtomValue(globalOptionsAtom).scrollContainer;
+  const scrollTarget = useScrollContainer(resolveScrollContainer);
 
   useEffect(() => {
     if (!IS_BROWSER) return;
@@ -99,7 +104,11 @@ export function useApiDocsScroll({
     // above it (breadcrumbs, a custom sub-navigation) stays in view. Read from the routes:
     // before hydration the DOM starts at the active entry.
     if (!elementId && activeSlug === (routes.landingPage ?? routes.rootPage)?.path) {
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (scrollTarget) {
+        scrollTarget.scrollTop = 0;
+      } else {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
       return;
     }
 
@@ -108,10 +117,12 @@ export function useApiDocsScroll({
       const { targetAt } = taken;
       taken.targetAt = undefined;
       if (targetAt?.element.isConnected) {
-        window.scrollBy({
-          top: targetAt.element.getBoundingClientRect().top - targetAt.top,
-          behavior: 'instant',
-        });
+        const drift = targetAt.element.getBoundingClientRect().top - targetAt.top;
+        if (scrollTarget) {
+          scrollTarget.scrollTop += drift;
+        } else {
+          window.scrollBy({ top: drift, behavior: 'instant' });
+        }
       }
       return;
     }
@@ -140,7 +151,7 @@ export function useApiDocsScroll({
       stopAnchoring();
       following.abort();
     };
-  }, [location, navigationType, activeSlug, isHydrated, basePath, routes]);
+  }, [location, navigationType, activeSlug, isHydrated, basePath, routes, scrollTarget]);
 }
 
 function resolveRedirectTarget(
