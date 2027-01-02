@@ -431,6 +431,27 @@ function extractNamedExamples(
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
+/** Sets the fields of `property` that show the `example` and `examples` of `schema`. */
+export function attachExamples(
+  property: PropertyType,
+  schema: SchemaNode,
+  exampleSerializer?: (value: unknown) => string,
+): void {
+  const listExamples = Array.isArray(schema.examples) ? schema.examples : [];
+  const [example, ...otherExamples] =
+    schema.example !== undefined ? [schema.example] : listExamples;
+  if (example !== undefined) {
+    property.example = toPropertyExample(example, exampleSerializer);
+    if (otherExamples.length > 0) {
+      property.otherExamples = otherExamples.map((value) =>
+        toPropertyExample(value, exampleSerializer),
+      );
+    }
+  }
+  const namedExamples = extractNamedExamples(schema, exampleSerializer);
+  if (namedExamples) property.examples = namedExamples;
+}
+
 // Refs inside extensions arrive dereferenced and shared between siblings, so expanding them
 // grows exponentially with nesting; write each one back as the `$ref` the author wrote.
 function collapseResolvedRefs(_key: string, value: unknown): unknown {
@@ -549,24 +570,11 @@ export function buildPropertyShell(
       property.description = general;
     }
   } else if (schema.pattern) property.pattern = schema.pattern;
-  const listExamples = Array.isArray(schema.examples) ? schema.examples : [];
-  const [example, ...otherExamples] =
-    schema.example !== undefined ? [schema.example] : listExamples;
-  if (example !== undefined) {
-    property.example = toPropertyExample(example, exampleSerializer);
-    if (otherExamples.length > 0) {
-      property.otherExamples = otherExamples.map((value) =>
-        toPropertyExample(value, exampleSerializer),
-      );
-    }
-  }
+  attachExamples(property, schema, exampleSerializer);
   if (schema.default !== undefined) {
     property.default = stringifyWithLineBreaks(schema.default);
     if (property.protoType !== undefined && schema.enum) property.default = String(schema.default);
   }
-
-  const namedExamples = extractNamedExamples(schema, exampleSerializer);
-  if (namedExamples) property.examples = namedExamples;
 
   const badges = normalizeBadges(schema['x-badges']);
   if (badges) property.badges = badges;

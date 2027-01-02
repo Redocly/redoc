@@ -11,6 +11,7 @@ import { encodeJsonPointerSegment } from '../../utils/refPointer.js';
 import { isLimitedToMapping, isSchemaNode, switcherLabel } from '../../types/schema.js';
 import {
   arrayItemsHaveOwnRow,
+  attachExamples,
   buildPropertyShell,
   detectJsonSchemaType,
   getAccessMode,
@@ -130,6 +131,8 @@ const DEFERRED_KEYS: ReadonlySet<PropertyKey> = new Set([
   'items',
   'switcher',
   'example',
+  'otherExamples',
+  'examples',
   'accessMode',
   'enum',
   'extensions',
@@ -187,7 +190,12 @@ const deferredTargets = new WeakMap<
  * without building the cached level until this one is read. Flags that belong to the
  * position (`isRequired`, `displayName`, …) come from this occurrence only.
  */
-function reuseNestedStructure(cached: PropertyType, shell: PropertyType): PropertyType {
+function reuseNestedStructure(cached: PropertyType, ownShell: PropertyType): PropertyType {
+  // an example of its own replaces the whole cached list, not only its first value
+  const shell =
+    ownShell.example === undefined
+      ? ownShell
+      : { ...ownShell, otherExamples: ownShell.otherExamples };
   const source = deferredTargets.get(cached);
   if (!source) return { ...cached, ...shell };
   const {
@@ -250,30 +258,25 @@ function sharedVariantValue<T>(
     const value = getValue(variant);
     if (value === undefined) return undefined;
     if (i === 0) shared = value;
-    else if (value !== shared) return undefined;
+    else if (!equalKeywordValues(value, shared)) return undefined;
   }
   return shared;
 }
 
 /**
- * Restores a distributed sibling `example` onto the property. Per-branch
+ * Restores a distributed sibling `example` or `examples` onto the property. Per-branch
  * examples (differing or partial) are left alone, so a single variant's
  * example is never collapsed onto the whole field.
  */
-function hoistVariantExample(
+function hoistVariantExamples(
   property: PropertyType,
   variants: unknown,
   exampleSerializer?: (value: unknown) => string,
 ): void {
   if (property.example !== undefined) return;
-  const shared = sharedVariantValue(variants, (variant) =>
-    variant.example === undefined ? undefined : JSON.stringify(variant.example),
-  );
-  if (shared === undefined) return;
-  // All variants agree, so the first variant's raw value is the shared one.
-  const firstVariant = Array.isArray(variants) ? variants[0] : undefined;
-  if (!isSchemaNode(firstVariant)) return;
-  property.example = toPropertyExample(firstVariant.example, exampleSerializer);
+  const example = sharedVariantValue(variants, (variant) => variant.example);
+  const examples = sharedVariantValue(variants, (variant) => variant.examples);
+  attachExamples(property, { example, examples }, exampleSerializer);
 }
 
 /**
@@ -299,7 +302,7 @@ function attachNestedStructure(
   const discriminatorSwitcher = buildAppliedDiscriminatorSwitcher(schema, ctx, jsonPointer);
   if (discriminatorSwitcher) {
     property.switcher = discriminatorSwitcher;
-    hoistVariantExample(property, schema.oneOf ?? schema.anyOf, ctx.exampleSerializer);
+    hoistVariantExamples(property, schema.oneOf ?? schema.anyOf, ctx.exampleSerializer);
     hoistVariantAccessMode(property, schema.oneOf ?? schema.anyOf);
     if (inheritsDiscriminator(schema, discriminatorSwitcher.propertyName, ctx)) {
       discriminatorSwitcher.sharesOnlyDiscriminator = true;
@@ -311,7 +314,7 @@ function attachNestedStructure(
   if (schema.oneOf !== undefined || schema.anyOf !== undefined) {
     attachOneOfSwitcher(property, schema, ctx, jsonPointer);
     const variants = schema.oneOf ?? schema.anyOf;
-    hoistVariantExample(property, variants, ctx.exampleSerializer);
+    hoistVariantExamples(property, variants, ctx.exampleSerializer);
     hoistVariantAccessMode(property, variants);
     return;
   }
